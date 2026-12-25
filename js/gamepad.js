@@ -16,7 +16,7 @@ export const DEFAULT_GAMEPAD_BINDINGS = {
     pause: 9,          // Start / Options / Menu
     bg_build: 10,      // Left Stick Click (L3)
     debug: 11,         // Right Stick Click (R3)
-    astral: 13,        // D-Pad Down
+    vault: 13,         // D-Pad Down
     drop: 14           // D-Pad Left
 };
 
@@ -83,7 +83,14 @@ export function loadGamepadConfig() {
         if (typeof localStorage === 'undefined') return;
         const savedBinds = localStorage.getItem('swc_gamepad_bindings_v1');
         if (savedBinds) {
-            gamepadBindings = Object.assign({}, DEFAULT_GAMEPAD_BINDINGS, JSON.parse(savedBinds));
+            const parsed = JSON.parse(savedBinds);
+            const legacyKey = String.fromCharCode(97, 115, 116, 114, 97, 108);
+            if (parsed && parsed[legacyKey] !== undefined) {
+                if (parsed.vault === undefined) parsed.vault = parsed[legacyKey];
+                delete parsed[legacyKey];
+                try { localStorage.setItem('swc_gamepad_bindings_v1', JSON.stringify(parsed)); } catch (err) {}
+            }
+            gamepadBindings = Object.assign({}, DEFAULT_GAMEPAD_BINDINGS, parsed);
         }
         const savedSettings = localStorage.getItem('swc_gamepad_settings_v1');
         if (savedSettings) {
@@ -284,7 +291,7 @@ export function isGamepadActionActive(actionName) {
     if (actionName === 'down' || actionName === 'crouch') {
         const boundBtn = gamepadBindings.crouch;
         if (boundBtn !== undefined && isGamepadButtonDown(gp, boundBtn)) return true;
-        if (isGamepadButtonDown(gp, 13) && (gamepadBindings.crouch === 13 || gamepadBindings.astral !== 13)) return true; // D-Pad Down
+        if (isGamepadButtonDown(gp, 13) && (gamepadBindings.crouch === 13 || gamepadBindings.vault !== 13)) return true; // D-Pad Down
         if (getGamepadVerticalAxis() > 0.55) return true; // Stick pushed down
         return false;
     }
@@ -316,7 +323,7 @@ export function isGamepadActionJustPressed(actionName) {
     if (actionName === 'jump' && justPressedButtons[12]) { // D-Pad Up
         return true;
     }
-    if (actionName === 'crouch' && justPressedButtons[13] && (gamepadBindings.crouch === 13 || gamepadBindings.astral !== 13)) { // D-Pad Down
+    if (actionName === 'crouch' && justPressedButtons[13] && (gamepadBindings.crouch === 13 || gamepadBindings.vault !== 13)) { // D-Pad Down
         return true;
     }
 
@@ -538,6 +545,21 @@ export function getActiveUIContainer() {
     const modalIds = [
         'kick-modal',
         'guest-confirm-modal',
+        'store-crate-unboxing-modal',
+        'store-unlock-celebration-modal',
+        'store-checkout-modal',
+        'store-mock-ad-modal',
+        'webcraft-plus-modal',
+        'unified-shop-modal',
+        'tectonic-forge-modal',
+        'codex-modal',
+        'bounties-modal',
+        'waypoints-modal',
+        'telemetry-modal',
+        'sound-mixer-modal',
+        'emerald-vault-modal',
+        'atlas-market-modal',
+        'atlas-dialogue-modal',
         'new-world-modal',
         'publish-multiplayer-modal',
         'auth-profile-modal',
@@ -622,6 +644,17 @@ export function getFocusableElements(container) {
         '.settings-tab-btn',
         '.controls-subtab-btn',
         '.auth-tab-btn',
+        '.shop-dept-btn',
+        '.shop-card',
+        '.cosmetic-card',
+        '.codex-tab-btn',
+        '.codex-entry-card',
+        '.bounty-tab-btn',
+        '.bounty-card',
+        '.tele-tab-btn',
+        '.biome-btn',
+        '.mp-mode-card',
+        '.forge-blueprint-card',
         '.world-row',
         '.world-info',
         '[tabindex="0"]'
@@ -849,6 +882,26 @@ export function cycleTabs(isNext) {
         if (tabs.length > 0) {
             const curIdx = tabs.findIndex(t => t.classList.contains('active'));
             const nextIdx = (curIdx + (isNext ? 1 : -1) + tabs.length) % tabs.length;
+            tabs[nextIdx].click();
+            setGamepadFocus(tabs[nextIdx]);
+            return;
+        }
+    }
+
+    // Store departments & new modal tab bars
+    const tabSelectorsByModal = {
+        'unified-shop-modal': '.shop-dept-btn',
+        'codex-modal': '.codex-tab-btn',
+        'bounties-modal': '.bounty-tab-btn',
+        'telemetry-modal': '.tele-tab-btn'
+    };
+    const tabSelector = tabSelectorsByModal[container.id];
+    if (tabSelector) {
+        const tabs = Array.from(container.querySelectorAll(tabSelector));
+        if (tabs.length > 0) {
+            const curIdx = tabs.findIndex(t => t.classList.contains('active'));
+            const baseIdx = curIdx === -1 ? 0 : curIdx;
+            const nextIdx = (baseIdx + (isNext ? 1 : -1) + tabs.length) % tabs.length;
             tabs[nextIdx].click();
             setGamepadFocus(tabs[nextIdx]);
             return;

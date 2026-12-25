@@ -1,6 +1,7 @@
 // =============================================================================
 // WEBCRAFT 2D - ANIMALS (js/entities/animals.js)
-// Animal base class and passive creatures: Pig, Chicken, Pigeon, Parrot, Sheep, Cow
+// Animal base class & wildlife: Pig, Chicken, Pigeon, Parrot, Sheep, Cow, Cat,
+// SakuraFox, SwampFrog, Mooshroom
 // =============================================================================
 
 import {
@@ -17,7 +18,7 @@ import {
 } from '../core/config.js';
 
 import {
-    isSolid, isSolidWorldBlock
+    isSolid, isSolidWorldBlock, isWater, isLava
 } from '../world/blockhelper.js';
 
 import {
@@ -123,15 +124,19 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
 
                 // Water or lava ahead at head, body, feet, or just above
                 for (let ty = bodyY - 1; ty <= footY; ty++) {
-                    if (isWater(checkX, ty, this) || isLava(checkX, ty, this) || getFluid(checkX, ty)) return true;
+                    if (isLava(checkX, ty, this)) return true;
+                    if (!this.isAmphibious && (isWater(checkX, ty, this) || getFluid(checkX, ty))) return true;
                 }
-                if (activeWorld[checkX]?.[footY] === IDS.CACTUS || activeWorld[checkX]?.[bodyY] === IDS.CACTUS) return true;
+                const fBlk = activeWorld[checkX]?.[footY];
+                const bBlk = activeWorld[checkX]?.[bodyY];
+                if (fBlk === IDS.CACTUS || bBlk === IDS.CACTUS || fBlk === IDS.MESA_CACTUS || bBlk === IDS.MESA_CACTUS || fBlk === IDS.MAGMA_BLOCK) return true;
 
-                // Step down or drop into fluid (animals strictly avoid water and lava drops)
+                // Step down or drop into fluid (animals avoid lava; non-amphibious avoid water)
                 for (let dy = 1; dy <= 4; dy++) {
                     const testY = footY + dy;
                     if (testY >= curH) break;
-                    if (isWater(checkX, testY, this) || isLava(checkX, testY, this) || getFluid(checkX, testY)) return true;
+                    if (isLava(checkX, testY, this)) return true;
+                    if (!this.isAmphibious && (isWater(checkX, testY, this) || getFluid(checkX, testY))) return true;
                     if (isSolidWorldBlock(checkX, testY, activeWorld[checkX]?.[testY])) break;
                 }
             }
@@ -2868,6 +2873,467 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
         }
     }
 
+    // =========================================================================
+    // SAKURA FOX (Cherry Blossom Grove Tameable Wildlife)
+    // =========================================================================
+    export class SakuraFox extends Animal {
+        constructor(x, y, variant = null, name = null) {
+            super(x, y, TILE_SIZE * 0.78, TILE_SIZE * 0.54, 10, MOVE_SPEED * 0.42);
+            this.variant = (variant !== null && (variant === 0 || variant === 1)) ? variant : (Math.random() < 0.28 ? 1 : 0);
+            this.name = name || null;
+            this.isTamed = false;
+            this.isSitting = false;
+            this.pounceTimer = 0;
+        }
+
+        isTemptedBy(itemId) {
+            return itemId === IDS.VOID_BERRY || itemId === IDS.APPLE || itemId === IDS.RAW_CHICKEN || itemId === IDS.MELON_SLICE;
+        }
+
+        interact(curPlayer, inv, slotIdx) {
+            const held = inv ? inv[slotIdx] : null;
+            if (held && this.isTemptedBy(held.id) && held.count > 0) {
+                held.count--;
+                if (held.count <= 0) inv[slotIdx] = null;
+                if (typeof window !== 'undefined') window.updateUI?.();
+
+                if (!this.isTamed && Math.random() < 0.45) {
+                    this.isTamed = true;
+                    this.isSitting = false;
+                    playSound('cat_tame', { vol: 0.75 });
+                    for (let i = 0; i < 10; i++) {
+                        const p = new Particle(this.x + this.width / 2, this.y + this.height / 2, i % 2 === 0 ? '#f472b6' : '#fb7185');
+                        p.vx = (Math.random() - 0.5) * 2.5;
+                        p.vy = -1 - Math.random() * 2;
+                        particles.push(p);
+                    }
+                    if (typeof window !== 'undefined') {
+                        window.showToast?.('Sakura Fox tamed!');
+                        window.onCodexDiscover?.('mob', 'SakuraFox');
+                    }
+                } else if (this.isTamed) {
+                    this.health = Math.min(10, this.health + 4);
+                    for (let i = 0; i < 6; i++) particles.push(new Particle(this.x + this.width / 2, this.y + this.height / 2, '#f472b6'));
+                } else {
+                    for (let i = 0; i < 4; i++) particles.push(new Particle(this.x + this.width / 2, this.y + this.height / 2, '#cbd5e1'));
+                }
+                return true;
+            }
+            if (this.isTamed) {
+                this.isSitting = !this.isSitting;
+                this.vx = 0;
+                playSound('pop', { vol: 0.4 });
+                return true;
+            }
+            return false;
+        }
+
+        update() {
+            if (this.isTamed && this.isSitting) {
+                if (this.damageCooldown > 0) this.damageCooldown--;
+                this.vx = 0;
+                this.walkAnimTime = 0;
+                this.applyPhysics();
+                return;
+            }
+            if (this.isTamed && player && !player.isDead) {
+                const dx = (player.x + player.width / 2) - (this.x + this.width / 2);
+                const dist = Math.abs(dx);
+                if (dist > TILE_SIZE * 4 && dist < TILE_SIZE * 24) {
+                    this.dir = dx > 0 ? 1 : -1;
+                    this.speed = this.baseSpeed * 1.25;
+                    this.vx = this.hasHazardAhead(this.dir) ? 0 : (this.dir * this.speed);
+                    this.checkObstacleJump();
+                    const prevX = this.x;
+                    this.applyPhysics();
+                    this.walkAnimTime = Math.abs(this.x - prevX) > 0.05 ? (this.walkAnimTime + 0.24) : 0;
+                    return;
+                }
+            }
+            this.updateAnimalAI();
+        }
+
+        takeDamage(amt, knockbackDir) {
+            if (this.damageCooldown > 0) return;
+            this.health -= amt;
+            this.damageCooldown = 15;
+            this.vy = -4.2;
+            this.vx = (knockbackDir || 1) * 5.5;
+            this.panic = true;
+            this.panicTimer = 180;
+            this.isSitting = false;
+            this.dir = knockbackDir || (Math.random() > 0.5 ? 1 : -1);
+            for (let i = 0; i < 6; i++) particles.push(new Particle(this.x + this.width / 2, this.y + this.height / 2, this.variant === 1 ? '#fbcfe8' : '#ea580c'));
+            floatingTexts.push(new FloatingText(this.x + this.width / 2, this.y - 10, amt, '#ffcc00'));
+            if (this.health <= 0 && !this._didDropLoot) {
+                this._didDropLoot = true;
+                if (typeof window !== 'undefined') {
+                    if (Math.random() < 0.7) window.dropItemForWorld?.(IDS.LEATHER, this.x + this.width / 2, this.y + this.height / 2, 1);
+                    window.onCodexDiscover?.('mob', 'SakuraFox');
+                    window.onQuestEvent?.('slay_monster', 'SakuraFox', 1);
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            if (advancedGraphics && cachedShadowCanvas) {
+                ctx.drawImage(cachedShadowCanvas, drawX + w / 2 - 12, drawY + h - 5, 24, 6);
+            }
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h / 2);
+            if (this.dir < 0) ctx.scale(-1, 1);
+
+            const isMoving = Math.abs(this.vx) > 0.05;
+            const walk = this.walkAnimTime || 0;
+            const bob = isMoving ? Math.abs(Math.sin(walk * 2)) * 1.2 : Math.sin((frameCount + this.idleSeed) * 0.06) * 0.6;
+            const dmg = this.damageCooldown > 0;
+            const isSnowFox = this.variant === 1;
+
+            const coat = dmg ? '#fca5a5' : (isSnowFox ? '#fff1f2' : '#ea580c');
+            const shade = dmg ? '#ef4444' : (isSnowFox ? '#fbcfe8' : '#c2410c');
+            const cream = dmg ? '#fee2e2' : '#fff7ed';
+            const dark = dmg ? '#7f1d1d' : '#1e1b18';
+
+            const legSwing = isMoving ? Math.sin(walk) * 3 : 0;
+            const sitDrop = this.isSitting ? 4 : 0;
+
+            // Fluffy Bushy Tail
+            const tailWave = Math.sin(frameCount * 0.1 + this.idleSeed) * 1.5;
+            ctx.fillStyle = coat;
+            ctx.fillRect(-w * 0.56, -h * 0.12 + bob + tailWave + sitDrop, w * 0.30, h * 0.30);
+            ctx.fillStyle = cream;
+            ctx.fillRect(-w * 0.64, -h * 0.14 + bob + tailWave + sitDrop, w * 0.14, h * 0.26);
+
+            // Far legs
+            if (!this.isSitting) {
+                ctx.fillStyle = dark;
+                ctx.fillRect(-w * 0.34 + legSwing, h * 0.18, w * 0.13, h * 0.32);
+                ctx.fillRect(w * 0.12 - legSwing, h * 0.18, w * 0.13, h * 0.32);
+            }
+
+            // Torso
+            ctx.fillStyle = coat;
+            ctx.fillRect(-w * 0.36, -h * 0.18 + bob + sitDrop, w * 0.58, h * 0.42);
+            ctx.fillStyle = cream;
+            ctx.fillRect(-w * 0.14, h * 0.10 + bob + sitDrop, w * 0.34, h * 0.14);
+
+            // Near legs
+            if (!this.isSitting) {
+                ctx.fillStyle = dark;
+                ctx.fillRect(-w * 0.26 - legSwing, h * 0.20, w * 0.13, h * 0.30);
+                ctx.fillRect(w * 0.18 + legSwing, h * 0.20, w * 0.13, h * 0.30);
+            } else {
+                ctx.fillStyle = dark;
+                ctx.fillRect(w * 0.14, h * 0.26, w * 0.16, h * 0.22);
+            }
+
+            // Head & Pointed Ears & Snout
+            const hx = w * 0.14;
+            const hy = -h * 0.34 + bob + sitDrop * 0.5;
+            ctx.fillStyle = coat;
+            ctx.fillRect(hx, hy, w * 0.36, h * 0.42);
+            // Ears
+            ctx.fillStyle = coat;
+            ctx.fillRect(hx + 2, hy - 5, 4, 5);
+            ctx.fillRect(hx + w * 0.22, hy - 5, 4, 5);
+            ctx.fillStyle = dark;
+            ctx.fillRect(hx + 2, hy - 6, 4, 2);
+            ctx.fillRect(hx + w * 0.22, hy - 6, 4, 2);
+            // White cheek & snout
+            ctx.fillStyle = cream;
+            ctx.fillRect(hx + 2, hy + h * 0.24, w * 0.28, h * 0.16);
+            ctx.fillStyle = coat;
+            ctx.fillRect(hx + w * 0.32, hy + h * 0.18, w * 0.14, h * 0.18);
+            ctx.fillStyle = dark;
+            ctx.fillRect(hx + w * 0.43, hy + h * 0.18, 2.5, 2.5);
+            // Eyes
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(hx + w * 0.18, hy + h * 0.12, 3, 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(hx + w * 0.18, hy + h * 0.12, 1, 1);
+
+            if (this.isTamed) {
+                ctx.fillStyle = '#ec4899';
+                ctx.fillRect(hx - 1, hy + h * 0.36, w * 0.26, 2.5);
+            }
+            ctx.restore();
+        }
+    }
+
+    // =========================================================================
+    // SWAMP FROG (Mangrove Marsh Amphibious Jumper)
+    // =========================================================================
+    export class SwampFrog extends Animal {
+        constructor(x, y, variant = null) {
+            super(x, y, TILE_SIZE * 0.58, TILE_SIZE * 0.42, 6, MOVE_SPEED * 0.32);
+            this.variant = (variant !== null && variant >= 0 && variant <= 2) ? variant : Math.floor(Math.random() * 3);
+            this.isAmphibious = true;
+            this.hopTimer = 30 + Math.floor(Math.random() * 70);
+            this.croakTimer = 0;
+        }
+
+        isTemptedBy(itemId) {
+            return itemId === IDS.SLIMEBALL || itemId === IDS.SEEDS;
+        }
+
+        update() {
+            if (this.damageCooldown > 0) this.damageCooldown--;
+            if (this.panicTimer > 0) this.panicTimer--; else this.panic = false;
+            if (this.croakTimer > 0) this.croakTimer--;
+            else if (Math.random() < 0.008) {
+                this.croakTimer = 28;
+                if (player && Math.hypot(player.x - this.x, player.y - this.y) < TILE_SIZE * 10) {
+                    playSound('pop', { vol: 0.25 });
+                }
+            }
+
+            const curX = Math.floor((this.x + this.width / 2) / TILE_SIZE);
+            const curFootY = Math.floor((this.y + this.height - 2) / TILE_SIZE);
+            const inWater = isWater(curX, curFootY, this);
+
+            if (inWater) {
+                this.vy = Math.max(-1.6, this.vy - 0.36);
+            }
+
+            this.hopTimer--;
+            if (this.hopTimer <= 0 && (this.isGrounded || inWater)) {
+                this.hopTimer = this.panic ? 20 : (45 + Math.floor(Math.random() * 65));
+                if (this.hasHazardAhead(this.dir) || Math.random() < 0.28) {
+                    this.dir = (Math.random() > 0.5 ? 1 : -1);
+                }
+                this.vy = this.panic ? -5.4 : -4.4;
+                this.vx = this.dir * (this.panic ? 3.2 : 2.1);
+                this.isGrounded = false;
+            } else if (this.isGrounded) {
+                this.vx *= 0.65;
+                if (Math.abs(this.vx) < 0.1) this.vx = 0;
+            }
+            this.applyPhysics();
+        }
+
+        takeDamage(amt, knockbackDir) {
+            if (this.damageCooldown > 0) return;
+            this.health -= amt;
+            this.damageCooldown = 15;
+            this.vy = -4;
+            this.vx = (knockbackDir || 1) * 5;
+            this.panic = true;
+            this.panicTimer = 140;
+            for (let i = 0; i < 5; i++) particles.push(new Particle(this.x + this.width / 2, this.y + this.height / 2, '#84cc16'));
+            floatingTexts.push(new FloatingText(this.x + this.width / 2, this.y - 10, amt, '#ffcc00'));
+            if (this.health <= 0 && !this._didDropLoot) {
+                this._didDropLoot = true;
+                if (typeof window !== 'undefined') {
+                    window.dropItemForWorld?.(IDS.SLIMEBALL, this.x + this.width / 2, this.y + this.height / 2, 1);
+                    window.onCodexDiscover?.('mob', 'SwampFrog');
+                    window.onQuestEvent?.('slay_monster', 'SwampFrog', 1);
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h / 2);
+            if (this.dir < 0) ctx.scale(-1, 1);
+
+            const dmg = this.damageCooldown > 0;
+            const palettes = [
+                { body: '#4d7c0f', light: '#84cc16', belly: '#ecfccb', throat: '#fef08a' },
+                { body: '#d97706', light: '#fbbf24', belly: '#fef3c7', throat: '#fde047' },
+                { body: '#78350f', light: '#a16207', belly: '#e7e5e4', throat: '#d6d3d1' }
+            ];
+            const pal = palettes[this.variant] || palettes[0];
+            const bodyCol = dmg ? '#ef4444' : pal.body;
+            const lightCol = dmg ? '#fca5a5' : pal.light;
+            const inAir = !this.isGrounded;
+
+            // Hind leg (bent when crouched, extended mid-leap!)
+            ctx.fillStyle = bodyCol;
+            if (inAir) {
+                ctx.fillRect(-w * 0.56, h * 0.06, w * 0.30, 4);
+                ctx.fillRect(-w * 0.62, h * 0.16, w * 0.16, 3);
+            } else {
+                ctx.fillRect(-w * 0.42, 0, w * 0.24, h * 0.45);
+                ctx.fillRect(-w * 0.44, h * 0.36, w * 0.26, 3);
+            }
+
+            // Rounded Frog Body
+            ctx.fillStyle = bodyCol;
+            ctx.fillRect(-w * 0.30, -h * 0.24, w * 0.66, h * 0.64);
+            ctx.fillStyle = lightCol;
+            ctx.fillRect(-w * 0.24, -h * 0.28, w * 0.52, 3);
+            ctx.fillStyle = pal.belly;
+            ctx.fillRect(-w * 0.16, h * 0.18, w * 0.48, h * 0.20);
+
+            // Inflated Croaking Throat Sac
+            if (this.croakTimer > 0) {
+                const puff = Math.sin((this.croakTimer / 28) * Math.PI) * 5;
+                ctx.fillStyle = pal.throat;
+                ctx.fillRect(w * 0.14, h * 0.12, 8 + puff * 0.5, 4 + puff);
+            }
+
+            // Front Legs
+            ctx.fillStyle = bodyCol;
+            ctx.fillRect(w * 0.18, h * 0.16, 4, h * 0.32);
+
+            // Bulging Eyes on top of head
+            ctx.fillStyle = bodyCol;
+            ctx.fillRect(w * 0.10, -h * 0.52, 6, 5);
+            ctx.fillRect(w * 0.24, -h * 0.52, 6, 5);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(w * 0.12, -h * 0.48, 4, 4);
+            ctx.fillRect(w * 0.26, -h * 0.48, 4, 4);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(w * 0.16, -h * 0.44, 2, 2);
+            ctx.fillRect(w * 0.30, -h * 0.44, 2, 2);
+
+            ctx.restore();
+        }
+    }
+
+    // =========================================================================
+    // MOOSHROOM (Giant Fungal Island Bovine)
+    // =========================================================================
+    export class Mooshroom extends Animal {
+        constructor(x, y, variant = null) {
+            super(x, y, TILE_SIZE * 0.95, TILE_SIZE * 0.75, 12, MOVE_SPEED * 0.22);
+            this.variant = (variant !== null && (variant === 0 || variant === 1)) ? variant : (Math.random() < 0.25 ? 1 : 0);
+            this.shearCooldown = 0;
+        }
+
+        isTemptedBy(itemId) {
+            return itemId === IDS.WHEAT || itemId === IDS.GLOW_SPORE_CAP;
+        }
+
+        interact(curPlayer, inv, slotIdx) {
+            const held = inv ? inv[slotIdx] : null;
+            if (held && (held.id === IDS.KINETIC_SHEARS || (IDS.SHEARS !== undefined && held.id === IDS.SHEARS)) && this.shearCooldown <= 0) {
+                this.shearCooldown = 1800;
+                const capId = this.variant === 1 ? IDS.GIANT_MUSHROOM_BROWN : IDS.GIANT_MUSHROOM_RED;
+                if (typeof window !== 'undefined') {
+                    window.giveItem?.(capId, 2);
+                    window.giveItem?.(IDS.GLOW_SPORE_CAP, 1);
+                    window.playSound?.('pop', { vol: 0.7 });
+                    window.onCodexDiscover?.('mob', 'Mooshroom');
+                }
+                for (let i = 0; i < 8; i++) particles.push(new Particle(this.x + this.width / 2, this.y, '#ef4444'));
+                return true;
+            }
+            return false;
+        }
+
+        update() {
+            if (this.shearCooldown > 0) this.shearCooldown--;
+            this.updateAnimalAI();
+        }
+
+        takeDamage(amt, knockbackDir) {
+            if (this.damageCooldown > 0) return;
+            this.health -= amt;
+            this.damageCooldown = 15;
+            this.vy = -3.5;
+            this.vx = (knockbackDir || 1) * 5;
+            this.panic = true;
+            this.panicTimer = 180;
+            this.dir = knockbackDir || (Math.random() > 0.5 ? 1 : -1);
+            for (let i = 0; i < 6; i++) particles.push(new Particle(this.x + this.width / 2, this.y + this.height / 2, this.variant === 1 ? '#a16207' : '#dc2626'));
+            floatingTexts.push(new FloatingText(this.x + this.width / 2, this.y - 10, amt, '#ffcc00'));
+            if (this.health <= 0 && !this._didDropLoot) {
+                this._didDropLoot = true;
+                if (typeof window !== 'undefined') {
+                    window.dropItemForWorld?.(IDS.RAW_BEEF, this.x + this.width / 2, this.y + this.height / 2, 1 + Math.floor(Math.random() * 2));
+                    window.dropItemForWorld?.(IDS.LEATHER, this.x + this.width / 2, this.y + this.height / 2, 1);
+                    if (Math.random() < 0.55) window.dropItemForWorld?.(IDS.GLOW_SPORE_CAP, this.x + this.width / 2, this.y + this.height / 2, 1);
+                    window.onCodexDiscover?.('mob', 'Mooshroom');
+                    window.onQuestEvent?.('slay_monster', 'Mooshroom', 1);
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            if (advancedGraphics && cachedShadowCanvas) {
+                ctx.drawImage(cachedShadowCanvas, drawX + w / 2 - w / 2.2, drawY + h - 6, w * (2 / 2.2), 8);
+            }
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h / 2);
+            if (this.dir < 0) ctx.scale(-1, 1);
+
+            const isMoving = Math.abs(this.vx) > 0.05;
+            const walk = this.walkAnimTime || 0;
+            const bob = isMoving ? Math.abs(Math.sin(walk * 2)) * 1.2 : Math.sin((frameCount + this.idleSeed) * 0.07) * 0.6;
+            const dmg = this.damageCooldown > 0;
+            const isBrown = this.variant === 1;
+
+            const hideBase = dmg ? '#fca5a5' : (isBrown ? '#78350f' : '#991b1b');
+            const hideShade = dmg ? '#ef4444' : (isBrown ? '#451a03' : '#7f1d1d');
+            const spotCol = dmg ? '#fee2e2' : '#f1f5f9';
+            const legSwing = isMoving ? Math.sin(walk) * 3 : 0;
+
+            // Far legs
+            ctx.fillStyle = hideShade;
+            ctx.fillRect(-w * 0.44 + legSwing, h * 0.15, w * 0.16, h * 0.35);
+            ctx.fillRect(w * 0.08 - legSwing, h * 0.15, w * 0.16, h * 0.35);
+
+            // Body
+            ctx.fillStyle = hideBase;
+            ctx.fillRect(-w * 0.48, -h * 0.48 + bob, w * 0.70, h * 0.68);
+            ctx.fillStyle = spotCol;
+            ctx.fillRect(-w * 0.28, -h * 0.44 + bob, 6, 5);
+            ctx.fillRect(-w * 0.42, -h * 0.22 + bob, 5, 5);
+            ctx.fillRect(-w * 0.08, -h * 0.28 + bob, 5, 4);
+
+            // Sprouting Back Mushrooms (unless recently sheared)
+            if (this.shearCooldown <= 0) {
+                const capCol = isBrown ? '#b45309' : '#dc2626';
+                for (const mx of [-w * 0.34, -w * 0.04]) {
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(mx, -h * 0.66 + bob, 3, 6);
+                    ctx.fillStyle = capCol;
+                    ctx.fillRect(mx - 3, -h * 0.76 + bob, 9, 4);
+                    ctx.fillStyle = '#fef2f2';
+                    ctx.fillRect(mx - 1, -h * 0.74 + bob, 2, 2);
+                }
+            }
+
+            // Head & Muzzle
+            const hx = w * 0.10;
+            const hy = -h * 0.52 + bob * 0.75;
+            ctx.fillStyle = hideBase;
+            ctx.fillRect(hx, hy, w * 0.38, h * 0.62);
+            if (this.shearCooldown <= 0) {
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(hx + w * 0.14, hy - 5, 2.5, 5);
+                ctx.fillStyle = isBrown ? '#b45309' : '#dc2626';
+                ctx.fillRect(hx + w * 0.08, hy - 8, 7, 3.5);
+            }
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(hx + w * 0.24, hy + h * 0.18, 4, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(hx + w * 0.24, hy + h * 0.18, 1.5, 1.5);
+            ctx.fillStyle = '#fbcfe8';
+            ctx.fillRect(hx + w * 0.34, hy + h * 0.32, w * 0.18, h * 0.28);
+
+            // Near legs
+            ctx.fillStyle = hideBase;
+            ctx.fillRect(-w * 0.30 - legSwing, h * 0.18, w * 0.16, h * 0.32);
+            ctx.fillRect(w * 0.22 + legSwing, h * 0.18, w * 0.16, h * 0.32);
+
+            ctx.restore();
+        }
+    }
+
 // Global Window Registration for cross-module compatibility
 if (typeof window !== 'undefined') {
     window.Animal = Animal;
@@ -2878,4 +3344,7 @@ if (typeof window !== 'undefined') {
     window.Cat = Cat;
     window.Sheep = Sheep;
     window.Cow = Cow;
+    window.SakuraFox = SakuraFox;
+    window.SwampFrog = SwampFrog;
+    window.Mooshroom = Mooshroom;
 }

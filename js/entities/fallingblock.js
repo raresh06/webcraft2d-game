@@ -20,6 +20,10 @@ import {
 } from '../world/fluids.js';
 
 import {
+    invalidateWorldTile
+} from '../world/worldcache.js';
+
+import {
     spawnDroppedItem
 } from './itemdrop.js';
 
@@ -100,14 +104,14 @@ export class FallingBlock {
             return;
         }
 
-        if (blockBelow !== undefined && blockBelow !== IDS.AIR && [IDS.TORCH, IDS.FLOWER_RED, IDS.FLOWER_YELLOW, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.SAPLING].includes(blockBelow)) {
-            if (blockBelow === IDS.TORCH) spawnDroppedItem(IDS.TORCH, currentTileX * TILE_SIZE + TILE_SIZE / 2, targetGy * TILE_SIZE + TILE_SIZE / 2, 1);
-            else if (blockBelow === IDS.SAPLING) spawnDroppedItem(IDS.SAPLING, currentTileX * TILE_SIZE + TILE_SIZE / 2, targetGy * TILE_SIZE + TILE_SIZE / 2, 1);
-            else if (blockBelow === IDS.FLOWER_RED || blockBelow === IDS.FLOWER_YELLOW) spawnDroppedItem(blockBelow, currentTileX * TILE_SIZE + TILE_SIZE / 2, targetGy * TILE_SIZE + TILE_SIZE / 2, 1);
-            else if (blockBelow === IDS.SHORT_GRASS || blockBelow === IDS.TALL_GRASS) {
+        if (blockBelow !== undefined && blockBelow !== IDS.AIR && [IDS.TORCH, IDS.FLOWER_RED, IDS.FLOWER_YELLOW, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING, IDS.PETAL_CARPET, IDS.CATTAIL, IDS.GLOW_MOSS].includes(blockBelow)) {
+            if (blockBelow === IDS.TORCH || blockBelow === IDS.SAPLING || blockBelow === IDS.SAKURA_SAPLING || blockBelow === IDS.MANGROVE_SAPLING || blockBelow === IDS.FLOWER_RED || blockBelow === IDS.FLOWER_YELLOW || blockBelow === IDS.PETAL_CARPET || blockBelow === IDS.CATTAIL || blockBelow === IDS.GLOW_MOSS) {
+                spawnDroppedItem(blockBelow, currentTileX * TILE_SIZE + TILE_SIZE / 2, targetGy * TILE_SIZE + TILE_SIZE / 2, 1);
+            } else if (blockBelow === IDS.SHORT_GRASS || blockBelow === IDS.TALL_GRASS) {
                 if (Math.random() < 0.2) spawnDroppedItem(IDS.SEEDS, currentTileX * TILE_SIZE + TILE_SIZE / 2, targetGy * TILE_SIZE + TILE_SIZE / 2, 1);
             }
             curWorld[currentTileX][targetGy] = IDS.AIR;
+            invalidateWorldTile(currentTileX, targetGy);
             const syncFn = getSyncBlockFn();
             if (syncFn) syncFn(currentTileX, targetGy, IDS.AIR);
         }
@@ -122,6 +126,7 @@ export class FallingBlock {
         if (curWorld[gx][gy] === IDS.AIR || !isSolidWorldBlock(gx, gy, curWorld[gx][gy])) {
             removeFluid(gx, gy);
             curWorld[gx][gy] = this.blockId;
+            invalidateWorldTile(gx, gy);
             const syncFn = getSyncBlockFn();
             if (syncFn) syncFn(gx, gy, this.blockId);
             wakeFluidsAround(gx, gy);
@@ -166,7 +171,8 @@ export class FallingBlock {
 export function triggerSandFall(x, y) {
     if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT - 1) return false;
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
-    if (!curWorld || curWorld[x]?.[y] !== IDS.SAND) return false;
+    const blk = curWorld ? curWorld[x]?.[y] : undefined;
+    if (blk !== IDS.SAND && blk !== IDS.RED_SAND) return false;
     const curFalling = (typeof fallingBlocks !== 'undefined' && fallingBlocks) ? fallingBlocks : (typeof window !== 'undefined' ? window.fallingBlocks : []);
 
     if (curFalling.some(fb => fb.alive && fb.gx === x && Math.abs(fb.y - y * TILE_SIZE) < TILE_SIZE * 0.5)) return false;
@@ -174,12 +180,13 @@ export function triggerSandFall(x, y) {
     const belowBlock = curWorld[x]?.[y + 1];
     if (!isSolidWorldBlock(x, y + 1, belowBlock)) {
         curWorld[x][y] = IDS.AIR;
+        invalidateWorldTile(x, y);
         const syncFn = getSyncBlockFn();
         if (syncFn) syncFn(x, y, IDS.AIR);
         wakeFluidsAround(x, y);
-        curFalling.push(new FallingBlock(x, y, IDS.SAND));
+        curFalling.push(new FallingBlock(x, y, blk));
 
-        if (y > 0 && curWorld[x]?.[y - 1] === IDS.SAND) {
+        if (y > 0 && (curWorld[x]?.[y - 1] === IDS.SAND || curWorld[x]?.[y - 1] === IDS.RED_SAND)) {
             triggerSandFall(x, y - 1);
         }
         return true;
@@ -191,7 +198,8 @@ export function checkSandFallAbove(x, y) {
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     if (!curWorld) return;
     for (let checkY = y - 1; checkY >= 0; checkY--) {
-        if (curWorld[x]?.[checkY] === IDS.SAND) {
+        const b = curWorld[x]?.[checkY];
+        if (b === IDS.SAND || b === IDS.RED_SAND) {
             triggerSandFall(x, checkY);
         } else {
             break;

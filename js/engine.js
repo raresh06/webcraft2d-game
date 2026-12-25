@@ -457,3 +457,10 @@ try { if (typeof menuBackgroundRendered !== "undefined") window.menuBackgroundRe
 try { if (typeof dismissBootLoadingScreen !== "undefined") window.dismissBootLoadingScreen = dismissBootLoadingScreen; } catch(e) {}
 try { if (typeof sanitizeTreeWoodCollision !== "undefined") window.sanitizeTreeWoodCollision = sanitizeTreeWoodCollision; } catch(e) {}
 try { if (typeof isChestPairedWithLeft !== "undefined") window.isChestPairedWithLeft = isChestPairedWithLeft; } catch(e) {}
+try { if (typeof getPerformanceMetrics !== "undefined") window.getPerformanceMetrics = getPerformanceMetrics; } catch(e) {}
+try { if (typeof weatherSystem !== "undefined") window.weatherSystem = weatherSystem; } catch(e) {}
+try { if (typeof invalidateTerrainChunk !== "undefined") window.invalidateTerrainChunk = invalidateTerrainChunk; } catch(e) {}
+try { if (typeof invalidateAllTerrainChunks !== "undefined") window.invalidateAllTerrainChunks = invalidateAllTerrainChunks; } catch(e) {}
+try { if (typeof drawHangGliderWings !== "undefined") window.drawHangGliderWings = drawHangGliderWings; } catch(e) {}
+try { if (typeof drawGrappleLine !== "undefined") window.drawGrappleLine = drawGrappleLine; } catch(e) {}
+try { if (typeof computeAndRenderLighting !== "undefined") window.computeAndRenderLighting = computeAndRenderLighting; } catch(e) {}

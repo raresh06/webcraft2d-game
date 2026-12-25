@@ -1,6 +1,6 @@
 // =============================================================================
 // WEBCRAFT 2D - TOASTS & NOTIFICATION BANNERS (js/ui/toasts.js)
-// Alert toasts, planar rift arrival/departure announcement banners.
+// Alert toasts, Atlas Frontier Surveyor arrival/departure announcement banners.
 // Decoupled to eliminate circular dependency between ui.js and riftexplorerspawner.js.
 // =============================================================================
 
@@ -52,22 +52,22 @@ export function showKaelArrivalBanner() {
 
     const iconFrame = document.createElement('div');
     iconFrame.className = 'kael-relic-frame';
-    const astralShardId = (IDS && IDS.ASTRAL_SHARD) ? IDS.ASTRAL_SHARD : 166;
+    const shardId = (IDS && (IDS.TECTONITE_SHARD || IDS.TECTONITE_CRYSTAL)) ? (IDS.TECTONITE_SHARD || IDS.TECTONITE_CRYSTAL) : 166;
     const texturesObj = (typeof window !== 'undefined' && window.textures) ? window.textures : null;
-    if (texturesObj && texturesObj[astralShardId]) {
+    if (texturesObj && texturesObj[shardId]) {
         const img = document.createElement('img');
-        img.src = texturesObj[astralShardId].src;
+        img.src = texturesObj[shardId].src;
         img.className = 'w-8 h-8 pixelated drop-shadow-[2px_2px_0_#000]';
         iconFrame.appendChild(img);
     } else {
         iconFrame.innerHTML = `
             <svg viewBox="0 0 24 24" width="28" height="28" style="image-rendering: pixelated; shape-rendering: crispEdges;">
-                <rect x="10" y="2" width="4" height="2" fill="#fde047"/>
-                <rect x="8" y="4" width="8" height="3" fill="#c084fc"/>
-                <rect x="6" y="7" width="12" height="10" fill="#a855f7"/>
-                <rect x="8" y="10" width="8" height="4" fill="#7e22ce"/>
-                <rect x="9" y="17" width="6" height="3" fill="#6b21a8"/>
-                <rect x="11" y="20" width="2" height="2" fill="#3b0764"/>
+                <rect x="10" y="2" width="4" height="2" fill="#f59e0b"/>
+                <rect x="8" y="4" width="8" height="3" fill="#22d3ee"/>
+                <rect x="6" y="7" width="12" height="10" fill="#0891b2"/>
+                <rect x="8" y="10" width="8" height="4" fill="#0e7490"/>
+                <rect x="9" y="17" width="6" height="3" fill="#1e3a5f"/>
+                <rect x="11" y="20" width="2" height="2" fill="#0f172a"/>
                 <rect x="9" y="8" width="2" height="2" fill="#ffffff"/>
             </svg>
         `;
@@ -79,20 +79,20 @@ export function showKaelArrivalBanner() {
 
     const header = document.createElement('span');
     header.className = "kael-banner-header text-amber-300 font-bold font-['VT323'] tracking-widest leading-none drop-shadow-[2px_2px_0_#000] uppercase";
-    header.style.color = '#fde047';
-    header.innerText = 'PLANAR RIFT OPENED';
+    header.style.color = '#fbbf24';
+    header.innerText = 'ATLAS SURVEY BEACON LOCKED';
     content.appendChild(header);
 
     const title = document.createElement('span');
     title.className = "kael-banner-title text-2xl sm:text-3xl text-white font-bold font-['VT323'] drop-shadow-[2px_2px_0_#000] truncate leading-tight";
     title.style.color = '#ffffff';
-    title.innerText = 'Kael, The Atlas Explorer has arrived!';
+    title.innerText = 'Kael, Atlas Frontier Surveyor has landed!';
     content.appendChild(title);
 
     const subtitle = document.createElement('span');
     subtitle.className = "kael-banner-subtitle text-sm sm:text-base text-white font-['VT323'] drop-shadow-[1px_1px_0_#000] leading-none mt-0.5";
     subtitle.style.color = '#ffffff';
-    subtitle.innerText = 'Seek the cosmic traveler before the rift collapses!';
+    subtitle.innerText = 'Visit the Frontier Drop Pod to trade Tectonite Gems & survey gear!';
     content.appendChild(subtitle);
 
     banner.appendChild(content);
@@ -134,10 +134,10 @@ export function showKaelDepartureBanner() {
     iconFrame.className = 'kael-relic-frame';
     iconFrame.innerHTML = `
         <svg viewBox="0 0 24 24" width="28" height="28" style="image-rendering: pixelated; shape-rendering: crispEdges;">
-            <rect x="4" y="2" width="16" height="20" fill="#1e1035"/>
-            <rect x="7" y="6" width="10" height="12" fill="#311042"/>
-            <rect x="10" y="9" width="4" height="6" fill="#6b21a8"/>
-            <rect x="11" y="11" width="2" height="2" fill="#38bdf8"/>
+            <rect x="4" y="3" width="16" height="18" fill="#1e293b"/>
+            <rect x="6" y="5" width="12" height="14" fill="#334155"/>
+            <rect x="9" y="8" width="6" height="8" fill="#0891b2"/>
+            <rect x="11" y="10" width="2" height="4" fill="#f59e0b"/>
         </svg>
     `;
     banner.appendChild(iconFrame);
@@ -148,19 +148,19 @@ export function showKaelDepartureBanner() {
     const header = document.createElement('span');
     header.className = "kael-banner-header text-amber-400 font-bold font-['VT323'] tracking-widest leading-none drop-shadow-[2px_2px_0_#000] uppercase";
     header.style.color = '#fbbf24';
-    header.innerText = 'PLANAR RIFT COLLAPSED';
+    header.innerText = 'SURVEY EXPEDITION RECALLED';
     content.appendChild(header);
 
     const title = document.createElement('span');
     title.className = "kael-banner-title text-2xl sm:text-3xl text-white font-bold font-['VT323'] drop-shadow-[2px_2px_0_#000] truncate leading-tight";
     title.style.color = '#ffffff';
-    title.innerText = 'Kael has departed through the void.';
+    title.innerText = 'Kael has launched the Atlas Drop Pod.';
     content.appendChild(title);
 
     const subtitle = document.createElement('span');
     subtitle.className = "kael-banner-subtitle text-sm sm:text-base text-white font-['VT323'] drop-shadow-[1px_1px_0_#000] leading-none mt-0.5";
     subtitle.style.color = '#ffffff';
-    subtitle.innerText = 'The cosmic traveler will return on another day.';
+    subtitle.innerText = 'The Atlas Frontier Surveyor will return on a future cycle.';
     content.appendChild(subtitle);
 
     banner.appendChild(content);

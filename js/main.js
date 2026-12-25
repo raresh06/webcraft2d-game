@@ -7,6 +7,7 @@ import * as Network from './network.js';
 import * as Engine from './engine.js';
 import * as UI from './ui.js';
 import * as Gamepad from './gamepad.js';
+import * as WebcraftStorage from './storage.js';
 import { RiftExplorerSpawner } from './riftexplorerspawner.js';
 import { AtlasTradeManager } from './atlastrademanager.js';
 import { DevConsole } from './devconsole.js';
@@ -22,9 +23,13 @@ import {
     getDoorBaseY, getMaxAnimals, getRequiredMiningTier, isBackgroundBuildingBlock, isDoorBlock, isJungleDoorBlock, isClimbableBlock,
     isFoodItem, isOpenDoorBlock, isSolidWorldBlock, isWorldMapOpen, notifyBlockedSaplings,
     isPickaxe, isAxe, isShovel, isSword, isHoe, isShears, isPickaxeBlock, isAxeBlock, isShovelBlock, isShearsBlock,
+    isGadget, isPotion, tryVeinMine,
     scheduleDirtToGrass, scheduleSnowRegrowth, scheduleTreeLeafDecay, setWorldDimensions,
     showClouds, showDebug, autoJumpEnabled, graphicsMode, advancedGraphics,
     fabulousGraphics, introEnabled, introPhase, introTimer, selectedDiffChoice, settingsPreviousState,
+    performanceMode, dynamicWeatherEnabled, veinMinerEnabled,
+    weatherSystem, updateAllParticles, updateNoteParticles,
+    invalidateTerrainChunk, invalidateAllTerrainChunks, setUpdateTimingMs, setFrameTimingMs,
     playerName, sleepWakeVersion, mpPeerIds, lastWorldSyncTime, lastWorldStateTimestamp, lastDamageEventId,
     mpPlayerSyncPending, mpPlayerSyncQueued, mpPlayerSyncPendingStartTime, mpWorldSyncPending,
     lastSyncTime, lastSentSkinData, lastFluidStateTimestamp, menuBgCanvas, menuCtx, hotbarSize,
@@ -72,6 +77,9 @@ export {
     getBlockColor, getChestGroup, getChestKey, getDayDifficultyMultiplier, getDayHungerDrainMultiplier,
     getDoorBaseY, getMaxAnimals, getRequiredMiningTier, isBackgroundBuildingBlock, isDoorBlock,
     isFoodItem, isOpenDoorBlock, isSolidWorldBlock, isWorldMapOpen, notifyBlockedSaplings,
+    isGadget, isPotion, tryVeinMine,
+    weatherSystem, updateAllParticles, updateNoteParticles,
+    invalidateTerrainChunk, invalidateAllTerrainChunks, setUpdateTimingMs, setFrameTimingMs,
     scheduleDirtToGrass, scheduleSnowRegrowth, scheduleTreeLeafDecay, setWorldDimensions,
     showClouds, showDebug, autoJumpEnabled, graphicsMode, advancedGraphics,
     fabulousGraphics, introEnabled, introPhase, introTimer, selectedDiffChoice, settingsPreviousState,
@@ -214,11 +222,16 @@ export function cycleAutosaveInterval() {
     if (typeof window !== 'undefined' && typeof window.cycleAutosaveInterval === 'function' && window.cycleAutosaveInterval !== cycleAutosaveInterval) return window.cycleAutosaveInterval();
 }
 try { if (typeof window !== 'undefined') window.cycleAutosaveInterval = cycleAutosaveInterval; } catch(e) {}
-export function openShop(tab = 'cosmetics') {
+export function openShop(tab = 'featured') {
     if (typeof UI !== 'undefined' && typeof UI.openShop === 'function') return UI.openShop(tab);
     if (typeof window !== 'undefined' && typeof window.openShop === 'function' && window.openShop !== openShop) return window.openShop(tab);
 }
 try { if (typeof window !== 'undefined') window.openShop = openShop; } catch(e) {}
+export function openWebcraftPlusModal() {
+    if (typeof UI !== 'undefined' && typeof UI.openWebcraftPlusModal === 'function') return UI.openWebcraftPlusModal();
+    if (typeof window !== 'undefined' && typeof window.openWebcraftPlusModal === 'function' && window.openWebcraftPlusModal !== openWebcraftPlusModal) return window.openWebcraftPlusModal();
+}
+try { if (typeof window !== 'undefined') window.openWebcraftPlusModal = openWebcraftPlusModal; } catch(e) {}
 export function openProfileEditor() {
     if (typeof UI !== 'undefined' && typeof UI.openProfileEditor === 'function') return UI.openProfileEditor();
     if (typeof window !== 'undefined' && typeof window.openProfileEditor === 'function' && window.openProfileEditor !== openProfileEditor) return window.openProfileEditor();
@@ -495,7 +508,8 @@ export function initJukeboxFileInput() {
     }
 
     export function playFootstepSound(mat, effectiveVol, ctx, now) {
-        if (!footstepsEnabled) return;
+        const footEnabled = (typeof window !== 'undefined' && window.footstepsEnabled !== undefined) ? window.footstepsEnabled : footstepsEnabled;
+        if (!footEnabled) return;
         const nBuf = getAudioNoiseBuffer(ctx);
         const pj = 0.92 + Math.random() * 0.16;
 
@@ -550,11 +564,17 @@ export function initJukeboxFileInput() {
     }
 
     export function playSound(type, options = {}) {
-        if (isAudioMuted) return;
+        const muted = (typeof window !== 'undefined' && window.isAudioMuted !== undefined) ? window.isAudioMuted : isAudioMuted;
+        if (muted) return;
         const ctx = getAudioContext();
         if (!ctx) return;
 
-        const effectiveVol = (options.isUI ? uiVolume : sfxVolume) * masterVolume * (options.vol !== undefined ? options.vol : 1.0);
+        const curMaster = (typeof window !== 'undefined' && typeof window.masterVolume === 'number') ? window.masterVolume : masterVolume;
+        const curSfx = (typeof window !== 'undefined' && typeof window.sfxVolume === 'number') ? window.sfxVolume : sfxVolume;
+        const curUi = (typeof window !== 'undefined' && typeof window.uiVolume === 'number') ? window.uiVolume : uiVolume;
+        const curAmb = (typeof window !== 'undefined' && typeof window.ambientVolume === 'number') ? window.ambientVolume : curSfx;
+        const channelVol = options.isAmbient ? curAmb : (options.isUI ? curUi : curSfx);
+        const effectiveVol = channelVol * curMaster * (options.vol !== undefined ? options.vol : 1.0);
         if (effectiveVol <= 0.0005) return;
 
         try {
@@ -619,14 +639,72 @@ export function initJukeboxFileInput() {
                 case 'portal_warp':
                     playTone(ctx, 'sine', 180, 720, 0.25 * effectiveVol, 0.35, null, now, false);
                     break;
-                case 'astral_exchange':
+                case 'tectonic_exchange':
+                case 'tectonite_exchange':
+                case 'tectonite_refine':
                     playTone(ctx, 'triangle', 440, 880, 0.22 * effectiveVol, 0.28, null, now, false);
                     break;
+                case 'tectonic_forge':
+                case 'tectonic_pump':
                 case 'infuser_forge':
                     playTone(ctx, 'square', 130, 520, 0.30 * effectiveVol, 0.35, null, now, false);
                     break;
+                case 'grapple_shoot': {
+                    const nBuf = getAudioNoiseBuffer(ctx);
+                    playTone(ctx, 'triangle', 520, 960, 0.20 * effectiveVol, 0.14, null, now);
+                    playNoise(ctx, nBuf, 'bandpass', 2200, 2.0, 0.16 * effectiveVol, 0.10, null, now);
+                    break;
+                }
+                case 'grapple_latch':
+                    playTone(ctx, 'square', 680, 320, 0.20 * effectiveVol, 0.09, null, now);
+                    break;
+                case 'glider_open': {
+                    const nBuf = getAudioNoiseBuffer(ctx);
+                    playNoise(ctx, nBuf, 'lowpass', 900, 1.2, 0.24 * effectiveVol, 0.18, null, now);
+                    playTone(ctx, 'sine', 240, 420, 0.12 * effectiveVol, 0.16, null, now);
+                    break;
+                }
+                case 'potion_drink':
+                    playTone(ctx, 'sine', 380, 620, 0.20 * effectiveVol, 0.12, null, now, false);
+                    setTimeout(() => {
+                        const laterCtx = getAudioContext();
+                        if (laterCtx) playTone(laterCtx, 'sine', 520, 880, 0.18 * effectiveVol, 0.16, null, laterCtx.currentTime, false);
+                    }, 90);
+                    break;
+                case 'vein_mine':
+                    playTone(ctx, 'sawtooth', 160, 480, 0.24 * effectiveVol, 0.22, null, now, false);
+                    break;
+                case 'thunder': {
+                    const nBuf = getAudioNoiseBuffer(ctx);
+                    const ambOk = (typeof window === 'undefined' || window.weatherAudioEnabled !== false);
+                    if (ambOk) {
+                        playTone(ctx, 'sawtooth', 62, 28, 0.32 * effectiveVol, 0.55, null, now);
+                        playNoise(ctx, nBuf, 'lowpass', 320, 1.0, 0.35 * effectiveVol, 0.55, null, now);
+                    }
+                    break;
+                }
                 case 'quest_complete':
                     playTone(ctx, 'sine', 523.25, 1046.5, 0.22 * effectiveVol, 0.25, null, now, false);
+                    break;
+                case 'purchase_fanfare':
+                    playTone(ctx, 'triangle', 440, 880, 0.25 * effectiveVol, 0.35, null, now, false);
+                    setTimeout(() => {
+                        const laterCtx = getAudioContext();
+                        if (laterCtx) playTone(laterCtx, 'sine', 659.25, 1318.5, 0.28 * effectiveVol, 0.45, null, laterCtx.currentTime, false);
+                    }, 120);
+                    break;
+                case 'vip_fanfare':
+                    playTone(ctx, 'triangle', 523.25, 1046.5, 0.28 * effectiveVol, 0.45, null, now, false);
+                    setTimeout(() => {
+                        const laterCtx = getAudioContext();
+                        if (laterCtx) playTone(laterCtx, 'sine', 783.99, 1567.98, 0.30 * effectiveVol, 0.60, null, laterCtx.currentTime, false);
+                    }, 180);
+                    break;
+                case 'ad_reward':
+                    playTone(ctx, 'sine', 587.33, 1174.66, 0.22 * effectiveVol, 0.25, null, now, false);
+                    break;
+                case 'store_tab':
+                    playTone(ctx, 'sine', 600, 400, 0.04 * effectiveVol, 0.03, null, now);
                     break;
                 case 'zombie_groan': {
                     const groanFreq = 75 + Math.random() * 25;
@@ -882,7 +960,17 @@ export function initJukeboxFileInput() {
                 if (overlayId === 'emerald-vault-modal') { callClose('closeCurrencyHubModal'); return true; }
                 if (overlayId === 'atlas-dialogue-modal') { callClose('closeAtlasDialogue'); return true; }
                 if (overlayId === 'atlas-market-modal') { callClose('closeAtlasMarket'); return true; }
-                if (overlayId === 'astral-infuser-modal') { callClose('closeAstralInfuser'); return true; }
+                if (overlayId === 'tectonic-forge-modal') { callClose('closeTectonicForge'); return true; }
+                if (overlayId === 'codex-modal') { callClose('closeCodex'); return true; }
+                if (overlayId === 'bounties-modal') { callClose('closeBounties'); return true; }
+                if (overlayId === 'waypoints-modal') { callClose('closeWaypoints'); return true; }
+                if (overlayId === 'telemetry-modal') { callClose('closeTelemetryModal'); return true; }
+                if (overlayId === 'sound-mixer-modal') { callClose('closeSoundMixer'); return true; }
+                if (overlayId === 'store-crate-unboxing-modal') { callClose('closeCrateUnboxingModal'); return true; }
+                if (overlayId === 'store-checkout-modal') { callClose('closeStoreCheckout'); return true; }
+                if (overlayId === 'store-mock-ad-modal') { callClose('closeMockAdModal'); return true; }
+                if (overlayId === 'store-unlock-celebration-modal') { callClose('closeUnlockCelebrationModal'); return true; }
+                if (overlayId === 'webcraft-plus-modal') { callClose('closeWebcraftPlusModal'); return true; }
                 if (overlayId === 'unified-shop-modal') { callClose('closeShop'); return true; }
                 if (overlayId === 'profile-editor-modal') { callClose('closeProfileEditor'); return true; }
                 if (overlayId === 'friend-profile-modal') { callClose('closeFriendProfileModal'); return true; }
@@ -981,12 +1069,15 @@ export function initJukeboxFileInput() {
             }
         }
 
-        if (rebindingAction) {
-            handleRebindKey(e);
+        const curRebindingAction = (typeof UI !== 'undefined' && UI.rebindingAction) || (typeof window !== 'undefined' && window.rebindingAction);
+        if (curRebindingAction) {
+            if (typeof UI !== 'undefined' && typeof UI.handleRebindKey === 'function') UI.handleRebindKey(e);
+            else if (typeof window !== 'undefined' && typeof window.handleRebindKey === 'function') window.handleRebindKey(e);
             return;
         }
 
-        if (k === ' ' && !document.getElementById('game-intro').classList.contains('hidden')) {
+        const introEl = document.getElementById('game-intro');
+        if (k === ' ' && introEl && !introEl.classList.contains('hidden')) {
             e.preventDefault();
             if (typeof UI.advanceIntro === 'function') UI.advanceIntro();
             else if (typeof window.advanceIntro === 'function') window.advanceIntro();
@@ -1025,10 +1116,12 @@ export function initJukeboxFileInput() {
                 }
                 if (document.activeElement.id === 'crafting-search') {
                     if (document.activeElement.value) {
-                        clearCraftingSearch();
+                        if (typeof UI !== 'undefined' && typeof UI.clearCraftingSearch === 'function') UI.clearCraftingSearch();
+                        else if (typeof window !== 'undefined' && typeof window.clearCraftingSearch === 'function') window.clearCraftingSearch();
                     } else {
                         document.activeElement.blur();
-                        toggleInventory();
+                        if (typeof UI !== 'undefined' && typeof UI.toggleInventory === 'function') UI.toggleInventory();
+                        else if (typeof window !== 'undefined' && typeof window.toggleInventory === 'function') window.toggleInventory();
                     }
                 } else {
                     document.activeElement.blur();
@@ -1061,26 +1154,36 @@ export function initJukeboxFileInput() {
             const chatKey = (activeKeybinds['chat'] || 't').toLowerCase();
             const mapKey = (activeKeybinds['map'] || 'm').toLowerCase();
             const invKey = (activeKeybinds['inventory'] || 'e').toLowerCase();
-            const dropKey = (activeKeybinds['drop'] || 'q').toLowerCase();
+            const dropKey = (activeKeybinds['drop'] || 'x').toLowerCase();
             const debugKey = (activeKeybinds['debug'] || 'f3').toLowerCase();
-            const astralKey = (activeKeybinds['astral'] || 'c').toLowerCase();
+            const telemetryKey = (activeKeybinds['telemetry'] || 'f3').toLowerCase();
+            const vaultKey = (activeKeybinds['vault'] || 'c').toLowerCase();
             const bgBuildKey = (activeKeybinds['bg_build'] || 'b').toLowerCase();
             const achKey = (activeKeybinds['achievements'] || 'l').toLowerCase();
             const offhandKey = (activeKeybinds['offhand'] || 'f').toLowerCase();
+            const codexKey = (activeKeybinds['codex'] || 'k').toLowerCase();
+            const bountiesKey = (activeKeybinds['bounties'] || 'q').toLowerCase();
+            const waypointsKey = (activeKeybinds['waypoints'] || 'p').toLowerCase();
+            const sortKey = (activeKeybinds['sort_inv'] || 'r').toLowerCase();
+            const gadgetKey = (activeKeybinds['gadget'] || 'g').toLowerCase();
 
             if (isMultiplayer && (k === chatKey || k === '/') && !isInventoryOpen && !isWorldMapOpen) {
                 e.preventDefault();
-                openChat(k === '/' ? '/' : '');
+                if (typeof UI !== 'undefined' && typeof UI.openChat === 'function') UI.openChat(k === '/' ? '/' : '');
+                else if (typeof window !== 'undefined' && typeof window.openChat === 'function') window.openChat(k === '/' ? '/' : '');
                 return;
             }
             if (k === mapKey) {
                 e.preventDefault();
-                toggleWorldMap();
+                if (typeof UI !== 'undefined' && typeof UI.toggleWorldMap === 'function') UI.toggleWorldMap();
+                else if (typeof window !== 'undefined' && typeof window.toggleWorldMap === 'function') window.toggleWorldMap();
                 return;
             }
             if ((k === bgBuildKey || k === 'b') && !isInventoryOpen && !isWorldMapOpen) {
                 e.preventDefault();
-                toggleBackgroundBuildMode();
+                if (typeof Engine !== 'undefined' && typeof Engine.toggleBackgroundBuildMode === 'function') Engine.toggleBackgroundBuildMode();
+                else if (typeof UI !== 'undefined' && typeof UI.toggleBackgroundBuildMode === 'function') UI.toggleBackgroundBuildMode();
+                else if (typeof window !== 'undefined' && typeof window.toggleBackgroundBuildMode === 'function') window.toggleBackgroundBuildMode();
                 return;
             }
             if ((k === offhandKey || k === 'f') && !isInventoryOpen && !isWorldMapOpen) {
@@ -1089,9 +1192,39 @@ export function initJukeboxFileInput() {
                 else if (typeof window !== 'undefined' && typeof window.swapHotbarWithOffhand === 'function') window.swapHotbarWithOffhand();
                 return;
             }
+            if (!e.ctrlKey && !e.metaKey && (k === sortKey || k === 'r') && !isWorldMapOpen) {
+                e.preventDefault();
+                if (typeof window !== 'undefined' && typeof window.quickSortInventoryUI === 'function') {
+                    window.quickSortInventoryUI();
+                } else {
+                    quickSortInventoryFallback();
+                }
+                return;
+            }
+            if ((k === codexKey || k === 'k' || e.code === 'F1') && !isInventoryOpen && !isWorldMapOpen) {
+                e.preventDefault();
+                if (typeof window !== 'undefined' && typeof window.toggleCodex === 'function') window.toggleCodex();
+                return;
+            }
+            if ((k === bountiesKey || k === 'q') && !isInventoryOpen && !isWorldMapOpen) {
+                e.preventDefault();
+                if (typeof window !== 'undefined' && typeof window.toggleBounties === 'function') window.toggleBounties();
+                return;
+            }
+            if ((k === waypointsKey || k === 'p') && !isInventoryOpen && !isWorldMapOpen) {
+                e.preventDefault();
+                if (typeof window !== 'undefined' && typeof window.toggleWaypoints === 'function') window.toggleWaypoints();
+                return;
+            }
+            if ((k === gadgetKey || k === 'g') && !isInventoryOpen && !isWorldMapOpen) {
+                e.preventDefault();
+                useActiveGadget();
+                return;
+            }
             if (isWorldMapOpen) {
-                if (k === 'c' || k === astralKey) {
-                    centerMapOnPlayer();
+                if (k === 'c' || k === vaultKey) {
+                    if (typeof UI !== 'undefined' && typeof UI.centerMapOnPlayer === 'function') UI.centerMapOnPlayer();
+                    else if (typeof window !== 'undefined' && typeof window.centerMapOnPlayer === 'function') window.centerMapOnPlayer();
                 }
                 return;
             }
@@ -1107,7 +1240,7 @@ export function initJukeboxFileInput() {
                 }
                 return;
             }
-            if ((k === astralKey || k === 'c') && !isInventoryOpen && !isWorldMapOpen) {
+            if ((k === vaultKey || k === 'c') && !isInventoryOpen && !isWorldMapOpen) {
                 e.preventDefault();
                 const vaultModal = document.getElementById('emerald-vault-modal');
                 if (vaultModal && !vaultModal.classList.contains('hidden') && vaultModal.style.display !== 'none') {
@@ -1130,10 +1263,15 @@ export function initJukeboxFileInput() {
                 }
                 return;
             }
-            if (k === debugKey || e.code === 'F3' || k === 'f3') {
+            if (k === debugKey || k === telemetryKey || e.code === 'F3' || k === 'f3') {
                 e.preventDefault();
-                if (typeof UI !== 'undefined' && typeof UI.toggleDebug === 'function') UI.toggleDebug();
-                else if (typeof window !== 'undefined' && typeof window.toggleDebug === 'function') window.toggleDebug();
+                if (k === telemetryKey || (telemetryKey === 'f3' && e.code === 'F3')) {
+                    if (typeof window !== 'undefined' && typeof window.toggleTelemetryOverlay === 'function') window.toggleTelemetryOverlay();
+                }
+                if (k === debugKey || (debugKey === 'f3' && e.code === 'F3')) {
+                    if (typeof UI !== 'undefined' && typeof UI.toggleDebug === 'function') UI.toggleDebug();
+                    else if (typeof window !== 'undefined' && typeof window.toggleDebug === 'function') window.toggleDebug();
+                }
             }
             else if (k === invKey || k === 'e') {
                 const atlasDialogueModal = document.getElementById('atlas-dialogue-modal');
@@ -1175,10 +1313,17 @@ export function initJukeboxFileInput() {
                     return;
                 }
 
-                toggleInventory();
+                if (typeof UI !== 'undefined' && typeof UI.toggleInventory === 'function') UI.toggleInventory();
+                else if (typeof window !== 'undefined' && typeof window.toggleInventory === 'function') window.toggleInventory();
             }
-            else if (k === 'i') toggleInventory();
+            else if (k === 'i') {
+                if (typeof UI !== 'undefined' && typeof UI.toggleInventory === 'function') UI.toggleInventory();
+                else if (typeof window !== 'undefined' && typeof window.toggleInventory === 'function') window.toggleInventory();
+            }
             else {
+                if (k === ' ' || e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+                    e.preventDefault();
+                }
                 keys[k] = true;
                 if (e.code) keys[e.code] = true;
                 if (typeof window !== 'undefined') window.keys = keys;
@@ -1474,6 +1619,228 @@ export function initJukeboxFileInput() {
                 lastPlacedCell.y = -1; 
             }
         });
+
+        // Multi-touch smart canvas tapping & drag-mining
+        let activeCanvasTouchId = null;
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchStartAt = 0;
+        let touchHoldTimer = null;
+        let touchHoldingMine = false;
+
+        const clearCanvasTouchHold = () => {
+            if (touchHoldTimer) {
+                clearTimeout(touchHoldTimer);
+                touchHoldTimer = null;
+            }
+            if (touchHoldingMine) {
+                touchHoldingMine = false;
+                mouse.isDownLeft = false;
+                if (miningTarget) miningTarget.progress = 0;
+            }
+            activeCanvasTouchId = null;
+        };
+
+        curCanvas.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+            lastPlayerActivityAt = Date.now();
+            if (STATE !== 'PLAYING' || isInventoryOpen) return;
+            if (activeCanvasTouchId !== null) return;
+            e.preventDefault();
+            activeCanvasTouchId = e.pointerId;
+            try { curCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+            const r = curCanvas.getBoundingClientRect();
+            mouse.x = e.clientX - r.left;
+            mouse.y = e.clientY - r.top;
+            mouse.worldX = mouse.x + camera.x;
+            mouse.worldY = mouse.y + camera.y;
+            touchStartX = e.clientX;
+            touchStartY = e.clientY;
+            touchStartAt = performance.now();
+            touchHoldingMine = false;
+
+            touchHoldTimer = setTimeout(() => {
+                touchHoldTimer = null;
+                if (activeCanvasTouchId !== null && STATE === 'PLAYING' && !isInventoryOpen) {
+                    touchHoldingMine = true;
+                    mouse.isDownLeft = true;
+                    attackAnimationTimer = 12;
+                    handleMeleeAttack();
+                }
+            }, 150);
+        });
+
+        curCanvas.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== activeCanvasTouchId) return;
+            if (STATE !== 'PLAYING' || isInventoryOpen) { clearCanvasTouchHold(); return; }
+            const r = curCanvas.getBoundingClientRect();
+            mouse.x = e.clientX - r.left;
+            mouse.y = e.clientY - r.top;
+            mouse.worldX = mouse.x + camera.x;
+            mouse.worldY = mouse.y + camera.y;
+        });
+
+        curCanvas.addEventListener('pointerup', (e) => {
+            if (e.pointerId !== activeCanvasTouchId) return;
+            const elapsed = performance.now() - touchStartAt;
+            const moved = Math.hypot(e.clientX - touchStartX, e.clientY - touchStartY);
+            const wasHolding = touchHoldingMine;
+            clearCanvasTouchHold();
+
+            if (!wasHolding && elapsed < 220 && moved < 22 && STATE === 'PLAYING' && !isInventoryOpen) {
+                const r = curCanvas.getBoundingClientRect();
+                mouse.x = e.clientX - r.left;
+                mouse.y = e.clientY - r.top;
+                mouse.worldX = mouse.x + camera.x;
+                mouse.worldY = mouse.y + camera.y;
+
+                // Smart tap: interact if targeting interactable/entity or air-placeable block; otherwise swing/hit!
+                if (!handleEntityInteraction() && !handleBlockInteraction()) {
+                    const gx = Math.floor(mouse.worldX / TILE_SIZE);
+                    const gy = Math.floor(mouse.worldY / TILE_SIZE);
+                    const curW = world || (typeof window !== 'undefined' ? window.world : null);
+                    const cell = curW && curW[gx] ? curW[gx][gy] : IDS.AIR;
+                    const held = inventory?.[selectedHotbarIndex];
+                    if (cell === IDS.AIR && held && HARDNESS[held.id] !== undefined) {
+                        if (handleRightClickPlace()) playSound('place');
+                    } else {
+                        attackAnimationTimer = 12;
+                        handleMeleeAttack();
+                    }
+                }
+            }
+        });
+
+        curCanvas.addEventListener('pointercancel', (e) => {
+            if (e.pointerId === activeCanvasTouchId) clearCanvasTouchHold();
+        });
+
+        initMobileTouchControls();
+    }
+
+    let mobileTouchControlsAttached = false;
+    function ensureTouchTargetAim() {
+        const curPlayer = player || (typeof window !== 'undefined' ? window.player : null);
+        if (!curPlayer) return;
+        const pCX = curPlayer.x + (curPlayer.width || 24) * 0.5;
+        const pCY = curPlayer.y + (curPlayer.height || 48) * 0.5;
+        const distTiles = Math.hypot((mouse.worldX || 0) - pCX, (mouse.worldY || 0) - pCY) / TILE_SIZE;
+        if (!Number.isFinite(distTiles) || distTiles > REACH || distTiles < 0.15) {
+            const dir = curPlayer.facingRight !== false ? 1 : -1;
+            mouse.worldX = pCX + dir * TILE_SIZE * 1.25;
+            mouse.worldY = pCY + 4;
+            mouse.x = mouse.worldX - camera.x;
+            mouse.y = mouse.worldY - camera.y;
+        }
+    }
+
+    function bindHoldKeyTouchButton(elId, keyCode) {
+        const el = typeof document !== 'undefined' ? document.getElementById(elId) : null;
+        if (!el) return;
+        let heldPointerId = null;
+        const press = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (heldPointerId !== null) return;
+            heldPointerId = e.pointerId;
+            try { el.setPointerCapture(e.pointerId); } catch (_) {}
+            keys[keyCode] = true;
+            el.classList.add('active-touch');
+        };
+        const release = (e) => {
+            if (heldPointerId === null || (e && e.pointerId !== undefined && e.pointerId !== heldPointerId)) return;
+            heldPointerId = null;
+            delete keys[keyCode];
+            el.classList.remove('active-touch');
+        };
+        el.addEventListener('pointerdown', press);
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('lostpointercapture', release);
+    }
+
+    export function initMobileTouchControls() {
+        if (mobileTouchControlsAttached || typeof document === 'undefined') return;
+        mobileTouchControlsAttached = true;
+
+        bindHoldKeyTouchButton('touch-btn-left', 'KeyA');
+        bindHoldKeyTouchButton('touch-btn-right', 'KeyD');
+        bindHoldKeyTouchButton('touch-btn-down', 'KeyS');
+        bindHoldKeyTouchButton('touch-btn-jump', 'Space');
+
+        const mineBtn = document.getElementById('touch-btn-mine');
+        if (mineBtn) {
+            let minePid = null;
+            mineBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (STATE !== 'PLAYING' || isInventoryOpen) return;
+                minePid = e.pointerId;
+                try { mineBtn.setPointerCapture(e.pointerId); } catch (_) {}
+                mineBtn.classList.add('active-touch');
+                ensureTouchTargetAim();
+                mouse.isDownLeft = true;
+                attackAnimationTimer = 12;
+                handleMeleeAttack();
+            });
+            const endMine = (e) => {
+                if (minePid === null || (e && e.pointerId !== undefined && e.pointerId !== minePid)) return;
+                minePid = null;
+                mineBtn.classList.remove('active-touch');
+                mouse.isDownLeft = false;
+                if (miningTarget) miningTarget.progress = 0;
+            };
+            mineBtn.addEventListener('pointerup', endMine);
+            mineBtn.addEventListener('pointercancel', endMine);
+            mineBtn.addEventListener('lostpointercapture', endMine);
+        }
+
+        const placeBtn = document.getElementById('touch-btn-place');
+        if (placeBtn) {
+            let placePid = null;
+            placeBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (STATE !== 'PLAYING' || isInventoryOpen) return;
+                placePid = e.pointerId;
+                try { placeBtn.setPointerCapture(e.pointerId); } catch (_) {}
+                placeBtn.classList.add('active-touch');
+                ensureTouchTargetAim();
+                mouse.isDownRight = true;
+                attackAnimationTimer = 12;
+                continuousPlaceCooldown = 0;
+                lastPlacedCell.x = -1;
+                lastPlacedCell.y = -1;
+                if (!handleEntityInteraction() && !handleBlockInteraction()) {
+                    if (handleRightClickPlace()) {
+                        playSound('place');
+                        lastPlacedCell.x = Math.floor(mouse.worldX / TILE_SIZE);
+                        lastPlacedCell.y = Math.floor(mouse.worldY / TILE_SIZE);
+                        continuousPlaceCooldown = 4;
+                    }
+                } else {
+                    lastPlacedCell.x = Math.floor(mouse.worldX / TILE_SIZE);
+                    lastPlacedCell.y = Math.floor(mouse.worldY / TILE_SIZE);
+                    continuousPlaceCooldown = 12;
+                }
+            });
+            const endPlace = (e) => {
+                if (placePid === null || (e && e.pointerId !== undefined && e.pointerId !== placePid)) return;
+                placePid = null;
+                placeBtn.classList.remove('active-touch');
+                mouse.isDownRight = false;
+                if (player && typeof player.resetEat === 'function') player.resetEat();
+                continuousPlaceCooldown = 0;
+                lastPlacedCell.x = -1;
+                lastPlacedCell.y = -1;
+            };
+            placeBtn.addEventListener('pointerup', endPlace);
+            placeBtn.addEventListener('pointercancel', endPlace);
+            placeBtn.addEventListener('lostpointercapture', endPlace);
+        }
+
+        if (typeof UI.syncTouchControlsVisibility === 'function') {
+            UI.syncTouchControlsVisibility();
+        }
     }
 
     if (typeof document !== 'undefined') {
@@ -1638,6 +2005,211 @@ export function initJukeboxFileInput() {
         return false;
     }
 
+    function quickSortInventoryFallback() {
+        if (!Array.isArray(inventory)) return;
+        const storage = inventory.slice(9, 27).filter(Boolean);
+        const merged = [];
+        for (const item of storage) {
+            if (item.durability === undefined && !item.customName) {
+                let rem = item.count || 1;
+                for (const m of merged) {
+                    if (m.id === item.id && m.count < 64 && !m.customName) {
+                        const add = Math.min(64 - m.count, rem);
+                        m.count += add;
+                        rem -= add;
+                        if (rem <= 0) break;
+                    }
+                }
+                if (rem > 0) merged.push({ ...item, count: rem });
+            } else {
+                merged.push(item);
+            }
+        }
+        merged.sort((a, b) => (a.id - b.id) || ((b.count || 1) - (a.count || 1)));
+        for (let i = 9; i < 27; i++) inventory[i] = merged[i - 9] || null;
+        playSound('pop');
+        updateUI();
+        showToast('Backpack sorted!');
+    }
+
+    const POTION_BUFF_MAP = {
+        [IDS.POTION_SPEED]: 'speed',
+        [IDS.POTION_HASTE]: 'haste',
+        [IDS.POTION_FIRERES]: 'fire_resistance',
+        [IDS.POTION_NIGHTVISION]: 'night_vision',
+        [IDS.POTION_REGEN]: 'regeneration'
+    };
+
+    export function applyPotionBuff(potionId, slotIndex = selectedHotbarIndex) {
+        if (!player || !isPotion(potionId)) return false;
+        const slotItem = inventory[slotIndex];
+        if (!slotItem || slotItem.id !== potionId || slotItem.count <= 0) return false;
+        const buffKey = POTION_BUFF_MAP[potionId];
+        if (typeof player.consumePotion === 'function') {
+            player.consumePotion(potionId);
+        }
+        if (buffKey) {
+            if (!player.statusBuffs || typeof player.statusBuffs !== 'object') player.statusBuffs = {};
+            if (!player.statusBuffs[buffKey] || player.statusBuffs[buffKey] < 60) {
+                player.statusBuffs[buffKey] = 3600; // 60 seconds at 60 FPS
+            }
+            if (typeof Engine.setEnginePlayerBuffs === 'function') Engine.setEnginePlayerBuffs(player.statusBuffs);
+        }
+        playSound('potion_drink');
+        if (typeof unlockAchievement === 'function') unlockAchievement('frontier_brewer');
+        if (typeof window !== 'undefined') {
+            window.onCodexDiscover?.('gadgets', potionId);
+            window.updateHudBuffBar?.(true);
+        }
+        slotItem.count--;
+        if (slotItem.count <= 0) inventory[slotIndex] = null;
+        updateUI();
+        return true;
+    }
+
+    export function fireGrapplingHook(targetX = mouse.worldX, targetY = mouse.worldY) {
+        if (!player || !world) return false;
+        if (typeof player.fireGrapplingHook === 'function') {
+            const ok = player.fireGrapplingHook(targetX, targetY);
+            if (ok) {
+                playSound('grapple_shoot');
+                if (typeof unlockAchievement === 'function') unlockAchievement('grappling_pioneer');
+            }
+            return ok;
+        }
+        // Release active tether if already grappling
+        if (player.grappleState?.active) {
+            player.grappleState.active = false;
+            player.grappleState.latched = false;
+            playSound('pop', { vol: 0.5 });
+            return true;
+        }
+        const px = player.x + (player.width || 24) * 0.5;
+        const py = player.y + (player.height || 48) * 0.42;
+        const dx = targetX - px;
+        const dy = targetY - py;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 10) return false;
+        const dirX = dx / dist;
+        const dirY = dy / dist;
+        const maxDist = Math.min(dist, TILE_SIZE * 14);
+        playSound('grapple_shoot');
+        for (let step = TILE_SIZE * 0.6; step <= maxDist; step += 12) {
+            const rx = px + dirX * step;
+            const ry = py + dirY * step;
+            const gx = Math.floor(rx / TILE_SIZE);
+            const gy = Math.floor(ry / TILE_SIZE);
+            if (gx >= 0 && gx < WORLD_WIDTH && gy >= 0 && gy < WORLD_HEIGHT && isSolidWorldBlock(gx, gy, world[gx]?.[gy])) {
+                player.grappleState = {
+                    active: true,
+                    latched: true,
+                    anchorX: rx,
+                    anchorY: ry,
+                    hookX: rx,
+                    hookY: ry,
+                    timer: 75,
+                    manualFallback: true
+                };
+                playSound('grapple_latch');
+                for (let k = 0; k < 6; k++) {
+                    spawnParticle(rx, ry, k % 2 === 0 ? '#22d3ee' : '#f59e0b', {
+                        vx: (Math.random() - 0.5) * 3,
+                        vy: (Math.random() - 0.5) * 3,
+                        life: 16
+                    });
+                }
+                if (typeof unlockAchievement === 'function') unlockAchievement('grappling_pioneer');
+                if (typeof window !== 'undefined') window.onCodexDiscover?.('gadgets', IDS.GRAPPLING_HOOK);
+                return true;
+            }
+        }
+        showToast('Grapple missed solid terrain!');
+        return false;
+    }
+
+    export function triggerTectonicPickCharge(slotIndex = selectedHotbarIndex) {
+        if (!player || !world) return false;
+        const gx = Math.floor(mouse.worldX / TILE_SIZE);
+        const gy = Math.floor(mouse.worldY / TILE_SIZE);
+        if (gx < 0 || gx >= WORLD_WIDTH || gy < 0 || gy >= WORLD_HEIGHT) return false;
+        const px = player.x + (player.width || 24) * 0.5;
+        const py = player.y + (player.height || 48) * 0.5;
+        if (Math.hypot(px - (gx * TILE_SIZE + 20), py - (gy * TILE_SIZE + 20)) / TILE_SIZE > REACH + 1.5) {
+            showToast('Aim within mining reach to detonate Tectonic Charge.');
+            return false;
+        }
+        const slot = inventory[slotIndex];
+        if (!slot || slot.id !== IDS.TECTONIC_PICK_CHARGE || slot.count <= 0) return false;
+        let cleared = 0;
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const tx = gx + dx;
+                const ty = gy + dy;
+                if (tx < 0 || tx >= WORLD_WIDTH || ty < 0 || ty >= WORLD_HEIGHT) continue;
+                const bid = world[tx]?.[ty];
+                if (!bid || bid === IDS.AIR || bid === IDS.WATER || bid === IDS.LAVA) continue;
+                if (HARDNESS[bid] && HARDNESS[bid] > 320) continue;
+                world[tx][ty] = IDS.AIR;
+                syncBlock(tx, ty, IDS.AIR);
+                wakeFluidsAround(tx, ty);
+                invalidateTerrainChunk?.(tx, ty);
+                let dropId = bid;
+                if (bid === IDS.STONE) dropId = IDS.COBBLESTONE;
+                else if (bid === IDS.GRASS) dropId = IDS.DIRT;
+                else if (bid === IDS.COAL_ORE) dropId = IDS.COAL;
+                else if (bid === IDS.DIAMOND_ORE) dropId = IDS.DIAMOND;
+                else if (bid === IDS.SULFUR_ORE) dropId = IDS.SULFUR;
+                giveItem(dropId, 1);
+                cleared++;
+                spawnParticle(tx * TILE_SIZE + 20, ty * TILE_SIZE + 20, '#22d3ee', { vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 2, life: 22 });
+                spawnParticle(tx * TILE_SIZE + 20, ty * TILE_SIZE + 20, '#f59e0b', { vx: (Math.random() - 0.5) * 4, vy: -1 - Math.random() * 2, life: 18 });
+            }
+        }
+        if (cleared > 0) {
+            playSound('vein_mine');
+            slot.count--;
+            if (slot.count <= 0) inventory[slotIndex] = null;
+            updateUI();
+            if (typeof window !== 'undefined') window.recordCareerStat?.('blocksMined', cleared);
+            return true;
+        }
+        return false;
+    }
+
+    export function useActiveGadget() {
+        if (!player || STATE !== 'PLAYING' || isInventoryOpen) return false;
+        const candidates = [
+            { item: inventory[selectedHotbarIndex], idx: selectedHotbarIndex },
+            { item: inventory[27], idx: 27 }
+        ];
+        for (let i = 0; i < 9; i++) {
+            if (i !== selectedHotbarIndex && inventory[i]) candidates.push({ item: inventory[i], idx: i });
+        }
+        for (const c of candidates) {
+            if (!c.item || !c.item.id) continue;
+            if (c.item.id === IDS.GRAPPLING_HOOK) {
+                return fireGrapplingHook(mouse.worldX, mouse.worldY);
+            }
+            if (c.item.id === IDS.GLIDER_WING) {
+                if (player.isGrounded && !player.isGliding) {
+                    showToast('Jump off a ledge and activate Hang-Glider in midair!');
+                    return false;
+                }
+                player.isGliding = !player.isGliding;
+                if (player.isGliding) {
+                    playSound('glider_open');
+                    if (typeof unlockAchievement === 'function') unlockAchievement('sky_glider');
+                    if (typeof window !== 'undefined') window.onCodexDiscover?.('gadgets', IDS.GLIDER_WING);
+                }
+                return true;
+            }
+            if (c.item.id === IDS.TECTONIC_PICK_CHARGE) {
+                return triggerTectonicPickCharge(c.idx);
+            }
+        }
+        return false;
+    }
+
     export function handleBlockInteraction() {
         let gx = Math.floor(mouse.worldX / TILE_SIZE); let gy = Math.floor(mouse.worldY / TILE_SIZE);
         if (gx < 0 || gx >= WORLD_WIDTH || gy < 0 || gy >= WORLD_HEIGHT) return false;
@@ -1646,9 +2218,18 @@ export function initJukeboxFileInput() {
         let bCX = gx * TILE_SIZE + TILE_SIZE / 2; let bCY = gy * TILE_SIZE + TILE_SIZE / 2;
         if (Math.hypot(pCX - bCX, pCY - bCY) / TILE_SIZE > REACH) return false;
 
-        if (world[gx][gy] === IDS.ASTRAL_INFUSER) {
-            if (typeof UI !== 'undefined' && typeof UI.openAstralInfuser === 'function') {
-                UI.openAstralInfuser(gx, gy);
+        if (world[gx][gy] === IDS.TECTONIC_FORGE) {
+            if (typeof window !== 'undefined' && typeof window.openTectonicForge === 'function') {
+                window.openTectonicForge(gx, gy);
+            } else if (typeof UI !== 'undefined' && typeof UI.openTectonicForge === 'function') {
+                UI.openTectonicForge(gx, gy);
+            }
+            return true;
+        }
+
+        if (world[gx][gy] === IDS.WAYPOINT_BEACON) {
+            if (typeof window !== 'undefined' && typeof window.openWaypoints === 'function') {
+                window.openWaypoints();
             }
             return true;
         }
@@ -1685,7 +2266,11 @@ export function initJukeboxFileInput() {
             return true;
         }
 
-        if (world[gx][gy] === IDS.CRAFTING_TABLE) { toggleInventory(); return true; }
+        if (world[gx][gy] === IDS.CRAFTING_TABLE) {
+            if (typeof UI !== 'undefined' && typeof UI.toggleInventory === 'function') UI.toggleInventory();
+            else if (typeof window !== 'undefined' && typeof window.toggleInventory === 'function') window.toggleInventory();
+            return true;
+        }
         if (isDoorBlock(world[gx][gy])) {
             const doorBaseY = getDoorBaseY(gy, world[gx][gy]);
             const doorIsOpen = isOpenDoorBlock(world[gx][gy]);
@@ -1701,6 +2286,8 @@ export function initJukeboxFileInput() {
                 world[gx][doorBaseY - 1] = topId;
                 syncBlock(gx, doorBaseY, bottomId);
                 syncBlock(gx, doorBaseY - 1, topId);
+                invalidateTerrainChunk?.(gx, doorBaseY);
+                invalidateTerrainChunk?.(gx, doorBaseY - 1);
             } else {
                 const openBottomId = isJungle ? IDS.JUNGLE_DOOR_OPEN : IDS.DOOR_OPEN;
                 const openTopId = isJungle ? IDS.JUNGLE_DOOR_OPEN_TOP : IDS.DOOR_OPEN_TOP;
@@ -1708,6 +2295,8 @@ export function initJukeboxFileInput() {
                 world[gx][doorBaseY - 1] = openTopId;
                 syncBlock(gx, doorBaseY, openBottomId);
                 syncBlock(gx, doorBaseY - 1, openTopId);
+                invalidateTerrainChunk?.(gx, doorBaseY);
+                invalidateTerrainChunk?.(gx, doorBaseY - 1);
             }
             playSound('door');
             return true;
@@ -1725,7 +2314,9 @@ export function initJukeboxFileInput() {
                 if (typeof window.setOpenedFurnace === 'function') window.setOpenedFurnace(f);
             }
             if (typeof UI !== 'undefined' && typeof UI.setOpenedFurnace === 'function') UI.setOpenedFurnace(f);
-            toggleInventory(); return true;
+            if (typeof UI !== 'undefined' && typeof UI.toggleInventory === 'function') UI.toggleInventory();
+            else if (typeof window !== 'undefined' && typeof window.toggleInventory === 'function') window.toggleInventory();
+            return true;
         }
         if (world[gx][gy] === IDS.CHEST) {
             const chestData = getChestGroup(gx, gy);
@@ -1735,7 +2326,8 @@ export function initJukeboxFileInput() {
                 if (typeof window.setOpenedChest === 'function') window.setOpenedChest(openedChest);
             }
             if (typeof UI !== 'undefined' && typeof UI.setOpenedChest === 'function') UI.setOpenedChest(openedChest);
-            toggleInventory();
+            if (typeof UI !== 'undefined' && typeof UI.toggleInventory === 'function') UI.toggleInventory();
+            else if (typeof window !== 'undefined' && typeof window.toggleInventory === 'function') window.toggleInventory();
             return true;
         }
         if (world[gx][gy] === IDS.JUKEBOX) {
@@ -1842,7 +2434,7 @@ export function initJukeboxFileInput() {
                     let knockbackForce = 1.4; // Default bare hands: minimal knockback (cannot stunlock!)
                     if (heldTool && heldTool.id) {
                         const tid = heldTool.id;
-                        if (tid === IDS.DIAMOND_SWORD || tid === IDS.ASTRAL_SWORD) knockbackForce = 5.6;
+                        if (tid === IDS.DIAMOND_SWORD || tid === IDS.TECTONITE_SWORD) knockbackForce = 5.6;
                         else if (tid === IDS.SHADOWFANG) knockbackForce = 5.2;
                         else if (tid === IDS.IRON_SWORD || tid === IDS.GOLD_SWORD) knockbackForce = 4.6;
                         else if (tid === IDS.WOOD_SWORD || tid === IDS.STONE_SWORD) knockbackForce = 3.6;
@@ -1855,10 +2447,8 @@ export function initJukeboxFileInput() {
                     if (heldTool && heldTool.id === IDS.SHADOWFANG && player) {
                         player.shadowSwiftTimer = 210;
                         playSound('shadow_blink', { vol: 0.45 });
-                        if (Array.isArray(particles)) {
-                            for (let sp = 0; sp < 8; sp++) {
-                                particles.push(new Particle(z.x + z.width / 2, z.y + z.height / 2, '#a855f7'));
-                            }
+                        for (let sp = 0; sp < 8; sp++) {
+                            spawnParticle(z.x + z.width / 2, z.y + z.height / 2, '#a855f7');
                         }
                     }
                     if (z instanceof Sheep && z.health > 0 && !z.isSheared) {
@@ -1946,6 +2536,12 @@ export function initJukeboxFileInput() {
                             if (monstersKilledCount >= 50) unlockAchievement('monster_slayer_50');
                             if (typeof renderPinnedAchievementHUD === 'function') renderPinnedAchievementHUD();
                         }
+                        if (typeof window !== 'undefined') {
+                            window.recordCareerStat?.('mobsDefeated', 1);
+                            const mName = z.constructor?.name || 'Mob';
+                            window.onCodexDiscover?.('wildlife', mName.toLowerCase());
+                            window.trackBountyEvent?.('slay_monster', mName, 1);
+                        }
                         entities.splice(i, 1);
                     }
                     player.exhaustion += 0.15 * getDayHungerDrainMultiplier();
@@ -1997,7 +2593,7 @@ export function initJukeboxFileInput() {
             if (frameCount % 5 === 0) {
                 const chipX = bCX + (Math.random() - 0.5) * TILE_SIZE * 0.7;
                 const chipY = bCY + (Math.random() - 0.5) * TILE_SIZE * 0.7;
-                particles.push(new Particle(chipX, chipY, getBlockColor(bgBlockId)));
+                spawnParticle(chipX, chipY, getBlockColor(bgBlockId));
             }
 
             let reqHardness = HARDNESS[bgBlockId] || 100;
@@ -2006,10 +2602,11 @@ export function initJukeboxFileInput() {
                 if (typeof Gamepad !== 'undefined' && typeof Gamepad.triggerGamepadVibration === 'function') {
                     Gamepad.triggerGamepadVibration(90, 0.4, 0.6);
                 }
-                for (let p = 0; p < 12; p++) particles.push(new Particle(bCX + (Math.random() - 0.5) * 12, bCY + (Math.random() - 0.5) * 12, getBlockColor(bgBlockId)));
+                for (let p = 0; p < 12; p++) spawnParticle(bCX + (Math.random() - 0.5) * 12, bCY + (Math.random() - 0.5) * 12, getBlockColor(bgBlockId));
 
                 bgWorld[gridX][gridY] = IDS.AIR;
                 syncBlock(gridX, gridY, IDS.AIR, { isBackground: true });
+                invalidateTerrainChunk?.(gridX, gridY);
 
                 let dropId = bgBlockId;
                 if (bgBlockId === IDS.GRASS) dropId = IDS.DIRT;
@@ -2049,8 +2646,10 @@ export function initJukeboxFileInput() {
                 }
                 world[gridX][gridY] = IDS.PLOWED_DIRT;
                 syncBlock(gridX, gridY, IDS.PLOWED_DIRT);
+                invalidateTerrainChunk?.(gridX, gridY);
+                if (aboveId !== IDS.AIR) invalidateTerrainChunk?.(gridX, gridY - 1);
                 playSound('step', { material: 'dirt' });
-                for (let p = 0; p < 6; p++) particles.push(new Particle(bCX, bCY, getBlockColor(IDS.DIRT)));
+                for (let p = 0; p < 6; p++) spawnParticle(bCX, bCY, getBlockColor(IDS.DIRT));
                 damageSelectedTool(1);
                 player.exhaustion += 0.05 * getDayHungerDrainMultiplier();
                 miningTarget.progress = 0;
@@ -2075,11 +2674,11 @@ export function initJukeboxFileInput() {
         if (frameCount % 5 === 0) {
             const chipX = bCX + (Math.random() - 0.5) * TILE_SIZE * 0.7;
             const chipY = bCY + (Math.random() - 0.5) * TILE_SIZE * 0.7;
-            particles.push(new Particle(chipX, chipY, getBlockColor(blockId)));
+            spawnParticle(chipX, chipY, getBlockColor(blockId));
         }
 
         let reqHardness = HARDNESS[blockId] || 100;
-        if ((typeof window !== 'undefined' && window.devCheats?.instantMine) || (heldTool && heldTool.id === IDS.KINETIC_SHEARS && [IDS.LEAVES, IDS.JUNGLE_LEAVES, IDS.VINES, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FERN].includes(blockId))) {
+        if ((typeof window !== 'undefined' && window.devCheats?.instantMine) || (heldTool && heldTool.id === IDS.KINETIC_SHEARS && [IDS.LEAVES, IDS.JUNGLE_LEAVES, IDS.SAKURA_LEAVES, IDS.MANGROVE_LEAVES, IDS.VINES, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FERN, IDS.PETAL_CARPET, IDS.GLOW_MOSS].includes(blockId))) {
             miningTarget.progress = reqHardness;
         }
         
@@ -2088,10 +2687,15 @@ export function initJukeboxFileInput() {
             if (typeof UI !== 'undefined' && typeof UI.trackDailyQuestProgress === 'function') {
                 UI.trackDailyQuestProgress('mine_block', { blockId });
             }
+            if (typeof window !== 'undefined') {
+                window.trackBountyEvent?.('mine_block', blockId, 1);
+                window.recordCareerStat?.('blocksMined', 1);
+                window.onCodexDiscover?.('block', blockId);
+            }
             if (typeof Gamepad !== 'undefined' && typeof Gamepad.triggerGamepadVibration === 'function') {
                 Gamepad.triggerGamepadVibration(90, 0.4, 0.6);
             }
-            for (let p = 0; p < 12; p++) particles.push(new Particle(bCX + (Math.random() - 0.5) * 12, bCY + (Math.random() - 0.5) * 12, getBlockColor(blockId))); 
+            for (let p = 0; p < 12; p++) spawnParticle(bCX + (Math.random() - 0.5) * 12, bCY + (Math.random() - 0.5) * 12, getBlockColor(blockId)); 
             
             if (blockId === IDS.FURNACE) {
                 const liveFurnaces = (typeof window !== 'undefined' && Array.isArray(window.furnaces)) ? window.furnaces : furnaces;
@@ -2207,6 +2811,7 @@ export function initJukeboxFileInput() {
                     }
                 }
                 syncBlock(brokenX, brokenY, IDS.AIR);
+                invalidateTerrainChunk?.(brokenX, brokenY);
                 checkSandFallAbove(brokenX, brokenY);
                 if (world[brokenX]?.[brokenY + 1] === IDS.DIRT) scheduleDirtToGrass(brokenX, brokenY + 1);
             });
@@ -2214,6 +2819,7 @@ export function initJukeboxFileInput() {
                 removeFluid(sx, sy);
                 world[sx][sy] = IDS.AIR;
                 syncBlock(sx, sy, IDS.AIR);
+                invalidateTerrainChunk?.(sx, sy);
                 const liveSigns = (typeof window !== 'undefined' && window.signs) ? window.signs : null;
                 if (liveSigns && liveSigns.has(`${sx}_${sy}`)) {
                     liveSigns.delete(`${sx}_${sy}`);
@@ -2228,11 +2834,12 @@ export function initJukeboxFileInput() {
             if (blockId === IDS.SNOW) scheduleSnowRegrowth(gridX, gridY);
             notifyBlockedSaplings();
             miningTarget.progress = 0;
-            const isWoodBreak = (wasTreeTrunk || blockId === IDS.WOOD || blockId === IDS.JUNGLE_WOOD);
+            const isWoodBreak = (wasTreeTrunk || blockId === IDS.WOOD || blockId === IDS.JUNGLE_WOOD || blockId === IDS.SAKURA_LOG || blockId === IDS.MANGROVE_LOG);
             if (isWoodBreak && (!isMultiplayer || isMultiplayerAuthority())) {
                 let hasTrunkRemaining = false;
                 for (let ty = Math.max(0, gridY - 10); ty <= Math.min(WORLD_HEIGHT - 1, gridY + 10); ty++) {
-                    if (world[gridX]?.[ty] === IDS.WOOD || world[gridX]?.[ty] === IDS.JUNGLE_WOOD) {
+                    const nb = world[gridX]?.[ty];
+                    if (nb === IDS.WOOD || nb === IDS.JUNGLE_WOOD || nb === IDS.SAKURA_LOG || nb === IDS.MANGROVE_LOG) {
                         hasTrunkRemaining = true;
                         break;
                     }
@@ -2308,7 +2915,20 @@ export function initJukeboxFileInput() {
                 else if (leafDropRoll < 0.35) dropId = IDS.STICK;
                 else dropId = null;
             }
+            if (blockId === IDS.SAKURA_LEAVES) {
+                const leafDropRoll = Math.random();
+                if (leafDropRoll < 0.12) dropId = IDS.SAKURA_SAPLING;
+                else if (leafDropRoll < 0.28) dropId = IDS.STICK;
+                else dropId = null;
+            }
+            if (blockId === IDS.MANGROVE_LEAVES) {
+                const leafDropRoll = Math.random();
+                if (leafDropRoll < 0.14) dropId = IDS.MANGROVE_SAPLING;
+                else if (leafDropRoll < 0.30) dropId = IDS.STICK;
+                else dropId = null;
+            }
             if (blockId === IDS.JUNGLE_SAPLING) dropId = IDS.JUNGLE_SAPLING;
+            if (blockId === IDS.SULFUR_ORE) dropId = IDS.SULFUR;
             if (blockId === IDS.EMERALD_ORE) {
                 if (!canHarvestBlock(blockId) && getRequiredMiningTier(blockId) > 0) {
                     dropId = null;
@@ -2347,12 +2967,12 @@ export function initJukeboxFileInput() {
                 giveItem(IDS.SUNBURST_MELON_SLICE, slices);
                 unlockAchievement('solar_harvest');
             }
-            if (blockId === IDS.ASTRAL_INFUSER) dropId = IDS.ASTRAL_INFUSER;
+            if (blockId === IDS.TECTONIC_FORGE) dropId = IDS.TECTONIC_FORGE;
             if (blockId === IDS.PRISM_GLASS) dropId = IDS.PRISM_GLASS;
             if (blockId === IDS.VOID_STONE_BRICK) dropId = IDS.VOID_STONE_BRICK;
             const heldItemForDrop = inventory[selectedHotbarIndex];
             if (heldItemForDrop && (heldItemForDrop.id === IDS.SHEARS || heldItemForDrop.id === IDS.KINETIC_SHEARS)) {
-                if ([IDS.LEAVES, IDS.JUNGLE_LEAVES, IDS.VINES, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FERN].includes(blockId)) {
+                if ([IDS.LEAVES, IDS.JUNGLE_LEAVES, IDS.SAKURA_LEAVES, IDS.MANGROVE_LEAVES, IDS.VINES, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FERN, IDS.PETAL_CARPET, IDS.LILY_PAD, IDS.CATTAIL, IDS.GLOW_MOSS].includes(blockId)) {
                     dropId = blockId;
                 }
             }
@@ -2360,21 +2980,34 @@ export function initJukeboxFileInput() {
             if (!canHarvestBlock(blockId) && getRequiredMiningTier(blockId) > 0) {
                 dropId = null;
             }
-            if (dropId) giveItem(dropId, 1);
+            if (dropId) giveItem(dropId, blockId === IDS.SULFUR_ORE ? (Math.random() < 0.4 ? 2 : 1) : 1);
+            if (typeof tryVeinMine === 'function') {
+                const veinCleared = tryVeinMine(gridX, gridY, blockId);
+                if (veinCleared > 0) {
+                    if (typeof window !== 'undefined') window.recordCareerStat?.('blocksMined', veinCleared);
+                    for (let cx = -3; cx <= 3; cx++) {
+                        for (let cy = -3; cy <= 3; cy++) {
+                            invalidateTerrainChunk?.(gridX + cx * 4, gridY + cy * 4);
+                        }
+                    }
+                }
+            }
             detachedTorchCells.forEach(() => giveItem(IDS.TORCH, 1));
             // Check if flower/grass/sapling/crop above was detached
             const isDetachablePlant = id => [
                 IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FLOWER_RED, IDS.FLOWER_YELLOW,
-                IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.FERN, IDS.MELON_STEM,
+                IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING,
+                IDS.FERN, IDS.MELON_STEM, IDS.PETAL_CARPET, IDS.CATTAIL,
                 IDS.WHEAT_STAGE_1, IDS.WHEAT_STAGE_2, IDS.WHEAT_STAGE_3, IDS.WHEAT_STAGE_4
             ].includes(id);
             if (gridY > 0 && isDetachablePlant(world[gridX]?.[gridY - 1])) {
                 let aboveId = world[gridX][gridY - 1];
                 world[gridX][gridY - 1] = IDS.AIR;
                 syncBlock(gridX, gridY - 1, IDS.AIR);
+                invalidateTerrainChunk?.(gridX, gridY - 1);
                 if (aboveId === IDS.SHORT_GRASS || aboveId === IDS.TALL_GRASS) {
                     if (Math.random() < 0.20) giveItem(IDS.SEEDS, 1);
-                } else if (aboveId === IDS.FLOWER_RED || aboveId === IDS.FLOWER_YELLOW || aboveId === IDS.SAPLING || aboveId === IDS.JUNGLE_SAPLING) {
+                } else if (aboveId === IDS.FLOWER_RED || aboveId === IDS.FLOWER_YELLOW || aboveId === IDS.SAPLING || aboveId === IDS.JUNGLE_SAPLING || aboveId === IDS.SAKURA_SAPLING || aboveId === IDS.MANGROVE_SAPLING || aboveId === IDS.PETAL_CARPET || aboveId === IDS.CATTAIL) {
                     giveItem(aboveId, 1);
                 } else if (aboveId === IDS.FERN) {
                     if (Math.random() < 0.20) giveItem(IDS.SEEDS, 1);
@@ -2461,11 +3094,26 @@ export function initJukeboxFileInput() {
 
         let selectedIndex = selectedHotbarIndex;
         let sel = inventory[selectedIndex];
+
+        // --- Drink Field Brews / Potions & Activate Gadgets BEFORE grid placement ---
+        if (sel && sel.count > 0 && isPotion(sel.id)) {
+            return applyPotionBuff(sel.id, selectedIndex);
+        }
+        if (sel && sel.count > 0 && isGadget(sel.id)) {
+            if (sel.id === IDS.GRAPPLING_HOOK) return fireGrapplingHook(mouse.worldX, mouse.worldY);
+            if (sel.id === IDS.GLIDER_WING) return useActiveGadget();
+            if (sel.id === IDS.TECTONIC_PICK_CHARGE) return triggerTectonicPickCharge(selectedIndex);
+        }
+
         if (sel && isFoodItem(sel.id)) return false;
 
         // --- Snowball throw: runs BEFORE any grid/reach checks so aim can point anywhere ---
         const offhandTorch = (!isBackgroundBuildMode && inventory[27] && inventory[27].id === IDS.TORCH) ? inventory[27] : null;
-        const isUnplaceableItem = id => isTool(id) || isFoodItem(id) || id === IDS.COAL || id === IDS.STICK || id === IDS.GOLD_INGOT || id === IDS.IRON_ORE || id === IDS.DIAMOND_ORE || id === IDS.IRON_INGOT || id === IDS.DIAMOND || id === IDS.FEATHER || id === IDS.SNOWBALL || id === IDS.WHEAT || id === IDS.EMPTY_VINYL;
+        const isUnplaceableItem = id => isTool(id) || isFoodItem(id) || isPotion(id) || isGadget(id) ||
+            id === IDS.COAL || id === IDS.STICK || id === IDS.GOLD_INGOT || id === IDS.IRON_ORE || id === IDS.DIAMOND_ORE ||
+            id === IDS.IRON_INGOT || id === IDS.DIAMOND || id === IDS.FEATHER || id === IDS.SNOWBALL || id === IDS.WHEAT ||
+            id === IDS.EMPTY_VINYL || id === IDS.SULFUR || id === IDS.SLIMEBALL || id === IDS.TECTONITE_CRYSTAL ||
+            id === IDS.TECTONITE_SHARD || id === IDS.EMERALD;
         if (!sel && offhandTorch) { selectedIndex = 27; sel = offhandTorch; }
 
         if (sel && sel.id === IDS.SNOWBALL && sel.count > 0) {
@@ -2535,8 +3183,10 @@ export function initJukeboxFileInput() {
                             }
                             liveWorld[gx][gy] = IDS.PLOWED_DIRT;
                             syncBlock(gx, gy, IDS.PLOWED_DIRT);
+                            invalidateTerrainChunk?.(gx, gy);
+                            if (aboveId !== IDS.AIR) invalidateTerrainChunk?.(gx, gy - 1);
                             playSound('step', { material: 'dirt' });
-                            for (let p = 0; p < 6; p++) particles.push(new Particle(bCX, bCY, getBlockColor(IDS.DIRT)));
+                            for (let p = 0; p < 6; p++) spawnParticle(bCX, bCY, getBlockColor(IDS.DIRT));
                             damageSelectedTool(1);
                             player.exhaustion += 0.05 * getDayHungerDrainMultiplier();
                             unlockAchievement('time_to_cultivate');
@@ -2578,6 +3228,7 @@ export function initJukeboxFileInput() {
 
             bgWorld[gx][gy] = placedBlockId;
             syncBlock(gx, gy, placedBlockId, { isBackground: true });
+            invalidateTerrainChunk?.(gx, gy);
             sel.count--;
             if (sel.count <= 0) inventory[selectedIndex] = null;
             updateUI();
@@ -2597,7 +3248,8 @@ export function initJukeboxFileInput() {
 
         const isFragilePlantBlock = id => [
             IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FLOWER_RED, IDS.FLOWER_YELLOW,
-            IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.FERN, IDS.MELON_STEM,
+            IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING,
+            IDS.FERN, IDS.MELON_STEM, IDS.PETAL_CARPET, IDS.CATTAIL,
             IDS.WHEAT_STAGE_1, IDS.WHEAT_STAGE_2, IDS.WHEAT_STAGE_3, IDS.WHEAT_STAGE_4, IDS.TORCH
         ].includes(id);
 
@@ -2690,6 +3342,7 @@ export function initJukeboxFileInput() {
                     const resultBlock = (existingFluid.source || existingFluid.level === 0) ? IDS.OBSIDIAN : IDS.COBBLESTONE;
                     removeFluid(placeGx, placeGy);
                     world[placeGx][placeGy] = resultBlock;
+                    invalidateTerrainChunk?.(placeGx, placeGy);
                     syncBlock(placeGx, placeGy, resultBlock);
                     triggerSteamEffect(placeGx, placeGy);
                     playSound('fizz');
@@ -2697,6 +3350,7 @@ export function initJukeboxFileInput() {
                 } else if (!isWaterPlacing && existingFluid && existingFluid.type === IDS.WATER) {
                     removeFluid(placeGx, placeGy);
                     world[placeGx][placeGy] = IDS.STONE;
+                    invalidateTerrainChunk?.(placeGx, placeGy);
                     syncBlock(placeGx, placeGy, IDS.STONE);
                     triggerSteamEffect(placeGx, placeGy);
                     playSound('fizz');
@@ -2741,6 +3395,8 @@ export function initJukeboxFileInput() {
             const topId = (sel.id === IDS.JUNGLE_DOOR) ? IDS.JUNGLE_DOOR_TOP : IDS.DOOR_TOP;
             world[gx][gy] = bottomId;
             world[gx][gy - 1] = topId;
+            invalidateTerrainChunk?.(gx, gy);
+            invalidateTerrainChunk?.(gx, gy - 1);
             syncBlock(gx, gy, bottomId);
             syncBlock(gx, gy - 1, topId);
             sel.count--;
@@ -2754,6 +3410,7 @@ export function initJukeboxFileInput() {
         if (sel.id === IDS.CHEST) {
             if (world[gx][gy] !== IDS.AIR || !isSolidWorldBlock(gx, gy + 1, world[gx][gy + 1]) || intersectsEntity(gx, gy)) return false;
             world[gx][gy] = IDS.CHEST;
+            invalidateTerrainChunk?.(gx, gy);
             syncBlock(gx, gy, IDS.CHEST);
             syncChest(getChestGroup(gx, gy).key);
             sel.count--;
@@ -2770,6 +3427,7 @@ export function initJukeboxFileInput() {
             }
             removeFluid(gx, gy);
             world[gx][gy] = IDS.SIGN;
+            invalidateTerrainChunk?.(gx, gy);
             wakeFluidsAround(gx, gy);
             syncBlock(gx, gy, IDS.SIGN);
             const liveSigns = (typeof window !== 'undefined' && window.signs) ? window.signs : null;
@@ -2790,14 +3448,16 @@ export function initJukeboxFileInput() {
             return true;
         }
 
-        if (sel.id === IDS.SAPLING || sel.id === IDS.JUNGLE_SAPLING) {
-            if (gy >= WORLD_HEIGHT - 1 || world[gx][gy] !== IDS.AIR || ![IDS.DIRT, IDS.GRASS, IDS.PLOWED_DIRT].includes(world[gx][gy + 1]) || intersectsEntity(gx, gy)) return false;
+        if (sel.id === IDS.SAPLING || sel.id === IDS.JUNGLE_SAPLING || sel.id === IDS.SAKURA_SAPLING || sel.id === IDS.MANGROVE_SAPLING) {
+            const validSoil = [IDS.DIRT, IDS.GRASS, IDS.PLOWED_DIRT, IDS.MUD, IDS.MYCELIUM];
+            if (gy >= WORLD_HEIGHT - 1 || world[gx][gy] !== IDS.AIR || !validSoil.includes(world[gx][gy + 1]) || intersectsEntity(gx, gy)) return false;
             const growthAt = dayCount + timeOfDay + SAPLING_GROWTH_DAYS;
             world[gx][gy] = sel.id;
             const hasClearGrowthSpace = canSaplingGrowAt(gx, gy);
             saplingGrowthQueue.set(`${gx}_${gy}`, growthAt);
             if (typeof window !== 'undefined') window.saplingGrowthQueue = saplingGrowthQueue;
             syncBlock(gx, gy, sel.id, { growthAt });
+            invalidateTerrainChunk?.(gx, gy);
             sel.count--;
             if (sel.count <= 0) inventory[selectedIndex] = null;
             if (hasClearGrowthSpace) showToast('Sapling planted. It will grow in 2 days.');
@@ -2809,10 +3469,42 @@ export function initJukeboxFileInput() {
             return true;
         }
 
-        if (sel.id === IDS.FLOWER_RED || sel.id === IDS.FLOWER_YELLOW || sel.id === IDS.SHORT_GRASS || sel.id === IDS.TALL_GRASS || sel.id === IDS.FERN) {
-            if (gy >= WORLD_HEIGHT - 1 || world[gx][gy] !== IDS.AIR || ![IDS.DIRT, IDS.GRASS].includes(world[gx][gy + 1]) || intersectsEntity(gx, gy)) return false;
+        if (sel.id === IDS.LILY_PAD) {
+            const waterBelow = gy < WORLD_HEIGHT - 1 && getFluid(gx, gy + 1)?.type === IDS.WATER;
+            const solidBelow = gy < WORLD_HEIGHT - 1 && isSolidWorldBlock(gx, gy + 1, world[gx]?.[gy + 1]);
+            if (gy >= WORLD_HEIGHT - 1 || world[gx][gy] !== IDS.AIR || getFluid(gx, gy) || (!waterBelow && !solidBelow)) return false;
+            world[gx][gy] = IDS.LILY_PAD;
+            syncBlock(gx, gy, IDS.LILY_PAD);
+            invalidateTerrainChunk?.(gx, gy);
+            sel.count--;
+            if (sel.count <= 0) inventory[selectedIndex] = null;
+            updateUI();
+            return true;
+        }
+
+        if (sel.id === IDS.GLOW_MOSS) {
+            const hasSupport = (gy < WORLD_HEIGHT - 1 && isSolidWorldBlock(gx, gy + 1, world[gx]?.[gy + 1])) ||
+                               (gy > 0 && isSolidWorldBlock(gx, gy - 1, world[gx]?.[gy - 1])) ||
+                               (gx > 0 && isSolidWorldBlock(gx - 1, gy, world[gx - 1]?.[gy])) ||
+                               (gx < WORLD_WIDTH - 1 && isSolidWorldBlock(gx + 1, gy, world[gx + 1]?.[gy]));
+            if (!hasSupport || world[gx][gy] !== IDS.AIR) return false;
+            removeFluid(gx, gy);
+            world[gx][gy] = IDS.GLOW_MOSS;
+            syncBlock(gx, gy, IDS.GLOW_MOSS);
+            invalidateTerrainChunk?.(gx, gy);
+            sel.count--;
+            if (sel.count <= 0) inventory[selectedIndex] = null;
+            updateUI();
+            return true;
+        }
+
+        if (sel.id === IDS.FLOWER_RED || sel.id === IDS.FLOWER_YELLOW || sel.id === IDS.SHORT_GRASS || sel.id === IDS.TALL_GRASS || sel.id === IDS.FERN || sel.id === IDS.PETAL_CARPET || sel.id === IDS.CATTAIL) {
+            const ground = world[gx][gy + 1];
+            const validFloraGround = [IDS.DIRT, IDS.GRASS, IDS.MUD, IDS.SAND, IDS.MYCELIUM].includes(ground);
+            if (gy >= WORLD_HEIGHT - 1 || world[gx][gy] !== IDS.AIR || !validFloraGround || intersectsEntity(gx, gy)) return false;
             world[gx][gy] = sel.id;
             syncBlock(gx, gy, sel.id);
+            invalidateTerrainChunk?.(gx, gy);
             sel.count--;
             if (sel.count <= 0) inventory[selectedIndex] = null;
             updateUI();
@@ -2875,6 +3567,7 @@ export function initJukeboxFileInput() {
             if (!hasSupport) return false;
             removeFluid(gx, gy);
             world[gx][gy] = IDS.LADDER;
+            invalidateTerrainChunk?.(gx, gy);
             wakeFluidsAround(gx, gy);
             syncBlock(gx, gy, IDS.LADDER);
             sel.count--;
@@ -2891,6 +3584,7 @@ export function initJukeboxFileInput() {
             if (!hasSupport) return false;
             removeFluid(gx, gy);
             world[gx][gy] = IDS.VINES;
+            invalidateTerrainChunk?.(gx, gy);
             wakeFluidsAround(gx, gy);
             syncBlock(gx, gy, IDS.VINES);
             sel.count--;
@@ -2906,6 +3600,7 @@ export function initJukeboxFileInput() {
             let placedBlockId = player.facingRight ? IDS.WOODEN_STAIRS_RIGHT : IDS.WOODEN_STAIRS_LEFT;
             removeFluid(gx, gy);
             world[gx][gy] = placedBlockId;
+            invalidateTerrainChunk?.(gx, gy);
             wakeFluidsAround(gx, gy);
             syncBlock(gx, gy, placedBlockId);
             sel.count--;
@@ -2919,6 +3614,7 @@ export function initJukeboxFileInput() {
             let placedBlockId = player.facingRight ? IDS.COBBLESTONE_STAIRS_RIGHT : IDS.COBBLESTONE_STAIRS_LEFT;
             removeFluid(gx, gy);
             world[gx][gy] = placedBlockId;
+            invalidateTerrainChunk?.(gx, gy);
             wakeFluidsAround(gx, gy);
             syncBlock(gx, gy, placedBlockId);
             sel.count--;
@@ -2927,18 +3623,20 @@ export function initJukeboxFileInput() {
             return true;
         }
 
-        if (sel.id === IDS.SAND) {
+        if (sel.id === IDS.SAND || sel.id === IDS.RED_SAND) {
             if (world[gx][gy] !== IDS.AIR || intersectsEntity(gx, gy)) return false;
+            const sandId = sel.id;
             removeFluid(gx, gy);
             sel.count--;
             if (sel.count <= 0) inventory[selectedIndex] = null;
             updateUI();
 
             if (!isSolidWorldBlock(gx, gy + 1, world[gx]?.[gy + 1])) {
-                fallingBlocks.push(new FallingBlock(gx, gy, IDS.SAND));
+                fallingBlocks.push(new FallingBlock(gx, gy, sandId));
             } else {
-                world[gx][gy] = IDS.SAND;
-                syncBlock(gx, gy, IDS.SAND);
+                world[gx][gy] = sandId;
+                syncBlock(gx, gy, sandId);
+                invalidateTerrainChunk?.(gx, gy);
                 wakeFluidsAround(gx, gy);
             }
             checkSandFallAbove(gx, gy);
@@ -2952,7 +3650,15 @@ export function initJukeboxFileInput() {
             if (world[gx + offset][gy] !== IDS.AIR || intersectsEntity(gx + offset, gy)) return false;
         }
 
-        const constructionBlocks = [IDS.DIRT, IDS.GRASS, IDS.STONE, IDS.COBBLESTONE, IDS.WOOD, IDS.LEAVES, IDS.PLANKS, IDS.SAND, IDS.SNOW, IDS.JUNGLE_WOOD, IDS.JUNGLE_PLANKS, IDS.JUNGLE_LEAVES, IDS.MELON, IDS.BAMBOO];
+        const constructionBlocks = [
+            IDS.DIRT, IDS.GRASS, IDS.STONE, IDS.COBBLESTONE, IDS.WOOD, IDS.LEAVES, IDS.PLANKS, IDS.SAND, IDS.SNOW,
+            IDS.JUNGLE_WOOD, IDS.JUNGLE_PLANKS, IDS.JUNGLE_LEAVES, IDS.MELON, IDS.BAMBOO,
+            IDS.BASALT, IDS.MAGMA_BLOCK, IDS.ASH_BLOCK, IDS.SAKURA_LOG, IDS.SAKURA_PLANKS, IDS.SAKURA_LEAVES,
+            IDS.MUD, IDS.MANGROVE_LOG, IDS.MANGROVE_PLANKS, IDS.MANGROVE_LEAVES,
+            IDS.TERRACOTTA, IDS.RED_SAND, IDS.MYCELIUM, IDS.GIANT_MUSHROOM_RED, IDS.GIANT_MUSHROOM_BROWN,
+            IDS.GLOW_SPORE_CAP, IDS.MUSHROOM_STEM, IDS.PRISM_CRYSTAL, IDS.SLIME_BLOCK, IDS.OBSIDIAN,
+            IDS.PRISM_GLASS, IDS.VOID_STONE_BRICK, IDS.LANTERN, IDS.GLOOM_LANTERN, IDS.WOOL
+        ];
         const needsSupport = sel.id !== IDS.TORCH && !constructionBlocks.includes(sel.id);
         if (needsSupport) {
             if (gy >= WORLD_HEIGHT - 1) return false;
@@ -2968,12 +3674,14 @@ export function initJukeboxFileInput() {
                 world[gx + offset][gy] = sel.id;
                 wakeFluidsAround(gx + offset, gy);
                 syncBlock(gx + offset, gy, sel.id);
+                invalidateTerrainChunk?.(gx + offset, gy);
                 checkSandFallAbove(gx + offset, gy);
                 if (sel.id === IDS.DIRT) scheduleDirtToGrass(gx + offset, gy);
                 // If placed directly on top of a grass block, smother the grass into rich dirt
                 if (gy < WORLD_HEIGHT - 1 && world[gx + offset]?.[gy + 1] === IDS.GRASS && isSolidWorldBlock(gx + offset, gy, sel.id)) {
                     world[gx + offset][gy + 1] = IDS.DIRT;
                     syncBlock(gx + offset, gy + 1, IDS.DIRT);
+                    invalidateTerrainChunk?.(gx + offset, gy + 1);
                 }
             }
             if (sel.id === IDS.FURNACE) {
@@ -2984,14 +3692,25 @@ export function initJukeboxFileInput() {
                 const liveJbs = (typeof window !== 'undefined' && Array.isArray(window.jukeboxes)) ? window.jukeboxes : jukeboxes;
                 liveJbs.push({ x: gx, y: gy, record: null, isPlaying: false });
             }
-            if (sel.id === IDS.ASTRAL_INFUSER) {
-                unlockAchievement('astral_infusion');
+            if (sel.id === IDS.TECTONIC_FORGE) {
+                unlockAchievement('tectonic_forge');
+            }
+            if (sel.id === IDS.WAYPOINT_BEACON) {
+                unlockAchievement('waypoint_network');
+            }
+            if (sel.id === IDS.LANTERN) {
+                unlockAchievement('frontier_lantern');
             }
             if (sel.id === IDS.PRISM_GLASS) {
                 unlockAchievement('prism_glass_art');
             }
             if (sel.id === IDS.GLOOM_LANTERN) {
                 unlockAchievement('gloom_lantern_placed');
+            }
+            if (typeof window !== 'undefined') {
+                window.recordCareerStat?.('blocksPlaced', 1);
+                window.onCodexDiscover?.('block', sel.id);
+                window.trackBountyEvent?.('place_block', sel.id, 1);
             }
             sel.count--;
             if (sel.count <= 0) inventory[selectedIndex] = null;
@@ -3066,6 +3785,11 @@ export function initJukeboxFileInput() {
         Object.keys(keys).forEach(k => delete keys[k]);
 
         setGameState('PLAYING'); updateUI(); updateHealthUI(); updateHungerUI(); updateTimeUI(); updateArmorUI(); updateHudArmorBar();
+        if (typeof UI.syncTouchControlsVisibility === 'function') UI.syncTouchControlsVisibility();
+        if (typeof window !== 'undefined' && typeof window.hydratePixelIcons === 'function') window.hydratePixelIcons(document.getElementById('hud'));
+        if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
         if(!isMultiplayer) saveCurrentWorld();
     }
 
@@ -3073,13 +3797,8 @@ export function initJukeboxFileInput() {
     export function pauseGame() {
         setGameState('PAUSED');
         document.getElementById('pause-menu').classList.remove('hidden');
-        if (typeof UI.updateEmeraldsUI === 'function') UI.updateEmeraldsUI();
-        if (typeof UI.syncCurrencyTextureImages === 'function') UI.syncCurrencyTextureImages();
-        const mpBtn = document.getElementById('btn-pause-multiplayer');
-        if (mpBtn) {
-            if (isMultiplayer) mpBtn.classList.add('hidden');
-            else mpBtn.classList.remove('hidden');
-        }
+        if (typeof UI.syncTouchControlsVisibility === 'function') UI.syncTouchControlsVisibility();
+        if (typeof window !== 'undefined' && typeof window.hydratePixelIcons === 'function') window.hydratePixelIcons(document.getElementById('pause-menu'));
         Object.keys(keys).forEach(k => delete keys[k]);
         physicsAccumulator = 0;
     }
@@ -3087,6 +3806,10 @@ export function initJukeboxFileInput() {
         setGameState('PLAYING'); 
         document.getElementById('pause-menu').classList.add('hidden'); 
         document.getElementById('settings-menu').classList.add('hidden'); 
+        if (typeof UI.syncTouchControlsVisibility === 'function') UI.syncTouchControlsVisibility(); 
+        if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
         Object.keys(keys).forEach(k => delete keys[k]); 
         lastRenderTime = performance.now(); 
         lastFrameTime = performance.now(); 
@@ -3138,7 +3861,35 @@ export function initJukeboxFileInput() {
     }
 
 
+    function snapshotSimPositionsForInterpolation() {
+        const curPlayer = player || (typeof window !== 'undefined' ? window.player : null);
+        if (curPlayer) {
+            curPlayer._prevX = curPlayer.x;
+            curPlayer._prevY = curPlayer.y;
+        }
+        for (let i = 0; i < entities.length; i++) {
+            const e = entities[i];
+            if (e) { e._prevX = e.x; e._prevY = e.y; }
+        }
+        if (Array.isArray(droppedItems)) {
+            for (let i = 0; i < droppedItems.length; i++) {
+                const d = droppedItems[i];
+                if (d) { d._prevX = d.x; d._prevY = d.y; }
+            }
+        }
+        for (let i = 0; i < fallingBlocks.length; i++) {
+            const fb = fallingBlocks[i];
+            if (fb) { fb._prevX = fb.x; fb._prevY = fb.y; }
+        }
+        for (let i = 0; i < activeProjectiles.length; i++) {
+            const p = activeProjectiles[i];
+            if (p) { p._prevX = p.x; p._prevY = p.y; }
+        }
+    }
+
     export function updateGameSimulation() {
+        const updateT0 = performance.now();
+        snapshotSimPositionsForInterpolation();
         setEngineFrameCount(frameCount + 1);
 
         let previousDayCount = dayCount;
@@ -3341,24 +4092,38 @@ export function initJukeboxFileInput() {
 
         if (!isMultiplayer || isMultiplayerAuthority()) {
             const curPlayer = player || (typeof window !== 'undefined' ? window.player : null);
-            const playerXPositions = curPlayer ? [curPlayer.x + (curPlayer.width || 24) / 2] : [];
-            if (isMultiplayer && typeof remotePlayers === 'object') {
-                Object.values(remotePlayers).forEach(rp => {
-                    const rx = rp.renderX ?? rp.targetX ?? rp.x;
-                    if (Number.isFinite(rx)) playerXPositions.push(rx + 15);
-                });
+            let pCount = 0;
+            let p0 = 0, p1 = 0, p2 = 0, p3 = 0;
+            if (curPlayer) { p0 = curPlayer.x + (curPlayer.width || 24) / 2; pCount = 1; }
+            if (isMultiplayer && typeof remotePlayers === 'object' && remotePlayers) {
+                for (const rpKey in remotePlayers) {
+                    const rp = remotePlayers[rpKey];
+                    const rx = rp && (rp.renderX ?? rp.targetX ?? rp.x);
+                    if (Number.isFinite(rx)) {
+                        if (pCount === 0) p0 = rx + 15;
+                        else if (pCount === 1) p1 = rx + 15;
+                        else if (pCount === 2) p2 = rx + 15;
+                        else if (pCount === 3) p3 = rx + 15;
+                        pCount++;
+                    }
+                }
             }
             if (typeof window === 'undefined' || !window.devCheats?.freezeMobs) {
-                entities.forEach(e => {
-                    const isNearAnyPlayer = playerXPositions.some(px => Math.abs(e.x - px) < 1800);
-                    if (isNearAnyPlayer || !e.isGrounded || frameCount % 6 === 0) {
+                for (let ei = 0; ei < entities.length; ei++) {
+                    const e = entities[ei];
+                    if (!e) continue;
+                    let isNearAnyPlayer = false;
+                    if (pCount >= 1 && Math.abs(e.x - p0) < 1800) isNearAnyPlayer = true;
+                    else if (pCount >= 2 && Math.abs(e.x - p1) < 1800) isNearAnyPlayer = true;
+                    else if (pCount >= 3 && Math.abs(e.x - p2) < 1800) isNearAnyPlayer = true;
+                    else if (pCount >= 4 && Math.abs(e.x - p3) < 1800) isNearAnyPlayer = true;
+                    if (isNearAnyPlayer || !e.isGrounded || (frameCount & 5) === 0) {
                         e.update();
                     }
-                });
+                }
             }
-            // Skip mob spawning on the day-rollover frame to avoid stacking with animal spawn queue init
             if (!dayJustRolled) spawnMobs();
-            dayJustRolled = false; // consume the flag every frame regardless
+            dayJustRolled = false;
             updateTreeLeafDecay();
             processRemotePickupRequests();
             processRemoteDropRequests();
@@ -3369,22 +4134,44 @@ export function initJukeboxFileInput() {
         processDroppedItems();
         handleMiningLogic();
         handleContinuousPlacingLogic();
-        clouds.forEach(c => c.update());
-        
-        for (let i = particles.length - 1; i >= 0; i--) {
-            if (particles[i].alive) particles[i].update();
-            if (!particles[i].alive) particles.splice(i, 1);
+        for (let ci = 0; ci < clouds.length; ci++) clouds[ci].update();
+        // Fallback status buffs + grapple tether zip + HUD bar ticks
+        const curSimPlayer = player || (typeof window !== 'undefined' ? window.player : null);
+        if (curSimPlayer) {
+            if (curSimPlayer.grappleState?.manualFallback && curSimPlayer.grappleState.active) {
+                const gs = curSimPlayer.grappleState;
+                gs.timer--;
+                const pcx = curSimPlayer.x + (curSimPlayer.width || 24) * 0.5;
+                const pcy = curSimPlayer.y + (curSimPlayer.height || 48) * 0.42;
+                const gdx = gs.anchorX - pcx;
+                const gdy = gs.anchorY - pcy;
+                const gDist = Math.hypot(gdx, gdy);
+                if (gDist < TILE_SIZE * 0.9 || gs.timer <= 0) {
+                    gs.active = false;
+                    gs.latched = false;
+                } else {
+                    curSimPlayer.vx = (gdx / gDist) * 10.5;
+                    curSimPlayer.vy = (gdy / gDist) * 10.5;
+                }
+            }
+            if (curSimPlayer.statusBuffs && typeof curSimPlayer.updateBuffs !== 'function') {
+                const keysBuff = Object.keys(curSimPlayer.statusBuffs);
+                for (let bi = 0; bi < keysBuff.length; bi++) {
+                    const bk = keysBuff[bi];
+                    if (curSimPlayer.statusBuffs[bk] > 0) {
+                        curSimPlayer.statusBuffs[bk]--;
+                        if (bk === 'regeneration' && frameCount % 90 === 0 && curSimPlayer.health < (curSimPlayer.maxHealth || 20)) {
+                            curSimPlayer.health = Math.min(curSimPlayer.maxHealth || 20, curSimPlayer.health + 1);
+                        }
+                    }
+                    if (curSimPlayer.statusBuffs[bk] <= 0) delete curSimPlayer.statusBuffs[bk];
+                }
+            }
         }
-        if (particles.length > 400) {
-            particles.splice(0, particles.length - 400);
-        }
-        for (let i = noteParticles.length - 1; i >= 0; i--) {
-            if (noteParticles[i].alive) noteParticles[i].update();
-            if (!noteParticles[i].alive) noteParticles.splice(i, 1);
-        }
-        if (noteParticles.length > 100) {
-            noteParticles.splice(0, noteParticles.length - 100);
-        }
+
+        if (typeof updateAllParticles === 'function') updateAllParticles();
+        if (typeof updateNoteParticles === 'function') updateNoteParticles();
+
         if (typeof jukebox !== 'undefined' && jukebox.isPlaying && jukebox.getActiveJukebox()) {
             const aj = jukebox.getActiveJukebox();
             if (world[aj.x]?.[aj.y] !== IDS.JUKEBOX) {
@@ -3415,8 +4202,15 @@ export function initJukeboxFileInput() {
             tryCompleteMultiplayerSleep();
         }
         if (frameCount % 10 === 0) updateSleepStatus();
+        if (frameCount % 12 === 0 && typeof window !== 'undefined') {
+            window.updateHudCompassBar?.();
+            window.updateHudBuffBar?.();
+        }
         checkAfkKick();
         syncMultiplayerWorldState();
+        if (typeof setUpdateTimingMs === 'function') {
+            setUpdateTimingMs(performance.now() - updateT0);
+        }
     }
 
     export function handleGamepadInGameInputs() {
@@ -3516,11 +4310,13 @@ export function initJukeboxFileInput() {
 
             // Background build toggle (L3)
             if (Gamepad.isGamepadActionJustPressed('bg_build') && !isInventoryOpen) {
-                toggleBackgroundBuildMode();
+                if (typeof Engine !== 'undefined' && typeof Engine.toggleBackgroundBuildMode === 'function') Engine.toggleBackgroundBuildMode();
+                else if (typeof UI !== 'undefined' && typeof UI.toggleBackgroundBuildMode === 'function') UI.toggleBackgroundBuildMode();
+                else if (typeof window !== 'undefined' && typeof window.toggleBackgroundBuildMode === 'function') window.toggleBackgroundBuildMode();
             }
 
-            // Astral Currency Hub toggle (D-Pad Down default)
-            if (Gamepad.isGamepadActionJustPressed('astral') && !isInventoryOpen && !isWorldMapOpen) {
+            // Vault Hub toggle (D-Pad Down default)
+            if (Gamepad.isGamepadActionJustPressed('vault') && !isInventoryOpen && !isWorldMapOpen) {
                 const vaultModal = document.getElementById('emerald-vault-modal');
                 if (vaultModal && !vaultModal.classList.contains('hidden') && vaultModal.style.display !== 'none') {
                     if (typeof UI !== 'undefined' && typeof UI.closeCurrencyHubModal === 'function') UI.closeCurrencyHubModal();
@@ -3541,8 +4337,9 @@ export function initJukeboxFileInput() {
                 }
             }
 
-            // Debug toggle (R3)
+            // Debug & Telemetry toggle (R3)
             if (Gamepad.isGamepadActionJustPressed('debug')) {
+                if (typeof window !== 'undefined' && typeof window.toggleTelemetryOverlay === 'function') window.toggleTelemetryOverlay();
                 if (typeof UI !== 'undefined' && typeof UI.toggleDebug === 'function') UI.toggleDebug();
                 else if (typeof window !== 'undefined' && typeof window.toggleDebug === 'function') window.toggleDebug();
             }
@@ -3560,17 +4357,21 @@ export function initJukeboxFileInput() {
     }
 
     export let isGameLoopRunning = false;
+    let _lastStaticStateDrawMs = 0;
+    let _lastLoopState = 'MENU';
 
     export function gameLoop(now = performance.now()) {
         try {
-            if (canvas && (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight)) {
+            const canvasResized = canvas && (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight);
+            if (canvasResized) {
                 if (typeof resizeCanvases === 'function') resizeCanvases();
             }
 
             const curFpsCap = (typeof window !== 'undefined' && Number.isFinite(window.fpsCap)) ? window.fpsCap : fpsCap;
-            if (curFpsCap > 0) {
+            if (curFpsCap > 0 && curFpsCap < 240) {
                 const minFrameDuration = 1000 / curFpsCap;
-                if (lastRenderTime > 0 && now - lastRenderTime < minFrameDuration - 1.0) {
+                const slack = curFpsCap >= 110 ? 2.2 : 1.1;
+                if (lastRenderTime > 0 && (now - lastRenderTime) < (minFrameDuration - slack)) {
                     return;
                 }
             }
@@ -3580,6 +4381,7 @@ export function initJukeboxFileInput() {
 
             rawDelta = Math.min(120, Math.max(0, rawDelta));
             frameDeltaMs = rawDelta;
+            if (typeof setFrameTimingMs === 'function') setFrameTimingMs(rawDelta);
             if (frameDeltaMs > 0) currentFps = Math.round(1000 / frameDeltaMs);
 
             // Poll Gamepad inputs & process controller actions
@@ -3591,10 +4393,13 @@ export function initJukeboxFileInput() {
                 handleGamepadInGameInputs();
             }
 
+            const stateChanged = (_lastLoopState !== STATE);
+            _lastLoopState = STATE;
+
             if (STATE === 'MENU') {
                 if (typeof drawMenuBackground === 'function') drawMenuBackground();
                 if (typeof drawPlayerPreview === 'function') drawPlayerPreview();
-            } 
+            }
             else if (STATE === 'PLAYING') {
                 const curWorld = world || (typeof window !== 'undefined' ? window.world : null);
                 const curPlayer = player || (typeof window !== 'undefined' ? window.player : null);
@@ -3603,36 +4408,53 @@ export function initJukeboxFileInput() {
                     return;
                 }
 
-                // Delta time snap: If rawDelta is within ±2.8ms of a multiple of 16.67ms (e.g. 60Hz or 30Hz vsync jitter), snap it to avoid accumulator micro-stutter
+                // Delta time snap for crisp 60/120Hz cadence
                 let snappedDelta = rawDelta;
-                let nearestTicks = Math.round(rawDelta / PHYSICS_TICK_MS);
-                if (nearestTicks >= 1 && Math.abs(rawDelta - nearestTicks * PHYSICS_TICK_MS) < 3.0) {
+                const nearestTicks = Math.round(rawDelta / PHYSICS_TICK_MS);
+                if (nearestTicks >= 1 && Math.abs(rawDelta - nearestTicks * PHYSICS_TICK_MS) < 2.2) {
                     snappedDelta = nearestTicks * PHYSICS_TICK_MS;
                 }
 
                 physicsAccumulator += snappedDelta;
 
-                let ranPhysics = false;
-                let maxSteps = 5; // Prevent spiral of death on severe lag spikes
-                while (physicsAccumulator >= PHYSICS_TICK_MS - 0.1 && maxSteps > 0) {
+                let maxSteps = 5;
+                while (physicsAccumulator >= PHYSICS_TICK_MS - 0.05 && maxSteps > 0) {
                     updateGameSimulation();
                     physicsAccumulator -= PHYSICS_TICK_MS;
                     maxSteps--;
-                    ranPhysics = true;
                 }
-                if (maxSteps === 0 || physicsAccumulator < 0.2) {
+                if (maxSteps === 0 || physicsAccumulator < 0.05) {
                     physicsAccumulator = 0;
                 }
 
-                if (ranPhysics || STATE !== 'PLAYING') {
-                    const dtFactor = Math.max(0.2, Math.min(3.0, frameDeltaMs / PHYSICS_TICK_MS));
-                    if (typeof updateCamera === 'function') updateCamera(dtFactor);
+                // Sub-tick 120fps+ interpolation between fixed 60Hz steps
+                const renderAlpha = Math.max(0, Math.min(1, physicsAccumulator / PHYSICS_TICK_MS));
+                if (typeof window !== 'undefined') window._renderAlpha = renderAlpha;
+                if (curPlayer._prevX !== undefined && Math.abs(curPlayer.x - curPlayer._prevX) < 128 && Math.abs(curPlayer.y - curPlayer._prevY) < 128) {
+                    curPlayer.renderX = curPlayer._prevX + (curPlayer.x - curPlayer._prevX) * renderAlpha;
+                    curPlayer.renderY = curPlayer._prevY + (curPlayer.y - curPlayer._prevY) * renderAlpha;
+                } else {
+                    curPlayer.renderX = curPlayer.x;
+                    curPlayer.renderY = curPlayer.y;
                 }
+
+                const dtFactor = Math.max(0.15, Math.min(3.0, frameDeltaMs / PHYSICS_TICK_MS));
+                if (typeof updateCamera === 'function') updateCamera(dtFactor);
                 if (typeof drawWorld === 'function') drawWorld();
+                if (typeof window !== 'undefined' && typeof window.updateTelemetryOverlay === 'function') {
+                    window.updateTelemetryOverlay();
+                }
             }
             else if (STATE === 'PAUSED' || STATE === 'DEAD') {
                 physicsAccumulator = 0;
-                if (typeof drawWorld === 'function') drawWorld();
+                if (typeof window !== 'undefined') window._renderAlpha = 1;
+                if (stateChanged || canvasResized || (now - _lastStaticStateDrawMs >= 200)) {
+                    _lastStaticStateDrawMs = now;
+                    if (typeof drawWorld === 'function') drawWorld();
+                    if (typeof window !== 'undefined' && typeof window.updateTelemetryOverlay === 'function') {
+                        window.updateTelemetryOverlay();
+                    }
+                }
             }
 
             const curShowDebug = (typeof window !== 'undefined' && window.showDebug !== undefined) ? window.showDebug : showDebug;
@@ -3680,8 +4502,9 @@ export function initJukeboxFileInput() {
                         }
                     }
 
+                    const activeVersion = (typeof UI !== 'undefined' && UI.GAME_VERSION) ? UI.GAME_VERSION : ((typeof window !== 'undefined' && window.GAME_VERSION) ? window.GAME_VERSION : '0.2.0');
                     dbgEl.innerText = 
-                        `Webcraft2D (${GAME_VERSION})\n` +
+                        `Webcraft2D (${activeVersion})\n` +
                         `Graphics: ${curGraphicsMode === 'fabulous' ? 'Fabulous (Shaders & VFX)' : (curGraphicsMode === 'advanced' ? 'Advanced' : 'Base')}\n` +
                         `FPS: ${currentFps} (${frameDeltaMs.toFixed(1)} ms) | Cap: ${curFpsCap === 0 ? 'Unlimited' : `${curFpsCap} FPS`}\n` +
                         `TPS: ${PHYSICS_TICK_RATE} (Fixed 60Hz)\n` +
@@ -3689,7 +4512,7 @@ export function initJukeboxFileInput() {
                         `RAM: ${typeof getMemoryUsageText === 'function' ? getMemoryUsageText() : 'N/A'}\n` +
                         `Block: ${Math.floor(px)} ${Math.floor(py)}\n` +
                         `Facing: ${player.facingRight ? 'East (+X)' : 'West (-X)'}\n` +
-                        `Biome: ${biome}\n` +
+                        `Biome: ${biome} | Weather: ${weatherSystem?.getWeatherLabel?.() || 'Clear Skies'}\n` +
                         `Diff: ${currentDifficulty.toUpperCase()}\n` +
                         `Multiplayer: ${isMultiplayer ? currentMpRoom : 'Local'}\n` +
                         `Entities: ${entities.length}${window.devCheats?.freezeMobs ? ' [FROZEN]' : ''} (Pigs:${pigs}, Chk:${chickens}, Sheep:${sheep}, Cows:${cows}, Cats:${cats}, Pigeons:${pigeons}, Bad:${hostiles})\n` +
@@ -3771,7 +4594,7 @@ try { if (typeof dayCount !== "undefined") window.dayCount = dayCount; } catch(e
 try { if (typeof fabVigCtx !== "undefined") window.fabVigCtx = fabVigCtx; } catch(e) {}
 try { if (typeof fabVigGrad !== "undefined") window.fabVigGrad = fabVigGrad; } catch(e) {}
 try { if (typeof fabulousGraphics !== "undefined") window.fabulousGraphics = fabulousGraphics; } catch(e) {}
-try { if (typeof footstepsEnabled !== "undefined") window.footstepsEnabled = footstepsEnabled; } catch(e) {}
+try { if (typeof footstepsEnabled !== "undefined" && window.footstepsEnabled === undefined) window.footstepsEnabled = footstepsEnabled; } catch(e) {}
 try { if (typeof frameCount !== "undefined") window.frameCount = frameCount; } catch(e) {}
 try { if (typeof gGrad !== "undefined") window.gGrad = gGrad; } catch(e) {}
 try { if (typeof gameLoop !== "undefined") window.gameLoop = gameLoop; } catch(e) {}
@@ -3791,7 +4614,7 @@ try { if (typeof introEnabled !== "undefined") window.introEnabled = introEnable
 try { if (typeof introPhase !== "undefined") window.introPhase = introPhase; } catch(e) {}
 try { if (typeof introTimer !== "undefined") window.introTimer = introTimer; } catch(e) {}
 try { if (typeof inventory !== "undefined") window.inventory = inventory; } catch(e) {}
-try { if (typeof isAudioMuted !== "undefined") window.isAudioMuted = isAudioMuted; } catch(e) {}
+try { if (typeof isAudioMuted !== "undefined" && window.isAudioMuted === undefined) window.isAudioMuted = isAudioMuted; } catch(e) {}
 try { if (typeof isMultiplayer !== "undefined") window.isMultiplayer = isMultiplayer; } catch(e) {}
 try { if (typeof isSleeping !== "undefined") window.isSleeping = isSleeping; } catch(e) {}
 try { if (typeof lastDamageEventId !== "undefined") window.lastDamageEventId = lastDamageEventId; } catch(e) {}
@@ -3804,7 +4627,7 @@ try { if (typeof lastWorldStateTimestamp !== "undefined") window.lastWorldStateT
 try { if (typeof lastWorldSyncTime !== "undefined") window.lastWorldSyncTime = lastWorldSyncTime; } catch(e) {}
 try { if (typeof lightCanvas !== "undefined") window.lightCanvas = lightCanvas; } catch(e) {}
 try { if (typeof lightCtx !== "undefined") window.lightCtx = lightCtx; } catch(e) {}
-try { if (typeof masterVolume !== "undefined") window.masterVolume = masterVolume; } catch(e) {}
+try { if (typeof masterVolume !== "undefined" && window.masterVolume === undefined) window.masterVolume = masterVolume; } catch(e) {}
 try { if (typeof menuBgCanvas !== "undefined") window.menuBgCanvas = menuBgCanvas; } catch(e) {}
 try { if (typeof menuCtx !== "undefined") window.menuCtx = menuCtx; } catch(e) {}
 try { if (typeof mg !== "undefined") window.mg = mg; } catch(e) {}
@@ -3836,7 +4659,7 @@ try { if (typeof selectedWorldSizeChoice !== "undefined") window.selectedWorldSi
 try { if (typeof setWorldDifficulty !== "undefined") window.setWorldDifficulty = setWorldDifficulty; } catch(e) {}
 try { if (typeof setWorldDimensions !== "undefined") window.setWorldDimensions = setWorldDimensions; } catch(e) {}
 try { if (typeof settingsPreviousState !== "undefined") window.settingsPreviousState = settingsPreviousState; } catch(e) {}
-try { if (typeof sfxVolume !== "undefined") window.sfxVolume = sfxVolume; } catch(e) {}
+try { if (typeof sfxVolume !== "undefined" && window.sfxVolume === undefined) window.sfxVolume = sfxVolume; } catch(e) {}
 try { if (typeof sgDay !== "undefined") window.sgDay = sgDay; } catch(e) {}
 try { if (typeof sgSunset !== "undefined") window.sgSunset = sgSunset; } catch(e) {}
 try { if (typeof shGrad !== "undefined") window.shGrad = shGrad; } catch(e) {}
@@ -3852,7 +4675,7 @@ try { if (typeof tGrad !== "undefined") window.tGrad = tGrad; } catch(e) {}
 try { if (typeof timeOfDay !== "undefined") window.timeOfDay = timeOfDay; } catch(e) {}
 try { if (typeof torchGlowCtx !== "undefined") window.torchGlowCtx = torchGlowCtx; } catch(e) {}
 try { if (typeof torchLightCtx !== "undefined") window.torchLightCtx = torchLightCtx; } catch(e) {}
-try { if (typeof uiVolume !== "undefined") window.uiVolume = uiVolume; } catch(e) {}
+try { if (typeof uiVolume !== "undefined" && window.uiVolume === undefined) window.uiVolume = uiVolume; } catch(e) {}
 try { if (typeof updateCachedVignette !== "undefined") window.updateCachedVignette = updateCachedVignette; } catch(e) {}
 try { if (typeof updateGameSimulation !== "undefined") window.updateGameSimulation = updateGameSimulation; } catch(e) {}
 try { if (typeof updateSleepStatus !== "undefined") window.updateSleepStatus = updateSleepStatus; } catch(e) {}
@@ -4064,6 +4887,11 @@ export function proceedWithBoot() {
 
 // Safe Boot Sequence
 export async function bootGame() {
+    try {
+        if (typeof WebcraftStorage !== 'undefined' && typeof WebcraftStorage.migrateLegacySaveAndSettings === 'function') {
+            WebcraftStorage.migrateLegacySaveAndSettings();
+        }
+    } catch (e) {}
     if (typeof document !== 'undefined') {
         tooltipEl = document.getElementById('item-tooltip') || document.getElementById('tooltip');
         initCanvasMouseListeners();
@@ -4078,6 +4906,22 @@ export async function bootGame() {
     }
     if (typeof initCanvases === 'function') initCanvases();
     if (typeof loadSavedSettings === 'function') loadSavedSettings();
+    try {
+        if (typeof WebcraftStorage !== 'undefined' && typeof WebcraftStorage.getPerfWeatherSettings === 'function') {
+            const pw = WebcraftStorage.getPerfWeatherSettings();
+            if (typeof window !== 'undefined') {
+                if (pw.performanceMode !== undefined && window.performanceMode === undefined) window.performanceMode = !!pw.performanceMode;
+                if (pw.veinMinerEnabled !== undefined && window.veinMinerEnabled === undefined) window.veinMinerEnabled = !!pw.veinMinerEnabled;
+                if (weatherSystem) {
+                    if (pw.dynamicWeather !== undefined && typeof weatherSystem.setEnabled === 'function') weatherSystem.setEnabled(!!pw.dynamicWeather);
+                    if (pw.weatherOverride && typeof weatherSystem.setOverride === 'function') weatherSystem.setOverride(pw.weatherOverride);
+                }
+            }
+        }
+        if (typeof window !== 'undefined' && typeof window.applyMixerToEngine === 'function') {
+            window.applyMixerToEngine();
+        }
+    } catch (e) {}
     if (typeof updateSettingsUI === 'function') updateSettingsUI();
     if (typeof initEmeraldSystem === 'function') initEmeraldSystem();
     try {
@@ -4126,4 +4970,8 @@ try { if (typeof respawnDailyAnimals !== "undefined") window.respawnDailyAnimals
 try { if (typeof handleEntityInteraction !== "undefined") window.handleEntityInteraction = handleEntityInteraction; } catch(e) {}
 try { if (typeof updateSignHoverTooltip !== "undefined") window.updateSignHoverTooltip = updateSignHoverTooltip; } catch(e) {}
 try { if (typeof hideSignHoverTooltip !== "undefined") window.hideSignHoverTooltip = hideSignHoverTooltip; } catch(e) {}
+try { if (typeof applyPotionBuff !== "undefined") window.applyPotionBuff = applyPotionBuff; } catch(e) {}
+try { if (typeof fireGrapplingHook !== "undefined") window.fireGrapplingHook = fireGrapplingHook; } catch(e) {}
+try { if (typeof triggerTectonicPickCharge !== "undefined") window.triggerTectonicPickCharge = triggerTectonicPickCharge; } catch(e) {}
+try { if (typeof useActiveGadget !== "undefined") window.useActiveGadget = useActiveGadget; } catch(e) {}
 

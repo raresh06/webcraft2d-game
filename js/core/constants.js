@@ -73,9 +73,23 @@ export const IDS = {
     JUNGLE_WOOD: 42, JUNGLE_LEAVES: 43, JUNGLE_PLANKS: 44, JUNGLE_SAPLING: 45,
     JUNGLE_DOOR: 46, JUNGLE_DOOR_TOP: 47, JUNGLE_DOOR_OPEN: 48, JUNGLE_DOOR_OPEN_TOP: 49,
     VINES: 50, MELON: 51, FERN: 52, BAMBOO: 53, MELON_STEM: 54,
-    EMERALD_ORE: 55, PRISM_GLASS: 56, VOID_STONE_BRICK: 57, ASTRAL_INFUSER: 58, VOID_BERRY_BUSH: 59, SUNBURST_MELON: 60,
+    EMERALD_ORE: 55, PRISM_GLASS: 56, VOID_STONE_BRICK: 57, TECTONIC_FORGE: 58, VOID_BERRY_BUSH: 59, SUNBURST_MELON: 60,
     SIGN: 61,
     OBSIDIAN: 62,
+    // Volcano / Basalt Biome Blocks (63-66)
+    BASALT: 63, MAGMA_BLOCK: 64, SULFUR_ORE: 65, ASH_BLOCK: 66,
+    // Sakura Grove Biome Blocks (67-71)
+    SAKURA_LOG: 67, SAKURA_LEAVES: 68, SAKURA_SAPLING: 69, SAKURA_PLANKS: 70, PETAL_CARPET: 71,
+    // Swamp / Marsh Biome Blocks (72-78)
+    MUD: 72, MANGROVE_LOG: 73, MANGROVE_LEAVES: 74, MANGROVE_PLANKS: 75, LILY_PAD: 76, CATTAIL: 77, MANGROVE_SAPLING: 78,
+    // Red Mesa Biome Blocks (79-81)
+    TERRACOTTA: 79, RED_SAND: 80, MESA_CACTUS: 81,
+    // Fungal Island Biome Blocks (82-86)
+    MYCELIUM: 82, GIANT_MUSHROOM_RED: 83, GIANT_MUSHROOM_BROWN: 84, GLOW_SPORE_CAP: 85, MUSHROOM_STEM: 86,
+    // Geodes & Underground Cavern Blocks (87-88)
+    PRISM_CRYSTAL: 87, GLOW_MOSS: 88,
+    // Placeable Gadgets & Frontier Blocks (89-91)
+    WAYPOINT_BEACON: 89, LANTERN: 90, SLIME_BLOCK: 91,
     STICK: 100, WOOD_PICKAXE: 101, STONE_PICKAXE: 102, 
     WOOD_SWORD: 103, STONE_SWORD: 104, WOOD_AXE: 105, 
     COAL: 106, GOLD_INGOT: 107,
@@ -95,18 +109,29 @@ export const IDS = {
     RAW_BEEF: 159, COOKED_BEEF: 160, LEATHER: 161,
     EMPTY_VINYL: 162, VINYL_DISC: 162,
     MELON_SLICE: 163, MELON_SEEDS: 164,
-    ASTRAL_EMERALD: 165, ASTRAL_SHARD: 166,
+    TECTONITE_CRYSTAL: 165, TECTONITE_SHARD: 166,
     VOID_BERRY_SPORES: 167, VOID_BERRY: 168,
     SUNBURST_MELON_SEEDS: 169, SUNBURST_MELON_SLICE: 170,
     MUSIC_DISC_SYNTHWAVE: 171, MUSIC_DISC_AMBIENT: 172,
     KINETIC_SHEARS: 173, STRIDER_BOOTS: 174,
-    ASTRAL_SWORD: 175, ASTRAL_PICKAXE: 176, ASTRAL_AXE: 177, ASTRAL_SHOVEL: 178,
-    ASTRAL_HELMET: 179, ASTRAL_CHESTPLATE: 180, ASTRAL_LEGGINGS: 181, ASTRAL_BOOTS: 182,
+    TECTONITE_SWORD: 175, TECTONITE_PICKAXE: 176, TECTONITE_AXE: 177, TECTONITE_SHOVEL: 178,
+    TECTONITE_HELMET: 179, TECTONITE_CHESTPLATE: 180, TECTONITE_LEGGINGS: 181, TECTONITE_BOOTS: 182,
     EMERALD: 183,
     GLOOM_SILK: 184,
     SHADOW_CARAPACE: 185,
     SHADOWFANG: 186,
-    GLOOM_LANTERN: 187
+    GLOOM_LANTERN: 187,
+    // Frontier Gadgets, Charges, Brews & Biome Drops (188-197)
+    GRAPPLING_HOOK: 188,
+    GLIDER_WING: 189,
+    TECTONIC_PICK_CHARGE: 190,
+    POTION_SPEED: 191,
+    POTION_HASTE: 192,
+    POTION_FIRERES: 193,
+    POTION_NIGHTVISION: 194,
+    POTION_REGEN: 195,
+    SULFUR: 196,
+    SLIMEBALL: 197
 };
 
 export const HARDNESS = {
@@ -126,9 +151,19 @@ export const HARDNESS = {
     [IDS.JUNGLE_DOOR]: 45, [IDS.JUNGLE_DOOR_TOP]: 45, [IDS.JUNGLE_DOOR_OPEN]: 45, [IDS.JUNGLE_DOOR_OPEN_TOP]: 45,
     [IDS.VINES]: 5, [IDS.MELON]: 30, [IDS.FERN]: 1, [IDS.BAMBOO]: 15, [IDS.MELON_STEM]: 1,
     [IDS.EMERALD_ORE]: 240, [IDS.PRISM_GLASS]: 15, [IDS.VOID_STONE_BRICK]: 200,
-    [IDS.ASTRAL_INFUSER]: 250, [IDS.VOID_BERRY_BUSH]: 10, [IDS.SUNBURST_MELON]: 30,
+    [IDS.TECTONIC_FORGE]: 250, [IDS.VOID_BERRY_BUSH]: 10, [IDS.SUNBURST_MELON]: 30,
     [IDS.SIGN]: 15,
-    [IDS.OBSIDIAN]: 500
+    [IDS.OBSIDIAN]: 500,
+    [IDS.BASALT]: 180, [IDS.MAGMA_BLOCK]: 160, [IDS.SULFUR_ORE]: 170, [IDS.ASH_BLOCK]: 12,
+    [IDS.SAKURA_LOG]: 60, [IDS.SAKURA_LEAVES]: 5, [IDS.SAKURA_SAPLING]: 5, [IDS.SAKURA_PLANKS]: 60, [IDS.PETAL_CARPET]: 2,
+    [IDS.MUD]: 18, [IDS.MANGROVE_LOG]: 60, [IDS.MANGROVE_LEAVES]: 5, [IDS.MANGROVE_PLANKS]: 60,
+    [IDS.LILY_PAD]: 2, [IDS.CATTAIL]: 2, [IDS.MANGROVE_SAPLING]: 5,
+    [IDS.TERRACOTTA]: 120, [IDS.RED_SAND]: 15, [IDS.MESA_CACTUS]: 20,
+    [IDS.MYCELIUM]: 25, [IDS.GIANT_MUSHROOM_RED]: 30, [IDS.GIANT_MUSHROOM_BROWN]: 30,
+    [IDS.GLOW_SPORE_CAP]: 25, [IDS.MUSHROOM_STEM]: 30,
+    [IDS.PRISM_CRYSTAL]: 140, [IDS.GLOW_MOSS]: 6,
+    [IDS.WAYPOINT_BEACON]: 120, [IDS.LANTERN]: 35, [IDS.SLIME_BLOCK]: 10,
+    [IDS.GLOOM_LANTERN]: 35
 };
 
 export const ID_NAMES = Object.fromEntries(Object.entries(IDS).map(([k, v]) => [v, k.replace(/_/g, ' ')]));
@@ -199,33 +234,73 @@ ID_NAMES[IDS.BOOTS_DIAMOND] = 'Diamond Boots';
 ID_NAMES[IDS.EMERALD_ORE] = 'Emerald Ore';
 ID_NAMES[IDS.PRISM_GLASS] = 'Prism Glass';
 ID_NAMES[IDS.VOID_STONE_BRICK] = 'Void Stone Brick';
-ID_NAMES[IDS.ASTRAL_INFUSER] = 'Astral Infuser';
+ID_NAMES[IDS.TECTONIC_FORGE] = 'Tectonic Forge';
 ID_NAMES[IDS.VOID_BERRY_BUSH] = 'Void Berry Bush';
 ID_NAMES[IDS.SUNBURST_MELON] = 'Sunburst Melon';
-ID_NAMES[IDS.ASTRAL_EMERALD] = 'Astral Emerald';
-ID_NAMES[IDS.ASTRAL_SHARD] = 'Astral Shard';
+ID_NAMES[IDS.TECTONITE_CRYSTAL] = 'Tectonite Crystal';
+ID_NAMES[IDS.TECTONITE_SHARD] = 'Tectonite Shard';
 ID_NAMES[IDS.VOID_BERRY_SPORES] = 'Void Berry Spores';
 ID_NAMES[IDS.VOID_BERRY] = 'Void Berry';
 ID_NAMES[IDS.SUNBURST_MELON_SEEDS] = 'Sunburst Melon Seeds';
 ID_NAMES[IDS.SUNBURST_MELON_SLICE] = 'Sunburst Melon Slice';
 ID_NAMES[IDS.MUSIC_DISC_SYNTHWAVE] = 'Audio Relic - Neon Horizon';
-ID_NAMES[IDS.MUSIC_DISC_AMBIENT] = 'Audio Relic - Echoes of the Void';
+ID_NAMES[IDS.MUSIC_DISC_AMBIENT] = 'Audio Relic - Echoes of the Deep';
 ID_NAMES[IDS.KINETIC_SHEARS] = 'Kinetic Shears';
 ID_NAMES[IDS.STRIDER_BOOTS] = 'Strider Boots';
-ID_NAMES[IDS.ASTRAL_SWORD] = 'Astral Sword';
-ID_NAMES[IDS.ASTRAL_PICKAXE] = 'Astral Pickaxe';
-ID_NAMES[IDS.ASTRAL_AXE] = 'Astral Axe';
-ID_NAMES[IDS.ASTRAL_SHOVEL] = 'Astral Shovel';
-ID_NAMES[IDS.ASTRAL_HELMET] = 'Astral Helmet';
-ID_NAMES[IDS.ASTRAL_CHESTPLATE] = 'Astral Chestplate';
-ID_NAMES[IDS.ASTRAL_LEGGINGS] = 'Astral Leggings';
-ID_NAMES[IDS.ASTRAL_BOOTS] = 'Astral Boots';
+ID_NAMES[IDS.TECTONITE_SWORD] = 'Tectonite Sword';
+ID_NAMES[IDS.TECTONITE_PICKAXE] = 'Tectonite Pickaxe';
+ID_NAMES[IDS.TECTONITE_AXE] = 'Tectonite Axe';
+ID_NAMES[IDS.TECTONITE_SHOVEL] = 'Tectonite Shovel';
+ID_NAMES[IDS.TECTONITE_HELMET] = 'Tectonite Helmet';
+ID_NAMES[IDS.TECTONITE_CHESTPLATE] = 'Tectonite Chestplate';
+ID_NAMES[IDS.TECTONITE_LEGGINGS] = 'Tectonite Leggings';
+ID_NAMES[IDS.TECTONITE_BOOTS] = 'Tectonite Boots';
 ID_NAMES[IDS.EMERALD] = 'Emerald';
 ID_NAMES[IDS.SIGN] = 'Sign';
 ID_NAMES[IDS.GLOOM_SILK] = 'Gloom Silk';
 ID_NAMES[IDS.SHADOW_CARAPACE] = 'Shadow Carapace';
 ID_NAMES[IDS.SHADOWFANG] = 'Shadowfang Dagger';
 ID_NAMES[IDS.GLOOM_LANTERN] = 'Gloom Lantern';
+ID_NAMES[IDS.OBSIDIAN] = 'Obsidian';
+ID_NAMES[IDS.BASALT] = 'Basalt';
+ID_NAMES[IDS.MAGMA_BLOCK] = 'Magma Block';
+ID_NAMES[IDS.SULFUR_ORE] = 'Sulfur Ore';
+ID_NAMES[IDS.ASH_BLOCK] = 'Volcanic Ash';
+ID_NAMES[IDS.SAKURA_LOG] = 'Sakura Log';
+ID_NAMES[IDS.SAKURA_LEAVES] = 'Sakura Leaves';
+ID_NAMES[IDS.SAKURA_SAPLING] = 'Sakura Sapling';
+ID_NAMES[IDS.SAKURA_PLANKS] = 'Sakura Planks';
+ID_NAMES[IDS.PETAL_CARPET] = 'Petal Carpet';
+ID_NAMES[IDS.MUD] = 'Mud';
+ID_NAMES[IDS.MANGROVE_LOG] = 'Mangrove Log';
+ID_NAMES[IDS.MANGROVE_LEAVES] = 'Mangrove Leaves';
+ID_NAMES[IDS.MANGROVE_PLANKS] = 'Mangrove Planks';
+ID_NAMES[IDS.LILY_PAD] = 'Lily Pad';
+ID_NAMES[IDS.CATTAIL] = 'Cattail';
+ID_NAMES[IDS.MANGROVE_SAPLING] = 'Mangrove Sapling';
+ID_NAMES[IDS.TERRACOTTA] = 'Terracotta';
+ID_NAMES[IDS.RED_SAND] = 'Red Sand';
+ID_NAMES[IDS.MESA_CACTUS] = 'Mesa Cactus';
+ID_NAMES[IDS.MYCELIUM] = 'Mycelium';
+ID_NAMES[IDS.GIANT_MUSHROOM_RED] = 'Giant Red Mushroom';
+ID_NAMES[IDS.GIANT_MUSHROOM_BROWN] = 'Giant Brown Mushroom';
+ID_NAMES[IDS.GLOW_SPORE_CAP] = 'Glow Spore Cap';
+ID_NAMES[IDS.MUSHROOM_STEM] = 'Mushroom Stem';
+ID_NAMES[IDS.PRISM_CRYSTAL] = 'Prism Crystal';
+ID_NAMES[IDS.GLOW_MOSS] = 'Glow Moss';
+ID_NAMES[IDS.WAYPOINT_BEACON] = 'Waypoint Beacon';
+ID_NAMES[IDS.LANTERN] = 'Expedition Lantern';
+ID_NAMES[IDS.SLIME_BLOCK] = 'Slime Block';
+ID_NAMES[IDS.GRAPPLING_HOOK] = 'Grappling Hook';
+ID_NAMES[IDS.GLIDER_WING] = 'Hang-Glider Wing';
+ID_NAMES[IDS.TECTONIC_PICK_CHARGE] = 'Tectonic Seismic Charge';
+ID_NAMES[IDS.POTION_SPEED] = 'Velocity Tonic';
+ID_NAMES[IDS.POTION_HASTE] = 'Quarry Haste Brew';
+ID_NAMES[IDS.POTION_FIRERES] = 'Thermal Shield Tonic';
+ID_NAMES[IDS.POTION_NIGHTVISION] = 'Optic Flare Brew';
+ID_NAMES[IDS.POTION_REGEN] = 'Bio-Repair Tonic';
+ID_NAMES[IDS.SULFUR] = 'Sulfur';
+ID_NAMES[IDS.SLIMEBALL] = 'Slimeball';
 
 export const TOOL_DURABILITY = {
     [IDS.WOOD_PICKAXE]: 60, [IDS.WOOD_AXE]: 60, [IDS.WOOD_SWORD]: 60,
@@ -238,33 +313,40 @@ export const TOOL_DURABILITY = {
     [IDS.GOLD_SHOVEL]: 180, [IDS.GOLD_HOE]: 180,
     [IDS.DIAMOND_PICKAXE]: 480, [IDS.DIAMOND_AXE]: 480, [IDS.DIAMOND_SWORD]: 480,
     [IDS.DIAMOND_SHOVEL]: 480, [IDS.DIAMOND_HOE]: 480,
-    [IDS.ASTRAL_PICKAXE]: 750, [IDS.ASTRAL_AXE]: 750, [IDS.ASTRAL_SWORD]: 750,
-    [IDS.ASTRAL_SHOVEL]: 750, [IDS.KINETIC_SHEARS]: 500, [IDS.SHADOWFANG]: 450
+    [IDS.TECTONITE_PICKAXE]: 750, [IDS.TECTONITE_AXE]: 750, [IDS.TECTONITE_SWORD]: 750,
+    [IDS.TECTONITE_SHOVEL]: 750, [IDS.KINETIC_SHEARS]: 500, [IDS.SHADOWFANG]: 450
 };
 
 export const ARMOR_DURABILITY = {
     [IDS.HELMET_IRON]: 165, [IDS.CHESTPLATE_IRON]: 240, [IDS.LEGGINGS_IRON]: 225, [IDS.BOOTS_IRON]: 195,
     [IDS.HELMET_GOLD]: 77, [IDS.CHESTPLATE_GOLD]: 112, [IDS.LEGGINGS_GOLD]: 105, [IDS.BOOTS_GOLD]: 91,
     [IDS.HELMET_DIAMOND]: 363, [IDS.CHESTPLATE_DIAMOND]: 528, [IDS.LEGGINGS_DIAMOND]: 495, [IDS.BOOTS_DIAMOND]: 429,
-    [IDS.ASTRAL_HELMET]: 520, [IDS.ASTRAL_CHESTPLATE]: 650, [IDS.ASTRAL_LEGGINGS]: 600, [IDS.ASTRAL_BOOTS]: 540,
+    [IDS.TECTONITE_HELMET]: 520, [IDS.TECTONITE_CHESTPLATE]: 650, [IDS.TECTONITE_LEGGINGS]: 600, [IDS.TECTONITE_BOOTS]: 540,
     [IDS.STRIDER_BOOTS]: 500
+};
+
+export const DURABILITY = {
+    ...TOOL_DURABILITY,
+    ...ARMOR_DURABILITY
 };
 
 export const ARMOR_DEFENSE = {
     [IDS.HELMET_IRON]: 2, [IDS.CHESTPLATE_IRON]: 6, [IDS.LEGGINGS_IRON]: 5, [IDS.BOOTS_IRON]: 2,
     [IDS.HELMET_GOLD]: 2, [IDS.CHESTPLATE_GOLD]: 5, [IDS.LEGGINGS_GOLD]: 3, [IDS.BOOTS_GOLD]: 1,
     [IDS.HELMET_DIAMOND]: 3, [IDS.CHESTPLATE_DIAMOND]: 8, [IDS.LEGGINGS_DIAMOND]: 6, [IDS.BOOTS_DIAMOND]: 3,
-    [IDS.ASTRAL_HELMET]: 4, [IDS.ASTRAL_CHESTPLATE]: 9, [IDS.ASTRAL_LEGGINGS]: 7, [IDS.ASTRAL_BOOTS]: 4,
+    [IDS.TECTONITE_HELMET]: 4, [IDS.TECTONITE_CHESTPLATE]: 9, [IDS.TECTONITE_LEGGINGS]: 7, [IDS.TECTONITE_BOOTS]: 4,
     [IDS.STRIDER_BOOTS]: 2
 };
+export const ARMOR_PROTECTION = ARMOR_DEFENSE;
 
 export const ARMOR_SLOT_TYPE = {
-    [IDS.HELMET_IRON]: 0, [IDS.HELMET_GOLD]: 0, [IDS.HELMET_DIAMOND]: 0, [IDS.ASTRAL_HELMET]: 0,
-    [IDS.CHESTPLATE_IRON]: 1, [IDS.CHESTPLATE_GOLD]: 1, [IDS.CHESTPLATE_DIAMOND]: 1, [IDS.ASTRAL_CHESTPLATE]: 1,
-    [IDS.LEGGINGS_IRON]: 2, [IDS.LEGGINGS_GOLD]: 2, [IDS.LEGGINGS_DIAMOND]: 2, [IDS.ASTRAL_LEGGINGS]: 2,
-    [IDS.BOOTS_IRON]: 3, [IDS.BOOTS_GOLD]: 3, [IDS.BOOTS_DIAMOND]: 3, [IDS.ASTRAL_BOOTS]: 3,
+    [IDS.HELMET_IRON]: 0, [IDS.HELMET_GOLD]: 0, [IDS.HELMET_DIAMOND]: 0, [IDS.TECTONITE_HELMET]: 0,
+    [IDS.CHESTPLATE_IRON]: 1, [IDS.CHESTPLATE_GOLD]: 1, [IDS.CHESTPLATE_DIAMOND]: 1, [IDS.TECTONITE_CHESTPLATE]: 1,
+    [IDS.LEGGINGS_IRON]: 2, [IDS.LEGGINGS_GOLD]: 2, [IDS.LEGGINGS_DIAMOND]: 2, [IDS.TECTONITE_LEGGINGS]: 2,
+    [IDS.BOOTS_IRON]: 3, [IDS.BOOTS_GOLD]: 3, [IDS.BOOTS_DIAMOND]: 3, [IDS.TECTONITE_BOOTS]: 3,
     [IDS.STRIDER_BOOTS]: 3
 };
+export const ARMOR_SLOTS = ARMOR_SLOT_TYPE;
 
 export function isArmor(id) {
     return ARMOR_SLOT_TYPE[id] !== undefined;
@@ -298,35 +380,39 @@ export const MINING_TOOL_TIERS = {
     [IDS.IRON_PICKAXE]: 3,
     [IDS.GOLD_PICKAXE]: 4,
     [IDS.DIAMOND_PICKAXE]: 5,
-    [IDS.ASTRAL_PICKAXE]: 6
+    [IDS.TECTONITE_PICKAXE]: 6
 };
+export const TOOL_TIERS = MINING_TOOL_TIERS;
 
 export function getRequiredMiningTier(blockId) {
-    if (blockId === IDS.STONE || blockId === IDS.COAL_ORE || blockId === IDS.COBBLESTONE || blockId === IDS.FURNACE || blockId === IDS.COBBLESTONE_STAIRS || blockId === IDS.COBBLESTONE_STAIRS_LEFT || blockId === IDS.COBBLESTONE_STAIRS_RIGHT) return 1;
-    if (blockId === IDS.IRON_ORE || blockId === IDS.VOID_STONE_BRICK) return 2;
-    if (blockId === IDS.GOLD_ORE || blockId === IDS.DIAMOND_ORE || blockId === IDS.EMERALD_ORE || blockId === IDS.ASTRAL_INFUSER) return 3;
+    if (blockId === IDS.STONE || blockId === IDS.COAL_ORE || blockId === IDS.COBBLESTONE || blockId === IDS.FURNACE ||
+        blockId === IDS.COBBLESTONE_STAIRS || blockId === IDS.COBBLESTONE_STAIRS_LEFT || blockId === IDS.COBBLESTONE_STAIRS_RIGHT ||
+        blockId === IDS.BASALT || blockId === IDS.TERRACOTTA || blockId === IDS.LANTERN) return 1;
+    if (blockId === IDS.IRON_ORE || blockId === IDS.VOID_STONE_BRICK || blockId === IDS.SULFUR_ORE ||
+        blockId === IDS.MAGMA_BLOCK || blockId === IDS.PRISM_CRYSTAL || blockId === IDS.WAYPOINT_BEACON) return 2;
+    if (blockId === IDS.GOLD_ORE || blockId === IDS.DIAMOND_ORE || blockId === IDS.EMERALD_ORE || blockId === IDS.TECTONIC_FORGE) return 3;
     if (blockId === IDS.OBSIDIAN) return 5;
     return 0;
 }
 
 export function isPickaxe(id) {
     return id === IDS.WOOD_PICKAXE || id === IDS.STONE_PICKAXE || id === IDS.IRON_PICKAXE ||
-           id === IDS.GOLD_PICKAXE || id === IDS.DIAMOND_PICKAXE || id === IDS.ASTRAL_PICKAXE;
+           id === IDS.GOLD_PICKAXE || id === IDS.DIAMOND_PICKAXE || id === IDS.TECTONITE_PICKAXE;
 }
 
 export function isAxe(id) {
     return id === IDS.WOOD_AXE || id === IDS.STONE_AXE || id === IDS.IRON_AXE ||
-           id === IDS.GOLD_AXE || id === IDS.DIAMOND_AXE || id === IDS.ASTRAL_AXE;
+           id === IDS.GOLD_AXE || id === IDS.DIAMOND_AXE || id === IDS.TECTONITE_AXE;
 }
 
 export function isShovel(id) {
     return id === IDS.WOOD_SHOVEL || id === IDS.STONE_SHOVEL || id === IDS.IRON_SHOVEL ||
-           id === IDS.GOLD_SHOVEL || id === IDS.DIAMOND_SHOVEL || id === IDS.ASTRAL_SHOVEL;
+           id === IDS.GOLD_SHOVEL || id === IDS.DIAMOND_SHOVEL || id === IDS.TECTONITE_SHOVEL;
 }
 
 export function isSword(id) {
     return id === IDS.WOOD_SWORD || id === IDS.STONE_SWORD || id === IDS.IRON_SWORD ||
-           id === IDS.GOLD_SWORD || id === IDS.DIAMOND_SWORD || id === IDS.ASTRAL_SWORD ||
+           id === IDS.GOLD_SWORD || id === IDS.DIAMOND_SWORD || id === IDS.TECTONITE_SWORD ||
            id === IDS.SHADOWFANG;
 }
 
@@ -337,6 +423,15 @@ export function isHoe(id) {
 
 export function isShears(id) {
     return id === IDS.KINETIC_SHEARS || (typeof IDS.SHEARS !== 'undefined' && id === IDS.SHEARS);
+}
+
+export function isGadget(id) {
+    return id === IDS.GRAPPLING_HOOK || id === IDS.GLIDER_WING || id === IDS.TECTONIC_PICK_CHARGE;
+}
+
+export function isPotion(id) {
+    return id === IDS.POTION_SPEED || id === IDS.POTION_HASTE || id === IDS.POTION_FIRERES ||
+           id === IDS.POTION_NIGHTVISION || id === IDS.POTION_REGEN;
 }
 
 export function isTool(id) {
@@ -356,7 +451,16 @@ export function isPickaxeBlock(blockId) {
            blockId === IDS.COBBLESTONE_STAIRS_LEFT ||
            blockId === IDS.COBBLESTONE_STAIRS_RIGHT ||
            blockId === IDS.VOID_STONE_BRICK ||
-           blockId === IDS.ASTRAL_INFUSER;
+           blockId === IDS.TECTONIC_FORGE ||
+           blockId === IDS.OBSIDIAN ||
+           blockId === IDS.BASALT ||
+           blockId === IDS.MAGMA_BLOCK ||
+           blockId === IDS.SULFUR_ORE ||
+           blockId === IDS.TERRACOTTA ||
+           blockId === IDS.PRISM_CRYSTAL ||
+           blockId === IDS.WAYPOINT_BEACON ||
+           blockId === IDS.LANTERN ||
+           blockId === IDS.GLOOM_LANTERN;
 }
 
 export function isAxeBlock(blockId) {
@@ -364,6 +468,14 @@ export function isAxeBlock(blockId) {
            blockId === IDS.PLANKS ||
            blockId === IDS.JUNGLE_WOOD ||
            blockId === IDS.JUNGLE_PLANKS ||
+           blockId === IDS.SAKURA_LOG ||
+           blockId === IDS.SAKURA_PLANKS ||
+           blockId === IDS.MANGROVE_LOG ||
+           blockId === IDS.MANGROVE_PLANKS ||
+           blockId === IDS.GIANT_MUSHROOM_RED ||
+           blockId === IDS.GIANT_MUSHROOM_BROWN ||
+           blockId === IDS.GLOW_SPORE_CAP ||
+           blockId === IDS.MUSHROOM_STEM ||
            blockId === IDS.WOODEN_STAIRS ||
            blockId === IDS.WOODEN_STAIRS_LEFT ||
            blockId === IDS.WOODEN_STAIRS_RIGHT ||
@@ -391,12 +503,22 @@ export function isShovelBlock(blockId) {
            blockId === IDS.PLOWED_DIRT ||
            blockId === IDS.FARMLAND ||
            blockId === IDS.SAND ||
-           blockId === IDS.SNOW;
+           blockId === IDS.SNOW ||
+           blockId === IDS.ASH_BLOCK ||
+           blockId === IDS.MUD ||
+           blockId === IDS.RED_SAND ||
+           blockId === IDS.MYCELIUM;
 }
 
 export function isShearsBlock(blockId) {
     return blockId === IDS.LEAVES ||
            blockId === IDS.JUNGLE_LEAVES ||
+           blockId === IDS.SAKURA_LEAVES ||
+           blockId === IDS.MANGROVE_LEAVES ||
+           blockId === IDS.PETAL_CARPET ||
+           blockId === IDS.LILY_PAD ||
+           blockId === IDS.CATTAIL ||
+           blockId === IDS.GLOW_MOSS ||
            blockId === IDS.VINES ||
            blockId === IDS.SHORT_GRASS ||
            blockId === IDS.TALL_GRASS ||
@@ -409,7 +531,11 @@ export const BACKGROUND_BUILDING_BLOCKS = new Set([
     IDS.SAND, IDS.SNOW, IDS.WOOL, IDS.WOODEN_STAIRS, IDS.COBBLESTONE_STAIRS,
     IDS.WOODEN_STAIRS_RIGHT, IDS.COBBLESTONE_STAIRS_RIGHT,
     IDS.JUNGLE_WOOD, IDS.JUNGLE_PLANKS,
-    IDS.VOID_STONE_BRICK, IDS.PRISM_GLASS, IDS.OBSIDIAN
+    IDS.VOID_STONE_BRICK, IDS.PRISM_GLASS, IDS.OBSIDIAN,
+    IDS.BASALT, IDS.ASH_BLOCK, IDS.SAKURA_LOG, IDS.SAKURA_PLANKS,
+    IDS.MUD, IDS.MANGROVE_LOG, IDS.MANGROVE_PLANKS,
+    IDS.TERRACOTTA, IDS.RED_SAND, IDS.MYCELIUM, IDS.MUSHROOM_STEM,
+    IDS.PRISM_CRYSTAL, IDS.SLIME_BLOCK
 ]);
 
 export function isBackgroundBuildingBlock(id) {
@@ -425,14 +551,287 @@ export function isFoodItem(id) {
 }
 
 export function isLeafBlock(id) {
-    return id === IDS.LEAVES || id === IDS.PINE_LEAVES || id === IDS.JUNGLE_LEAVES;
+    return id === IDS.LEAVES || id === IDS.PINE_LEAVES || id === IDS.JUNGLE_LEAVES ||
+           id === IDS.SAKURA_LEAVES || id === IDS.MANGROVE_LEAVES;
 }
 
 export function isFoliageOrAir(id) {
     return id === IDS.AIR || id === IDS.SHORT_GRASS || id === IDS.TALL_GRASS ||
            id === IDS.FLOWER_RED || id === IDS.FLOWER_YELLOW || id === IDS.FERN ||
-           id === IDS.VINES || id === IDS.SNOW || isLeafBlock(id);
+           id === IDS.VINES || id === IDS.SNOW || id === IDS.PETAL_CARPET ||
+           id === IDS.LILY_PAD || id === IDS.CATTAIL || id === IDS.GLOW_MOSS ||
+           id === IDS.SAKURA_SAPLING || id === IDS.MANGROVE_SAPLING || isLeafBlock(id);
 }
+
+export const STACK_LIMITS = {
+    [IDS.BED]: 1,
+    [IDS.DOOR]: 1,
+    [IDS.JUNGLE_DOOR]: 1,
+    [IDS.SIGN]: 16,
+    [IDS.EMPTY_VINYL]: 1,
+    [IDS.MUSIC_DISC_SYNTHWAVE]: 1,
+    [IDS.MUSIC_DISC_AMBIENT]: 1,
+    [IDS.BUCKET]: 16,
+    [IDS.WATER_BUCKET]: 1,
+    [IDS.LAVA_BUCKET]: 1,
+    [IDS.SNOWBALL]: 16,
+    [IDS.GRAPPLING_HOOK]: 1,
+    [IDS.GLIDER_WING]: 1,
+    [IDS.TECTONIC_PICK_CHARGE]: 16,
+    [IDS.POTION_SPEED]: 16,
+    [IDS.POTION_HASTE]: 16,
+    [IDS.POTION_FIRERES]: 16,
+    [IDS.POTION_NIGHTVISION]: 16,
+    [IDS.POTION_REGEN]: 16
+};
+Object.keys(TOOL_DURABILITY).forEach(idKey => {
+    STACK_LIMITS[Number(idKey)] = 1;
+});
+Object.keys(ARMOR_DURABILITY).forEach(idKey => {
+    STACK_LIMITS[Number(idKey)] = 1;
+});
+
+export function getStackLimit(id) {
+    if (!id) return 64;
+    if (STACK_LIMITS[id] !== undefined) return STACK_LIMITS[id];
+    if (isTool(id) || isArmor(id)) return 1;
+    return 64;
+}
+
+export const DIAMOND_TO_TECTONITE_MAP = {
+    [IDS.DIAMOND_SWORD]: IDS.TECTONITE_SWORD,
+    [IDS.DIAMOND_PICKAXE]: IDS.TECTONITE_PICKAXE,
+    [IDS.DIAMOND_AXE]: IDS.TECTONITE_AXE,
+    [IDS.DIAMOND_SHOVEL]: IDS.TECTONITE_SHOVEL,
+    [IDS.HELMET_DIAMOND]: IDS.TECTONITE_HELMET,
+    [IDS.CHESTPLATE_DIAMOND]: IDS.TECTONITE_CHESTPLATE,
+    [IDS.LEGGINGS_DIAMOND]: IDS.TECTONITE_LEGGINGS,
+    [IDS.BOOTS_DIAMOND]: IDS.TECTONITE_BOOTS
+};
+
+export const BIOMES = [
+    { id: 'plains', name: 'Emerald Plains', color: '#4ade80', hazard: 'Low', defaultWeather: 'clear', description: 'Rolling temperate meadows with oak groves, wildflowers, and abundant grazing herds.' },
+    { id: 'forest', name: 'Timber Forest', color: '#16a34a', hazard: 'Low', defaultWeather: 'clear', description: 'Dense oak woodland packed with tall timber, ferns, and surface coal deposits.' },
+    { id: 'village', name: 'Frontier Village', color: '#eab308', hazard: 'Low', defaultWeather: 'clear', description: 'Settled timber cottages, wheat plots, storage chests, and friendly village cats.' },
+    { id: 'jungle', name: 'Canopy Jungle', color: '#15803d', hazard: 'Moderate', defaultWeather: 'rain', description: 'Towering rainforest giants draped in climbable vines, bamboo thickets, wild melons, and parrots.' },
+    { id: 'desert', name: 'Sunbleached Desert', color: '#facc15', hazard: 'Moderate', defaultWeather: 'sandstorm', description: 'Rolling golden dunes, thorny cacti, hidden sandstone hollows, and ambushing desert scorpions.' },
+    { id: 'snow', name: 'Frostbite Tundra', color: '#e0f2fe', hazard: 'Moderate', defaultWeather: 'blizzard', description: 'Crisp snowfields, evergreen pines, aurora night skies, and biting alpine winds.' },
+    { id: 'mountains', name: 'Granite Peaks', color: '#94a3b8', hazard: 'High', defaultWeather: 'clear', description: 'Towering crags rich with emerald ore veins, alpine springs, and deep cavern entrances.' },
+    { id: 'volcano', name: 'Volcanic Caldera', color: '#ef4444', hazard: 'Extreme', defaultWeather: 'ashfall', description: 'Jagged basalt and obsidian ridges, magma vents, sulfur ore veins, and ash-swept craters.' },
+    { id: 'sakura', name: 'Cherry Blossom Grove', color: '#f472b6', hazard: 'Low', defaultWeather: 'petals', description: 'Tranquil pink sakura canopies, falling blossom petals, petal carpets, and scenic ponds.' },
+    { id: 'swamp', name: 'Mangrove Marsh', color: '#4d7c0f', hazard: 'Moderate', defaultWeather: 'swamp_mist', description: 'Tidal mud flats, gnarled mangrove roots, lily pads, cattails, and bog slime pools.' },
+    { id: 'mesa', name: 'Red Rock Mesa', color: '#ea580c', hazard: 'High', defaultWeather: 'sandstorm', description: 'Stratified terracotta plateaus, red sand canyons, mesa cacti, and rich shallow gold seams.' },
+    { id: 'fungal', name: 'Giant Fungal Island', color: '#c084fc', hazard: 'Safe', defaultWeather: 'spores', description: 'Mycelium turf beneath towering giant mushrooms and glowing spore caps; hostile spawns suppressed.' }
+];
+
+export const WEATHER_TYPES = [
+    { id: 'clear', name: 'Clear Skies', color: '#38bdf8' },
+    { id: 'rain', name: 'Rainfall', color: '#0284c7' },
+    { id: 'thunderstorm', name: 'Thunderstorm', color: '#6366f1' },
+    { id: 'blizzard', name: 'Blizzard', color: '#e0f2fe' },
+    { id: 'sandstorm', name: 'Sandstorm', color: '#f59e0b' },
+    { id: 'ashfall', name: 'Volcanic Ashfall', color: '#ef4444' },
+    { id: 'petals', name: 'Sakura Petals', color: '#f472b6' },
+    { id: 'swamp_mist', name: 'Marsh Mist', color: '#84cc16' },
+    { id: 'spores', name: 'Luminous Spores', color: '#c084fc' }
+];
+
+export const EXPANSION_ACHIEVEMENTS = [
+    {
+        id: 'tectonite_pioneer',
+        title: 'Tectonite Pioneer',
+        description: 'Acquire or refine your very first Tectonite Crystal.',
+        iconItem: IDS.TECTONITE_CRYSTAL,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 20
+    },
+    {
+        id: 'frontier_merchant',
+        title: 'Frontier Commerce',
+        description: 'Trade with Atlas Surveyor Kael at the Atlas Outpost.',
+        iconItem: IDS.TECTONITE_CRYSTAL,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 25
+    },
+    {
+        id: 'tectonic_forge',
+        title: 'Tectonic Engineering',
+        description: 'Craft or place a hydraulic Tectonic Forge workstation.',
+        iconItem: IDS.TECTONIC_FORGE,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 25
+    },
+    {
+        id: 'tectonic_technician',
+        title: 'Seismic Metallurgist',
+        description: 'Upgrade Diamond equipment with a Tectonite Shard at the Tectonic Forge.',
+        iconItem: IDS.TECTONITE_PICKAXE,
+        badge: 'Hard',
+        difficulty: 'Hard',
+        emeraldReward: 35
+    },
+    {
+        id: 'tectonite_refinery_master',
+        title: 'Refinery Tycoon',
+        description: 'Refine Emeralds into Tectonite Gems at the Mineral Refinery.',
+        iconItem: IDS.TECTONITE_CRYSTAL,
+        badge: 'Hard',
+        difficulty: 'Hard',
+        emeraldReward: 35
+    },
+    {
+        id: 'tectonic_arsenal',
+        title: 'Tectonic Arsenal',
+        description: 'Forge a Tectonite Sword, Pickaxe, Axe, or Shovel at the Tectonic Forge.',
+        iconItem: IDS.TECTONITE_SWORD,
+        badge: 'Hard',
+        difficulty: 'Hard',
+        emeraldReward: 40
+    },
+    {
+        id: 'tectonite_juggernaut',
+        title: 'Tectonic Juggernaut',
+        description: 'Forge and equip a complete 4-piece set of Tectonite Armor.',
+        iconItem: IDS.TECTONITE_CHESTPLATE,
+        badge: 'Master',
+        difficulty: 'Master',
+        emeraldReward: 50
+    },
+    {
+        id: 'volcano_expedition',
+        title: 'Caldera Explorer',
+        description: 'Set foot in a Volcanic Caldera and mine Basalt or Sulfur Ore.',
+        iconItem: IDS.BASALT,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 25
+    },
+    {
+        id: 'sakura_serenade',
+        title: 'Blossom Canopy',
+        description: 'Discover the Cherry Blossom Grove and gather Sakura timber or petals.',
+        iconItem: IDS.SAKURA_SAPLING,
+        badge: 'Easy',
+        difficulty: 'Easy',
+        emeraldReward: 15
+    },
+    {
+        id: 'swamp_wader',
+        title: 'Marsh Pathfinder',
+        description: 'Explore a Mangrove Marsh and collect Mud, Lily Pads, or Cattails.',
+        iconItem: IDS.LILY_PAD,
+        badge: 'Easy',
+        difficulty: 'Easy',
+        emeraldReward: 15
+    },
+    {
+        id: 'mesa_prospector',
+        title: 'Red Canyon Gold',
+        description: 'Survey a Red Rock Mesa biome rich in Terracotta and shallow Gold.',
+        iconItem: IDS.TERRACOTTA,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 20
+    },
+    {
+        id: 'fungal_sanctuary',
+        title: 'Mycelial Refuge',
+        description: 'Reach a Giant Fungal Island beneath glowing spore canopies.',
+        iconItem: IDS.GLOW_SPORE_CAP,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 25
+    },
+    {
+        id: 'geode_surveyor',
+        title: 'Prism Geode Hunter',
+        description: 'Uncover an underground Prism & Tectonite Geode chamber.',
+        iconItem: IDS.PRISM_CRYSTAL,
+        badge: 'Hard',
+        difficulty: 'Hard',
+        emeraldReward: 35
+    },
+    {
+        id: 'grappling_pioneer',
+        title: 'Kinetic Tether',
+        description: 'Craft a Grappling Hook and latch onto distant terrain.',
+        iconItem: IDS.GRAPPLING_HOOK,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 25
+    },
+    {
+        id: 'sky_glider',
+        title: 'Thermal Soaring',
+        description: 'Craft a Hang-Glider Wing and glide high above surface canopies.',
+        iconItem: IDS.GLIDER_WING,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 25
+    },
+    {
+        id: 'waypoint_network',
+        title: 'Frontier Telemetry',
+        description: 'Craft a Waypoint Beacon and register a named survey coordinate.',
+        iconItem: IDS.WAYPOINT_BEACON,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 20
+    },
+    {
+        id: 'frontier_lantern',
+        title: 'Expedition Light',
+        description: 'Craft an Expedition Lantern to illuminate deep mining shafts.',
+        iconItem: IDS.LANTERN,
+        badge: 'Easy',
+        difficulty: 'Easy',
+        emeraldReward: 10
+    },
+    {
+        id: 'frontier_brewer',
+        title: 'Field Chemist',
+        description: 'Synthesize a frontier tonic or brew to gain timed field buffs.',
+        iconItem: IDS.POTION_SPEED,
+        badge: 'Medium',
+        difficulty: 'Medium',
+        emeraldReward: 20
+    },
+    {
+        id: 'slime_bounce',
+        title: 'Elastic Kinetic',
+        description: 'Craft a Slime Block from Bog Slime drops and bounce skyward.',
+        iconItem: IDS.SLIME_BLOCK,
+        badge: 'Easy',
+        difficulty: 'Easy',
+        emeraldReward: 15
+    },
+    {
+        id: 'vein_fracture',
+        title: 'Seismic Vein-Miner',
+        description: 'Fracture an entire ore vein in one strike using Tectonite power.',
+        iconItem: IDS.TECTONIC_PICK_CHARGE,
+        badge: 'Hard',
+        difficulty: 'Hard',
+        emeraldReward: 35
+    }
+];
+
+export const PATCH_NOTES_0_2_0 = {
+    title: 'Beta 0.2.0 (Tectonite Frontier, 12 Biomes, Gadgets, Codex & Store Overhaul)',
+    items: [
+        'Tectonite Engineering Tier: Rebuilt the high-end metallurgy tier around compressed seismic crystals, hydraulic Tectonic Forge workstations, Tectonite Gems, Tectonite Shards, and cobalt-amber Tectonite Tools & Armor.',
+        '5 New Surface Biomes (12 Total): Explore the Volcanic Caldera (Basalt, Magma, Sulfur Ore, Obsidian, Ash), Cherry Blossom Grove (Sakura timber & falling petals), Mangrove Marsh (Mud, Cattails, Lily Pads, Bog Slimes), Red Rock Mesa (Terracotta, Red Sand, shallow Gold), and Giant Fungal Island (Mycelium, Giant Mushrooms, Glow Spore Caps).',
+        'Subterranean Prism & Tectonite Geodes: Uncover crystalline geode vaults deep underground lined with Prism Crystal and Glow Moss.',
+        'Frontier Gadgets & Brews: Craft and deploy the Grappling Hook tether, Hang-Glider Wing, Waypoint Beacon, Expedition Lantern, Slime Block, Tectonic Seismic Charges, and 5 timed Field Brews (Velocity, Haste, Thermal Shield, Optic Flare, Bio-Repair).',
+        'Tectonic Vein-Miner & Inventory Tools: Fracture connected ore veins with Tectonite Pickaxe power, plus one-click inventory sorting [R] and quick-stacking.',
+        'Dynamic Weather & Performance Overhaul: Multi-weather engine (Rain, Thunderstorm, Blizzard, Sandstorm, Ashfall, Sakura Petals, Marsh Mist, Luminous Spores), fast TypedArray lighting, pooled particles, and live Performance Telemetry [F3].',
+        'Codex, Bounties, Waypoints & Audio Mixer: Track discoveries in the Field Codex [K], complete Bounty Contracts [Q], navigate via Waypoints & HUD Compass [P], and tune channels in the Sound Mixer.',
+        'Webcraft Store & Mineral Refinery Overhaul: 8 polished Store departments featuring Live Dual Try-On showcase, 3 Locker Outfit Presets, Supply Crate unboxing, Promo Codes, and batch Mineral Refinery.'
+    ]
+};
 
 export const PATCH_NOTES_0_1_6 = {
     title: 'Beta 0.1.6 (Smarter Hostile Mobs, Door Breaches & Combat Overhaul)',
@@ -440,7 +839,7 @@ export const PATCH_NOTES_0_1_6 = {
         'Smarter Zombie AI & Bloodlust Frenzy: Undead mobs sprint aggressively when pursuing players or when below 50% health, detect and leap 2-block walls, and unleash airborne leap attacks.',
         'Undead Alert Pulse (Call of the Undead): Striking a zombie alerts all nearby zombies within 16-24 blocks, sending them into an aggressive frenzy.',
         'Shelter Defense & Door Breaching: Zombies and hostile mobs attack wooden doors when blocked. On Normal and Hard difficulty, sustained strikes will splinter and breach doors.',
-        'Weapon-Tiered Knockback System: Bare hands and building blocks no longer stunlock mobs. Swords and axes deliver authentic tiered knockback from Wood through Diamond and Astral tiers.',
+        'Weapon-Tiered Knockback System: Bare hands and building blocks no longer stunlock mobs. Swords and axes deliver authentic tiered knockback from Wood through Diamond and Tectonite tiers.',
         'Mob Poise & Knockback Resistance: Hostile mobs gain poise and knockback resistance on Normal (20%) and Hard (45%), preventing them from being endlessly juggled by low-tier strikes.',
         'Tactical Creeper Stalking & Ambush: Creepers approach slowly while you watch, but sprint silently when your back is turned. Creepers dropping from ledges prime their explosion fuse mid-air.',
         'Desert Scorpion Camouflage & Evasion: Scorpions bury beneath desert sand when idle, bursting out to ambush approaching players, and performing tactical backward evasive hops after striking.',
@@ -456,7 +855,7 @@ export const PATCH_NOTES_0_1_6 = {
 };
 
 export const PATCH_NOTES_0_1_5 = {
-    title: 'Beta 0.1.5 (Jungle Biome, Avian Wildlife, Atlas Explorer, Terraria Caverns & Cosmetics Overhaul)',
+    title: 'Beta 0.1.5 (Jungle Biome, Avian Wildlife, Atlas Surveyor, Subterranean Caverns & Cosmetics Overhaul)',
     items: [
         'Jungle Biome & Canopy Ecosystem: Dynamic procedural generation of vibrant tropical Jungle biomes featuring towering Jungle Trees with winding climbable vines, lush canopy umbrellas, hanging understory vegetation, and dense shrubbery.',
         'Jungle Wood & Timber Progression: Harvest Jungle Logs to craft rich auburn Jungle Wood Planks, sticks, and cultivate saplings to grow towering rainforest canopies anywhere.',
@@ -468,13 +867,13 @@ export const PATCH_NOTES_0_1_5 = {
         'Aerodynamic Flight Physics & Leaf Perching: Both Pigeons and Parrots possess genuine flight dynamics, flapping wings to soar effortlessly above tree canopies, smoothly banking into turns, gliding gracefully, and landing softly on leaves to perch and rest.',
         'Ground Foraging, Startle Reflexes & Flocking: Birds land on open fields to hunt for seeds, walking with realistic head bobs. Approaching without seeds causes wild birds to startle and scatter, while holding seeds pacifies them and triggers flocking calls that summon nearby companions.',
         'Social Pairing & Bittersweet Achievements: Pigeons often roam and fly in synchronized pairs. Defeating an innocent pigeon unlocks the bittersweet Master achievement "Why Would You Do That?"... they drop no loot, and the world feels a little quieter.',
-        'Kael, The Atlas Explorer (Planar NPC): Experience the cinematic arrival of dimensional cartographer Kael, entering your world through a swirling, animated pixel rift portal complete with cosmic stardust ripples, deep dimensional audio, and floating announcement banners.',
-        'Permanent World Settlement: Once summoned, Kael settles permanently into your world as an immortal dimensional cartographer and trader, never despawning across day/night cycles, world exits, or restarts.',
-        'Planar Sanctuary Aura: Kael projects an active 4.5-block dimensional ward that repels hostile mobs (Zombies, Creepers, Scorpions) with cosmic lilac ripples, instantly defuses Creeper explosion fuses to zero, shields surrounding terrain blocks from blast damage, and suppresses hostile spawns within 14 blocks.',
-        'The Atlas Market (Planar Outpost): Interact with Kael using "E" to explore rich planar lore and access the Atlas Market, organized into a clean 5-column categorized interface offering rare dimensional curios, planar tools, and otherworldly commodities.',
-        'Astral Infuser Workstation: Channel Astral Emeralds and Planar Gems through the newly introduced Astral Infuser workstation to forge legendary Astral armor sets and empowered utilities.',
-        'Astral Armor & Cosmic Protection: Craft the full Astral Armor set (Astral Helmet, Chestplate, Leggings, and Boots) radiating ethereal amethyst particles, granting enhanced defense ratings and mystical protection upon respawn.',
-        'Kinetic Shears & Planar Relics: Unlock high-efficiency Kinetic Shears for instant leaf and vine harvesting, alongside specialized relics that expand late-game survival capabilities.',
+        'Kael, The Atlas Frontier Surveyor (Field NPC): Experience the arrival of veteran frontier cartographer Kael, deploying into your world via an Atlas Survey Drop Pod complete with pressurized seismic ripples, telemetry chimes, and floating announcement banners.',
+        'Permanent World Settlement: Once summoned, Kael settles permanently into your world as an immortal Atlas Frontier surveyor and trader, never despawning across day/night cycles, world exits, or restarts.',
+        'Tectonic Perimeter Ward: Kael projects an active 4.5-block kinetic barrier that repels hostile mobs (Zombies, Creepers, Scorpions) with pressurized cobalt-teal ripples, instantly defuses Creeper explosion fuses to zero, shields surrounding terrain blocks from blast damage, and suppresses hostile spawns within 14 blocks.',
+        'The Atlas Outpost (Frontier Depot): Interact with Kael using "E" to review expedition survey logs and access the Atlas Outpost, organized into a clean 5-column categorized interface offering rare geological curios, industrial tools, and frontier supplies.',
+        'Tectonic Forge Workstation: Channel Tectonite Crystals and Tectonite Shards through the newly introduced Tectonic Forge hydraulic pressure station to fabricate reinforced Tectonite armor sets and precision utilities.',
+        'Tectonite Armor & Kinetic Protection: Craft the full Tectonite Armor set (Tectonite Helmet, Chestplate, Leggings, and Boots) venting pressurized cobalt-teal sparks, granting enhanced defense ratings and kinetic shock protection upon respawn.',
+        'Kinetic Shears & Frontier Relics: Unlock high-efficiency Kinetic Shears for instant leaf and vine harvesting, alongside specialized relics that expand late-game survival capabilities.',
         'Terraria-Style Subterranean Cavern Shadows: Underground exploration now features deep cavern wall backdrop textures (stone, dirt, sand) that conceal the exterior sky, seamlessly transitioning into 98.8% deep inky blackness (#000006) for authentic subterranean mystery.',
         'Subterranean Depth Offset: Surface daylight now penetrates 6 blocks into the ground, ensuring shallow coal seams, iron deposits, and cave mouths remain clearly visible during daylight before fading smoothly into subterranean blackness.',
         'Direct Sky Access Daylight Raycasting: Replaced naive surface height calculations with dynamic direct-sky access checks, eliminating vertical black shadow glitches and ensuring daylight floods open ravines and cliffside openings naturally.',
@@ -482,7 +881,7 @@ export const PATCH_NOTES_0_1_5 = {
         'Real-time In-World Signboards: Craft wooden signs and place them anywhere. Right-clicking opens an in-world floating speech bubble anchored directly above the signpost with smooth camera tracking, displaying your text in real time.',
         'Interactive Sign Editor & Auto-Save: Features a live blinking cursor ("|"), multi-line text input (up to 4 lines with Shift+Enter), and effortless multi-trigger auto-saving (pressing Enter, right-clicking outside, or simply walking away).',
         'Sign Tooltips & Multiplayer Sync: Aiming at signs from a distance displays a clear hover tooltip with the sign\'s contents. Sign placement, edits, and deletions are fully synchronized in real-time across peer-to-peer multiplayer.',
-        'Discord-Style Profile Customization: Redesigned the Player Profile screen with full visual customization, showcasing avatar banners, frame wrappers, custom crafter titles, Planar Tier badges, Astral Gem counters, and custom pixel-art scrollbars.',
+        'Discord-Style Profile Customization: Redesigned the Player Profile screen with full visual customization, showcasing avatar banners, frame wrappers, custom crafter titles, Frontier Tier badges, Tectonite Gem counters, and custom pixel-art scrollbars.',
         'Cosmetics Catalog System: Introduced a modular cosmetics catalog system featuring collectible avatar frames, profile banners, crafter titles, and UI color themes that persist across sessions.',
         'Chest Storage Integrity & Double Chest Architecture: Re-engineered container serialization for both Small (27-slot) and Large Double (54-slot) chests with deep item cloning, eliminating item loss across world quits, page reloads, and browser restarts.',
         'Fabulous Shaders & Settings Menu: Dedicated "Fabulous Settings" panel with granular toggle switches for Volumetric God Rays, Wind Breeze Foliage Animations, Desert Heat Shimmer, Ambient Firefly Swarms, Vignette, and Ambient Occlusion.',
@@ -491,8 +890,8 @@ export const PATCH_NOTES_0_1_5 = {
         'Tree Canopy Navigation & Foliage Pass: Sanitized tree wood and leaf collision handling to ensure smooth vertical climbing and exploration through dense forests and jungle canopies without snagging.',
         'Culinary Texture Revamp: Re-illustrated mouth-watering 16x16 pixel-art food textures for Cooked Porkchops, Bread, Raw and Cooked Beef, Golden Apples, and Melons.',
         'Difficulty & Hunger Rebalancing: Rebalanced hunger saturation, sprint exhaustion rates, health regeneration curves, and mob damage multipliers across Peaceful, Easy, Normal, Hard, and Hardcore modes.',
-        'Universal Timber Recipes: All crafting recipes accepting wooden planks now flexibly accept any wood type (Oak, Jungle, and future timber variants) seamlessly.',
-        'New Achievements & Emerald Rewards: Unlock brand-new achievements including "Polly Want a Cracker?" (Tame a wild parrot), "Why Would You Do That?" (Bittersweet pigeon achievement), "Planar Commerce" (Trade with Kael), and "Astral Engineering" (Craft the Astral Infuser).'
+        'Universal Timber Recipes: All crafting recipes accepting wooden planks now flexibly accept any wood type (Oak, Jungle, Sakura, Mangrove, and future timber variants) seamlessly.',
+        'New Achievements & Emerald Rewards: Unlock brand-new achievements including "Polly Want a Cracker?" (Tame a wild parrot), "Why Would You Do That?" (Bittersweet pigeon achievement), "Frontier Commerce" (Trade with Kael), and "Tectonic Engineering" (Craft the Tectonic Forge).'
     ]
 };
 
@@ -569,8 +968,9 @@ export const PATCH_NOTES_0_1_3 = {
     ]
 };
 
-export const LATEST_PATCH_NOTES = PATCH_NOTES_0_1_6;
-export const UPDATE_HISTORY_LOGS = [PATCH_NOTES_0_1_6, PATCH_NOTES_0_1_5, PATCH_NOTES_0_1_4_PATCH_1, PATCH_NOTES_0_1_4, PATCH_NOTES_0_1_3];
+export const LATEST_PATCH_NOTES = PATCH_NOTES_0_2_0;
+export const PATCH_NOTES = PATCH_NOTES_0_2_0;
+export const UPDATE_HISTORY_LOGS = [PATCH_NOTES_0_2_0, PATCH_NOTES_0_1_6, PATCH_NOTES_0_1_5, PATCH_NOTES_0_1_4_PATCH_1, PATCH_NOTES_0_1_4, PATCH_NOTES_0_1_3];
 
 // Backward compatibility window bindings
 if (typeof window !== 'undefined') {
@@ -579,9 +979,22 @@ if (typeof window !== 'undefined') {
     window.ID_NAMES = ID_NAMES;
     window.TOOL_DURABILITY = TOOL_DURABILITY;
     window.ARMOR_DURABILITY = ARMOR_DURABILITY;
+    window.DURABILITY = DURABILITY;
     window.ARMOR_DEFENSE = ARMOR_DEFENSE;
+    window.ARMOR_PROTECTION = ARMOR_PROTECTION;
     window.ARMOR_SLOT_TYPE = ARMOR_SLOT_TYPE;
+    window.ARMOR_SLOTS = ARMOR_SLOTS;
     window.MINING_TOOL_TIERS = MINING_TOOL_TIERS;
+    window.TOOL_TIERS = TOOL_TIERS;
+    window.STACK_LIMITS = STACK_LIMITS;
+    window.getStackLimit = getStackLimit;
+    window.DIAMOND_TO_TECTONITE_MAP = DIAMOND_TO_TECTONITE_MAP;
+    window.BIOMES = BIOMES;
+    window.WEATHER_TYPES = WEATHER_TYPES;
+    window.EXPANSION_ACHIEVEMENTS = EXPANSION_ACHIEVEMENTS;
+    window.PATCH_NOTES = PATCH_NOTES;
+    window.LATEST_PATCH_NOTES = LATEST_PATCH_NOTES;
+    window.UPDATE_HISTORY_LOGS = UPDATE_HISTORY_LOGS;
     window.TILE_SIZE = TILE_SIZE;
     window.GRAVITY = GRAVITY;
     window.TERMINAL_VELOCITY = TERMINAL_VELOCITY;
@@ -598,6 +1011,8 @@ if (typeof window !== 'undefined') {
     window.isSword = isSword;
     window.isHoe = isHoe;
     window.isShears = isShears;
+    window.isGadget = isGadget;
+    window.isPotion = isPotion;
     window.isTool = isTool;
     window.isArmor = isArmor;
     window.getArmorSlotIndex = getArmorSlotIndex;

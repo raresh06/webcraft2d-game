@@ -6,17 +6,17 @@ import { drawCharacter, skinCanvasObj } from '../rendering/character.js';
 // =============================================================================
 
 import {
-    IDS, TILE_SIZE, MOVE_SPEED, JUMP_FORCE, HARDNESS, DIFFICULTIES,
+    IDS, TILE_SIZE, MOVE_SPEED, JUMP_FORCE, GRAVITY, TERMINAL_VELOCITY, HARDNESS, DIFFICULTIES,
     getDayHungerDrainMultiplier, isTool, isPickaxeBlock, isAxeBlock,
-    isShovelBlock, isShearsBlock, isFoodItem, getRequiredMiningTier,
+    isShovelBlock, isShearsBlock, isFoodItem, isPotion, getRequiredMiningTier,
     ensureArmorDurability, ensureToolDurability, ARMOR_DEFENSE
 } from '../core/constants.js';
 
 import {
     world, player, inventory, selectedHotbarIndex, equippedArmor, isInventoryOpen,
     mouse, keys, isSleeping, isMultiplayer, currentMpRoom, currentDifficulty,
-    currentWorldId, frameCount, particles, floatingTexts, attackAnimationTimer,
-    WORLD_WIDTH, WORLD_HEIGHT, setEngineState
+    currentWorldId, frameCount, particles, floatingTexts, activeProjectiles, attackAnimationTimer,
+    WORLD_WIDTH, WORLD_HEIGHT, setEngineState, setEnginePlayerBuffs
 } from '../core/state.js';
 
 import {
@@ -28,8 +28,16 @@ import {
 } from '../world/fluids.js';
 
 import {
+    getActiveBiomeAt
+} from '../world/worldgen.js';
+
+import {
     PhysicsEntity
 } from './physicsentity.js';
+
+import {
+    GrapplingHookProjectile
+} from './projectile.js';
 
 function getParticleClass() {
     if (typeof window !== 'undefined' && window.Particle) return window.Particle;
@@ -65,7 +73,9 @@ export function getArmorDamageReductionRatio() {
 
 export function isActionActive(action) {
     if (typeof window !== 'undefined' && typeof window.isActionActive === 'function' && window.isActionActive !== isActionActive) {
-        return window.isActionActive(action);
+        if (window.isActionActive(action)) return true;
+        if (action === 'sneak' && window.isActionActive('down')) return true;
+        if (action !== 'sneak' && action !== 'sprint') return false;
     }
     if (typeof window !== 'undefined' && window.GamepadManager && typeof window.GamepadManager.isGamepadActionActive === 'function') {
         if (window.GamepadManager.isGamepadActionActive(action)) return true;
@@ -129,15 +139,27 @@ export function getFootstepMaterial(p) {
 
     for (const block of checkTiles) {
         if (block === IDS.SNOW) return 'snow';
-        if (block === IDS.SAND) return 'sand';
-        if (block === IDS.GRASS || block === IDS.SHORT_GRASS || block === IDS.TALL_GRASS || block === IDS.FLOWER_RED || block === IDS.FLOWER_YELLOW || block === IDS.SAPLING) {
+        if (block === IDS.SAND || block === IDS.RED_SAND || block === IDS.ASH_BLOCK) return 'sand';
+        if (block === IDS.GRASS || block === IDS.SHORT_GRASS || block === IDS.TALL_GRASS ||
+            block === IDS.FLOWER_RED || block === IDS.FLOWER_YELLOW || block === IDS.SAPLING ||
+            block === IDS.SAKURA_SAPLING || block === IDS.MANGROVE_SAPLING ||
+            block === IDS.PETAL_CARPET || block === IDS.LILY_PAD || block === IDS.CATTAIL ||
+            block === IDS.MYCELIUM || block === IDS.GLOW_MOSS) {
             return 'grass';
         }
-        if (block === IDS.LEAVES) return 'leaves';
-        if (block === IDS.WOOL) return 'wool';
+        if (block === IDS.LEAVES || block === IDS.PINE_LEAVES || block === IDS.JUNGLE_LEAVES ||
+            block === IDS.SAKURA_LEAVES || block === IDS.MANGROVE_LEAVES ||
+            block === IDS.GIANT_MUSHROOM_RED || block === IDS.GIANT_MUSHROOM_BROWN || block === IDS.GLOW_SPORE_CAP) {
+            return 'leaves';
+        }
+        if (block === IDS.WOOL || block === IDS.SLIME_BLOCK) return 'wool';
         if (block === IDS.LADDER) return 'ladder';
-        if (block === IDS.WOOD || block === IDS.PLANKS || block === IDS.CRAFTING_TABLE || 
-            block === IDS.JUKEBOX ||
+        if (block === IDS.WOOD || block === IDS.PLANKS || block === IDS.CRAFTING_TABLE ||
+            block === IDS.PINE_WOOD || block === IDS.PINE_PLANKS ||
+            block === IDS.JUNGLE_WOOD || block === IDS.JUNGLE_PLANKS ||
+            block === IDS.SAKURA_LOG || block === IDS.SAKURA_PLANKS ||
+            block === IDS.MANGROVE_LOG || block === IDS.MANGROVE_PLANKS ||
+            block === IDS.MUSHROOM_STEM || block === IDS.JUKEBOX ||
             block === IDS.WOODEN_STAIRS || block === IDS.WOODEN_STAIRS_LEFT || block === IDS.WOODEN_STAIRS_RIGHT ||
             block === IDS.DOOR || block === IDS.DOOR_TOP || block === IDS.DOOR_OPEN || block === IDS.DOOR_OPEN_TOP ||
             block === IDS.CHEST || block === IDS.BED) {
@@ -146,11 +168,14 @@ export function getFootstepMaterial(p) {
         if (block === IDS.STONE || block === IDS.COBBLESTONE || block === IDS.COBBLESTONE_STAIRS ||
             block === IDS.COBBLESTONE_STAIRS_LEFT || block === IDS.COBBLESTONE_STAIRS_RIGHT ||
             block === IDS.COAL_ORE || block === IDS.IRON_ORE || block === IDS.GOLD_ORE ||
-            block === IDS.DIAMOND_ORE || block === IDS.FURNACE) {
+            block === IDS.DIAMOND_ORE || block === IDS.EMERALD_ORE || block === IDS.FURNACE ||
+            block === IDS.OBSIDIAN || block === IDS.BASALT || block === IDS.MAGMA_BLOCK ||
+            block === IDS.SULFUR_ORE || block === IDS.TERRACOTTA || block === IDS.PRISM_CRYSTAL ||
+            block === IDS.TECTONIC_FORGE || block === IDS.WAYPOINT_BEACON || block === IDS.LANTERN) {
             return 'stone';
         }
-        if (block === IDS.DIRT) return 'dirt';
-        if (block === IDS.CACTUS) return 'wood';
+        if (block === IDS.DIRT || block === IDS.MUD) return 'dirt';
+        if (block === IDS.CACTUS || block === IDS.MESA_CACTUS) return 'wood';
     }
 
     return 'dirt';
@@ -203,6 +228,141 @@ export class Player extends PhysicsEntity {
         this.airborneTicks = 0;
         this.leftShoulderParrot = null;
         this.rightShoulderParrot = null;
+        this.isGliding = false;
+        this.gliderTilt = 0;
+        this.grappleState = { active: false, latched: false, anchorX: 0, anchorY: 0, projectile: null, timer: 0 };
+        this.statusBuffs = {};
+        this._lastVisitedBiome = null;
+        this._tectoniteAchievementDone = false;
+    }
+
+    isWearingFullTectoniteArmor() {
+        const curArmor = (typeof equippedArmor !== 'undefined' && Array.isArray(equippedArmor))
+            ? equippedArmor
+            : (this.equippedArmor || (typeof window !== 'undefined' ? window.equippedArmor : null));
+        if (!Array.isArray(curArmor)) return false;
+        return curArmor[0]?.id === IDS.TECTONITE_HELMET &&
+               curArmor[1]?.id === IDS.TECTONITE_CHESTPLATE &&
+               curArmor[2]?.id === IDS.TECTONITE_LEGGINGS &&
+               curArmor[3]?.id === IDS.TECTONITE_BOOTS;
+    }
+
+    hasGliderWing() {
+        const curInventory = (typeof inventory !== 'undefined') ? inventory : (typeof window !== 'undefined' ? window.inventory : []);
+        if (!Array.isArray(curInventory)) return false;
+        if (curInventory[27]?.id === IDS.GLIDER_WING) return true;
+        for (let i = 0; i < curInventory.length; i++) {
+            if (curInventory[i]?.id === IDS.GLIDER_WING && (curInventory[i].count || 1) > 0) return true;
+        }
+        return false;
+    }
+
+    hasBuff(buffId) {
+        return !!(this.statusBuffs && this.statusBuffs[buffId] > 0);
+    }
+
+    applyStatusBuff(buffId, durationTicks = 3600) {
+        if (!buffId) return false;
+        if (!this.statusBuffs || typeof this.statusBuffs !== 'object') this.statusBuffs = {};
+        this.statusBuffs[buffId] = Math.max(this.statusBuffs[buffId] || 0, durationTicks);
+        if (typeof setEnginePlayerBuffs === 'function') setEnginePlayerBuffs(this.statusBuffs);
+        if (typeof window !== 'undefined' && typeof window.updateHudBuffBar === 'function') {
+            window.updateHudBuffBar();
+        }
+        return true;
+    }
+
+    consumePotion(potionId) {
+        const BUFF_DURATIONS = {
+            [IDS.POTION_SPEED]: ['speed', 5400],
+            [IDS.POTION_HASTE]: ['haste', 5400],
+            [IDS.POTION_FIRERES]: ['fire_resistance', 7200],
+            [IDS.POTION_NIGHTVISION]: ['night_vision', 7200],
+            [IDS.POTION_REGEN]: ['regeneration', 3600]
+        };
+        const entry = BUFF_DURATIONS[potionId];
+        if (!entry) return false;
+        const [buffId, ticks] = entry;
+        this.applyStatusBuff(buffId, ticks);
+        const PClass = getParticleClass();
+        const colorMap = {
+            speed: '#38bdf8',
+            haste: '#fbbf24',
+            fire_resistance: '#f97316',
+            night_vision: '#22d3ee',
+            regeneration: '#4ade80',
+            tectonic_shield: '#06b6d4'
+        };
+        if (PClass && Array.isArray(particles)) {
+            for (let i = 0; i < 10; i++) {
+                particles.push(new PClass(this.x + Math.random() * this.width, this.y + Math.random() * this.height, colorMap[buffId] || '#22d3ee'));
+            }
+        }
+        if (typeof window !== 'undefined') {
+            window.unlockAchievement?.('frontier_brewer');
+            window.onCodexDiscover?.('gadgets', potionId);
+            window.onQuestEvent?.('consume_potion', potionId, 1);
+        }
+        return true;
+    }
+
+    getActiveBuffs() {
+        if (!this.statusBuffs || typeof this.statusBuffs !== 'object') return [];
+        const meta = {
+            speed:           { label: 'Swiftness',      color: '#38bdf8' },
+            haste:           { label: 'Mining Haste',   color: '#fbbf24' },
+            fire_resistance: { label: 'Thermal Shield', color: '#f97316' },
+            night_vision:    { label: 'Optic Vision',   color: '#22d3ee' },
+            regeneration:    { label: 'Vital Regen',    color: '#4ade80' },
+            tectonic_shield: { label: 'Tectonic Ward',  color: '#06b6d4' }
+        };
+        const out = [];
+        for (const [id, ticks] of Object.entries(this.statusBuffs)) {
+            if (ticks > 0) {
+                const m = meta[id] || { label: id, color: '#38bdf8' };
+                out.push({
+                    id,
+                    label: m.label,
+                    color: m.color,
+                    remainingTicks: ticks,
+                    remainingSeconds: Math.ceil(ticks / 60)
+                });
+            }
+        }
+        return out;
+    }
+
+    fireGrapplingHook(targetX, targetY) {
+        if (this.isDead) return false;
+        if (this.grappleState?.active) {
+            if (this.grappleState.projectile && typeof this.grappleState.projectile.release === 'function') {
+                this.grappleState.projectile.release();
+            }
+            this.grappleState.active = false;
+            this.grappleState.latched = false;
+            this.grappleState.projectile = null;
+            const sndFn = getPlaySoundFn();
+            if (sndFn) sndFn('pop');
+            return true;
+        }
+        const cx = this.x + this.width / 2;
+        const cy = this.y + this.height * 0.4;
+        const curMouse = (typeof mouse !== 'undefined' && mouse) ? mouse : (typeof window !== 'undefined' ? window.mouse : {});
+        const tx = Number.isFinite(targetX) ? targetX : (curMouse.worldX ?? (cx + (this.facingRight ? 120 : -120)));
+        const ty = Number.isFinite(targetY) ? targetY : (curMouse.worldY ?? cy - 40);
+        const dx = tx - cx;
+        const dy = ty - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 6) return false;
+
+        this.facingRight = dx >= 0;
+        const speed = 19.5;
+        const proj = new GrapplingHookProjectile(cx, cy, (dx / dist) * speed, (dy / dist) * speed, this);
+        const projList = (typeof activeProjectiles !== 'undefined' && Array.isArray(activeProjectiles))
+            ? activeProjectiles
+            : (typeof window !== 'undefined' && Array.isArray(window.activeProjectiles) ? window.activeProjectiles : null);
+        if (projList) projList.push(proj);
+        return true;
     }
 
     update() {
@@ -301,6 +461,56 @@ export class Player extends PhysicsEntity {
             }
         }
 
+        // Timed Status Buff ticks & active effects (Regeneration, Speed trails, Tectonic Shield sparks)
+        let buffsChanged = false;
+        if (this.statusBuffs && typeof this.statusBuffs === 'object') {
+            for (const [bKey, remaining] of Object.entries(this.statusBuffs)) {
+                if (remaining > 0) {
+                    const nextTicks = remaining - 1;
+                    if (nextTicks <= 0) {
+                        delete this.statusBuffs[bKey];
+                        buffsChanged = true;
+                    } else {
+                        this.statusBuffs[bKey] = nextTicks;
+                    }
+                } else {
+                    delete this.statusBuffs[bKey];
+                    buffsChanged = true;
+                }
+            }
+            if (this.hasBuff('regeneration') && this.health < this.maxHealth && frameCount % 45 === 0 && !this.isDead) {
+                this.health = Math.min(this.maxHealth, this.health + 1);
+                if (typeof window !== 'undefined' && typeof window.updateHealthUI === 'function') window.updateHealthUI();
+                if (PClass && Array.isArray(particles)) {
+                    for (let i = 0; i < 3; i++) {
+                        particles.push(new PClass(this.x + Math.random() * this.width, this.y + Math.random() * this.height, '#4ade80'));
+                    }
+                }
+            }
+            if (this.hasBuff('tectonic_shield') && frameCount % 14 === 0 && PClass && Array.isArray(particles)) {
+                particles.push(new PClass(this.x + Math.random() * this.width, this.y + Math.random() * this.height, '#22d3ee'));
+            }
+            if (typeof setEnginePlayerBuffs === 'function') setEnginePlayerBuffs(this.statusBuffs);
+            if ((buffsChanged || frameCount % 30 === 0) && typeof window !== 'undefined' && typeof window.updateHudBuffBar === 'function') {
+                window.updateHudBuffBar();
+            }
+        }
+
+        const fullTectoniteSet = this.isWearingFullTectoniteArmor();
+        if (fullTectoniteSet) {
+            if (!this._tectoniteAchievementDone) {
+                this._tectoniteAchievementDone = true;
+                if (typeof window !== 'undefined') window.unlockAchievement?.('tectonite_juggernaut');
+            }
+            if (frameCount % 8 === 0 && PClass && Array.isArray(particles)) {
+                particles.push(new PClass(
+                    this.x + Math.random() * this.width,
+                    this.y + this.height * (0.2 + Math.random() * 0.7),
+                    Math.random() < 0.5 ? '#22d3ee' : '#f59e0b'
+                ));
+            }
+        }
+
         if (this.poisonTimer > 0) {
             this.poisonTimer--;
             if (this.poisonTimer % 75 === 0 && this.health > 1 && !this.isDead) {
@@ -347,14 +557,26 @@ export class Player extends PhysicsEntity {
             let speedMult = 1.0;
             const curArmor = (typeof equippedArmor !== 'undefined' && Array.isArray(equippedArmor)) ? equippedArmor : (this.equippedArmor || (typeof window !== 'undefined' ? window.equippedArmor : null));
             const boots = curArmor ? curArmor[3] : null;
-            if (boots && (boots.id === IDS.STRIDER_BOOTS || boots.id === IDS.ASTRAL_BOOTS)) {
+            if (boots && (boots.id === IDS.STRIDER_BOOTS || boots.id === IDS.TECTONITE_BOOTS)) {
                 speedMult = 1.25;
+            }
+            if (fullTectoniteSet) {
+                speedMult *= 1.08;
+            }
+            if (this.hasBuff('speed')) {
+                speedMult *= 1.35;
+                if (frameCount % 6 === 0 && PClass && Array.isArray(particles)) {
+                    particles.push(new PClass(this.x + this.width / 2, this.y + this.height - 3, '#38bdf8'));
+                }
             }
             if (this.shadowSwiftTimer > 0) {
                 speedMult *= 1.35;
             }
             if (this.gloomTetherTimer > 0) {
                 speedMult *= 0.55;
+            }
+            if (this.isGliding) {
+                speedMult *= 1.32;
             }
             let speedDevMult = (typeof window !== 'undefined' && window.devCheats?.speedMultiplier) ? window.devCheats.speedMultiplier : 1.0;
             let targetVx = moveDir * MOVE_SPEED * speedMult * speedDevMult;
@@ -452,10 +674,15 @@ export class Player extends PhysicsEntity {
                 particles.push(new PClass(this.x + this.width / 2 + (Math.random() - 0.5) * 8, this.y + this.height * 0.6, 'rgba(160, 230, 255, 0.75)'));
             }
         } else if (inLava) {
+            const hasThermalImmunity = this.isFireImmune || this.hasBuff('fire_resistance') || fullTectoniteSet;
             this.fallStartY = this.y;
-            this.burnTimer = 240;
-            this.vx *= 0.45;
-            this.vy *= 0.55;
+            if (hasThermalImmunity) {
+                this.burnTimer = 0;
+            } else {
+                this.burnTimer = 240;
+            }
+            this.vx *= hasThermalImmunity ? 0.72 : 0.45;
+            this.vy *= hasThermalImmunity ? 0.76 : 0.55;
             if (this.vy > 1.2) this.vy = 1.2;
             this.vy -= (typeof window !== 'undefined' && window.GRAVITY ? window.GRAVITY : 0.42) * 0.55;
 
@@ -463,12 +690,12 @@ export class Player extends PhysicsEntity {
             this.vx += flow.vx * 0.7;
 
             if (isActionActive('jump')) {
-                this.vy = Math.max(-1.8, this.vy - 0.45);
+                this.vy = Math.max(hasThermalImmunity ? -3.0 : -1.8, this.vy - 0.45);
             }
             if (isActionActive('down')) {
                 this.vy = Math.min(1.4, this.vy + 0.35);
             }
-            if (frameCount % 16 === 0) {
+            if (!hasThermalImmunity && frameCount % 16 === 0) {
                 this.takeDamage(4);
                 if (sndFn) sndFn('fizz');
                 if (PClass && Array.isArray(particles)) {
@@ -479,7 +706,7 @@ export class Player extends PhysicsEntity {
             }
         }
 
-        if (this.burnTimer > 0 && !inWater) {
+        if (this.burnTimer > 0 && !inWater && !this.hasBuff('fire_resistance') && !fullTectoniteSet) {
             this.burnTimer--;
             if (frameCount % 30 === 0 && !this.isDead) {
                 this.takeDamage(1);
@@ -488,6 +715,8 @@ export class Player extends PhysicsEntity {
             if (frameCount % 4 === 0 && PClass && Array.isArray(particles)) {
                 particles.push(new PClass(this.x + Math.random() * this.width, this.y + Math.random() * this.height, Math.random() < 0.6 ? '#ff4500' : '#ffaa00'));
             }
+        } else if (this.hasBuff('fire_resistance') || fullTectoniteSet) {
+            this.burnTimer = 0;
         }
 
         const fullySubmerged = headFluid?.type === IDS.WATER && chestFluid?.type === IDS.WATER;
@@ -515,13 +744,48 @@ export class Player extends PhysicsEntity {
             window.updateOxygenUI(fullySubmerged);
         }
 
-        // Check village biome exploration achievement
-        if (frameCount % 30 === 0) {
-            const pGx = Math.floor((this.x + this.width / 2) / TILE_SIZE);
-            const getBiomeFn = (typeof getActiveBiomeAt === 'function') ? getActiveBiomeAt : ((typeof window !== 'undefined' && typeof window.getActiveBiomeAt === 'function') ? window.getActiveBiomeAt : null);
-            if (getBiomeFn && getBiomeFn(pGx) === 'village') {
-                if (typeof window !== 'undefined' && typeof window.unlockAchievement === 'function') {
-                    window.unlockAchievement('village_discovery');
+        // Check biome discovery, progression hooks & geode proximity
+        if (frameCount % 20 === 0) {
+            const pGxBiome = Math.floor((this.x + this.width / 2) / TILE_SIZE);
+            const pGyBiome = Math.floor((this.y + this.height / 2) / TILE_SIZE);
+            const getBiomeFn = (typeof getActiveBiomeAt === 'function')
+                ? getActiveBiomeAt
+                : ((typeof window !== 'undefined' && typeof window.getActiveBiomeAt === 'function') ? window.getActiveBiomeAt : null);
+            const activeBiome = getBiomeFn ? getBiomeFn(pGxBiome) : null;
+            if (activeBiome && activeBiome !== this._lastVisitedBiome) {
+                this._lastVisitedBiome = activeBiome;
+                if (typeof window !== 'undefined') {
+                    if (typeof window.triggerBiomeEntryBanner === 'function') {
+                        window.triggerBiomeEntryBanner(activeBiome);
+                    } else {
+                        window.onBiomeVisited?.(activeBiome);
+                        window.onCodexDiscover?.('biomes', activeBiome);
+                        window.onQuestEvent?.('visit_biome', activeBiome, 1);
+                    }
+                    const biomeAchievements = {
+                        village: 'village_discovery',
+                        volcano: 'volcano_expedition',
+                        sakura: 'sakura_serenade',
+                        swamp: 'swamp_wader',
+                        mesa: 'mesa_prospector',
+                        fungal: 'fungal_sanctuary'
+                    };
+                    if (biomeAchievements[activeBiome]) {
+                        window.unlockAchievement?.(biomeAchievements[activeBiome]);
+                    }
+                }
+            }
+            if (curWorld && frameCount % 60 === 0) {
+                let nearGeode = false;
+                for (let dx = -3; dx <= 3 && !nearGeode; dx++) {
+                    for (let dy = -3; dy <= 3 && !nearGeode; dy++) {
+                        const b = curWorld[pGxBiome + dx]?.[pGyBiome + dy];
+                        if (b === IDS.PRISM_CRYSTAL || b === IDS.GLOW_MOSS) nearGeode = true;
+                    }
+                }
+                if (nearGeode && typeof window !== 'undefined') {
+                    window.unlockAchievement?.('geode_surveyor');
+                    window.onCodexDiscover?.('biomes', 'prism_geode');
                 }
             }
         }
@@ -718,6 +982,74 @@ export class Player extends PhysicsEntity {
             }
         }
 
+        // Grappling Hook kinetic pull & vault release
+        if (this.grappleState?.active && this.grappleState.latched) {
+            this.grappleState.timer = (this.grappleState.timer || 0) + 1;
+            const pCx = this.x + this.width / 2;
+            const pCy = this.y + this.height * 0.4;
+            const dx = this.grappleState.anchorX - pCx;
+            const dy = this.grappleState.anchorY - pCy;
+            const dist = Math.hypot(dx, dy);
+
+            if (isActionActive('jump') && this.grappleState.timer > 10) {
+                if (this.grappleState.projectile && typeof this.grappleState.projectile.release === 'function') {
+                    this.grappleState.projectile.release();
+                }
+                this.grappleState.active = false;
+                this.grappleState.latched = false;
+                this.grappleState.projectile = null;
+                this.vy = Math.min(this.vy, JUMP_FORCE * 0.92);
+                this.isGrounded = false;
+            } else if (dist > TILE_SIZE * 0.85) {
+                const pull = 1.25;
+                this.vx += (dx / dist) * pull;
+                this.vy += (dy / dist) * pull - (GRAVITY || 0.42) * 0.65;
+                const speed = Math.hypot(this.vx, this.vy);
+                if (speed > 11.5) {
+                    this.vx = (this.vx / speed) * 11.5;
+                    this.vy = (this.vy / speed) * 11.5;
+                }
+                this.fallStartY = this.y;
+                this.isGrounded = false;
+                this.isGliding = false;
+            } else {
+                this.vx *= 0.7;
+                this.vy *= 0.7;
+                this.vy -= (GRAVITY || 0.42) * 0.85;
+                this.fallStartY = this.y;
+            }
+            if (this.grappleState.manualFallback && this.grappleState.timer > 90) {
+                this.grappleState.active = false;
+                this.grappleState.latched = false;
+            }
+        }
+
+        // Hang-Glider Wing aerodynamics
+        const canGlideNow = this.hasGliderWing() && !this.isGrounded && !onLadder && !inWater && !inLava && !(this.grappleState?.active && this.grappleState.latched);
+        if (canGlideNow && ((isActionActive('jump') && this.vy > 0.6 && this.airborneTicks >= 10) || this.isGliding)) {
+            if (!this.isGliding) {
+                this.isGliding = true;
+                if (typeof window !== 'undefined') {
+                    window.unlockAchievement?.('sky_glider');
+                    window.onCodexDiscover?.('gadgets', IDS.GLIDER_WING);
+                    window.onQuestEvent?.('use_gadget', 'glider_wing', 1);
+                }
+            }
+            const gVal = GRAVITY || 0.42;
+            if (this.vy > 1.25) {
+                this.vy -= gVal * 0.78;
+                this.vy = Math.min(this.vy, 1.35);
+            }
+            this.gliderTilt = moveDir * 0.24;
+            this.fallStartY = this.y;
+            if (frameCount % 9 === 0 && PClass && Array.isArray(particles)) {
+                particles.push(new PClass(this.x + this.width / 2, this.y + 4, 'rgba(226, 232, 240, 0.7)'));
+            }
+        } else {
+            this.isGliding = false;
+            this.gliderTilt = 0;
+        }
+
         this.applyPhysics();
 
         if (this.leftShoulderParrot || this.rightShoulderParrot) {
@@ -730,17 +1062,40 @@ export class Player extends PhysicsEntity {
         }
 
         if (!wasGrounded && this.isGrounded && prevVy > 0) {
-            const landingInWater = isWater(Math.floor((this.x + this.width / 2) / TILE_SIZE), Math.floor((this.y + this.height - 2) / TILE_SIZE)) || isWater(Math.floor((this.x + this.width / 2) / TILE_SIZE), Math.floor((this.y + this.height / 2) / TILE_SIZE));
-            if (!landingInWater && this.fallStartY !== undefined) {
-                const fallDistanceTiles = (this.y - this.fallStartY) / TILE_SIZE;
-                if (fallDistanceTiles > 4) {
-                    const fallDamage = Math.floor(fallDistanceTiles - 4);
-                    if (fallDamage > 0) {
-                        this.takeDamage(fallDamage);
+            const pFootMidX = Math.floor((this.x + this.width / 2) / TILE_SIZE);
+            const standBelowGy = Math.floor((this.y + this.height + 2) / TILE_SIZE);
+            const standBlk = curWorld?.[pFootMidX]?.[standBelowGy];
+            if (standBlk === IDS.SLIME_BLOCK && !isActionActive('sneak') && prevVy > 1.8) {
+                this.vy = -Math.max(8.5, Math.min(17.5, prevVy * 1.18));
+                this.isGrounded = false;
+                this.fallStartY = this.y;
+                if (sndFn) sndFn('jump');
+                if (PClass && Array.isArray(particles)) {
+                    for (let i = 0; i < 8; i++) particles.push(new PClass(this.x + this.width / 2, this.y + this.height, '#4ade80'));
+                }
+                if (typeof window !== 'undefined') window.unlockAchievement?.('slime_bounce');
+            } else {
+                const landingInWater = isWater(pFootMidX, Math.floor((this.y + this.height - 2) / TILE_SIZE)) || isWater(pFootMidX, Math.floor((this.y + this.height / 2) / TILE_SIZE));
+                if (!landingInWater && this.fallStartY !== undefined) {
+                    const fallDistanceTiles = (this.y - this.fallStartY) / TILE_SIZE;
+                    if (fallDistanceTiles > 4) {
+                        const fallDamage = Math.floor(fallDistanceTiles - 4);
+                        if (fallDamage > 0) {
+                            this.takeDamage(fallDamage);
+                        }
                     }
                 }
+                this.fallStartY = this.y;
             }
-            this.fallStartY = this.y;
+        }
+
+        // Scorching magma floor damage unless protected or sneaking
+        if (this.isGrounded && curWorld && frameCount % 45 === 0 && !isActionActive('sneak') && !this.hasBuff('fire_resistance') && !fullTectoniteSet) {
+            const standBlk = curWorld[pGx]?.[Math.floor((this.y + this.height + 2) / TILE_SIZE)];
+            if (standBlk === IDS.MAGMA_BLOCK) {
+                this.takeDamage(1);
+                if (sndFn) sndFn('fizz');
+            }
         }
 
         this.checkCactusContact();
@@ -757,7 +1112,8 @@ export class Player extends PhysicsEntity {
         const bottomTile = Math.min(WORLD_HEIGHT - 1, Math.floor((this.y + this.height + padding) / TILE_SIZE));
         for (let tileY = topTile; tileY <= bottomTile; tileY++) {
             for (let tileX = leftTile; tileX <= rightTile; tileX++) {
-                if (curWorld[tileX]?.[tileY] === IDS.CACTUS) {
+                const blk = curWorld[tileX]?.[tileY];
+                if (blk === IDS.CACTUS || blk === IDS.MESA_CACTUS) {
                     this.takeDamage(1);
                     return;
                 }
@@ -789,6 +1145,8 @@ export class Player extends PhysicsEntity {
         }
         
         let reductionRatio = getArmorDamageReductionRatio();
+        if (this.hasBuff('tectonic_shield')) reductionRatio = Math.min(0.88, reductionRatio + 0.25);
+        if (this.isWearingFullTectoniteArmor()) reductionRatio = Math.min(0.90, reductionRatio + 0.12);
         let reducedAmt = amt * (1 - reductionRatio);
         let finalAmt = Math.round(reducedAmt * diff.mobDmg);
         if (amt > 0 && finalAmt < 1) finalAmt = 1;
@@ -858,7 +1216,7 @@ export class Player extends PhysicsEntity {
                 if (sub) sub.innerText = "Hardcore Mode: World Deleted!";
                 const rBtn = (typeof document !== 'undefined') ? document.getElementById('respawn-btn') : null;
                 if (rBtn) rBtn.classList.add('hidden');
-                const aCont = (typeof document !== 'undefined') ? document.getElementById('death-astral-container') : null;
+                const aCont = (typeof document !== 'undefined') ? document.getElementById('death-tectonite-container') : null;
                 if (aCont) aCont.classList.add('hidden');
             } else {
                 const sub = (typeof document !== 'undefined') ? document.getElementById('death-subtitle') : null;
@@ -885,6 +1243,7 @@ export class Player extends PhysicsEntity {
         if (item) ensureToolDurability(item);
         if (item && isTool(item.id) && item.durability <= 0) return 0;
         let id = item ? item.id : null;
+        const hasteMult = this.hasBuff('haste') ? 1.65 : 1.0;
 
         // 1. Pickaxe blocks
         if (isPickaxeBlock(targetBlock) || (HARDNESS[targetBlock] >= 100 && !isAxeBlock(targetBlock) && !isShovelBlock(targetBlock))) {
@@ -892,108 +1251,108 @@ export class Player extends PhysicsEntity {
             if (requiredTier > 0 && !canHarvestBlock(targetBlock)) {
                 return 0.1 * Math.pow(0.5, requiredTier - 1);
             }
-            if (id === IDS.ASTRAL_PICKAXE) return 24;
-            if (id === IDS.DIAMOND_PICKAXE) return 18;
-            if (id === IDS.GOLD_PICKAXE) return 12;
-            if (id === IDS.IRON_PICKAXE) return 9;
-            if (id === IDS.STONE_PICKAXE) return 6;
-            if (id === IDS.WOOD_PICKAXE) return 3;
-            return 1.0;
+            if (id === IDS.TECTONITE_PICKAXE) return 24 * hasteMult;
+            if (id === IDS.DIAMOND_PICKAXE) return 18 * hasteMult;
+            if (id === IDS.GOLD_PICKAXE) return 12 * hasteMult;
+            if (id === IDS.IRON_PICKAXE) return 9 * hasteMult;
+            if (id === IDS.STONE_PICKAXE) return 6 * hasteMult;
+            if (id === IDS.WOOD_PICKAXE) return 3 * hasteMult;
+            return 1.0 * hasteMult;
         }
 
         // 2. Axe blocks
         if (isAxeBlock(targetBlock)) {
-            if (id === IDS.ASTRAL_AXE) return 24;
-            if (id === IDS.DIAMOND_AXE) return 18;
-            if (id === IDS.GOLD_AXE) return 12;
-            if (id === IDS.IRON_AXE) return 9;
-            if (id === IDS.STONE_AXE) return 8;
-            if (id === IDS.WOOD_AXE) return 5;
+            if (id === IDS.TECTONITE_AXE) return 24 * hasteMult;
+            if (id === IDS.DIAMOND_AXE) return 18 * hasteMult;
+            if (id === IDS.GOLD_AXE) return 12 * hasteMult;
+            if (id === IDS.IRON_AXE) return 9 * hasteMult;
+            if (id === IDS.STONE_AXE) return 8 * hasteMult;
+            if (id === IDS.WOOD_AXE) return 5 * hasteMult;
 
             if (targetBlock === IDS.BAMBOO || targetBlock === IDS.MELON || targetBlock === IDS.SUNBURST_MELON) {
-                if (id === IDS.ASTRAL_SWORD) return 18;
-                if (id === IDS.DIAMOND_SWORD) return 14;
-                if (id === IDS.GOLD_SWORD) return 10;
-                if (id === IDS.IRON_SWORD || id === IDS.SHADOWFANG) return 8;
-                if (id === IDS.STONE_SWORD) return 6;
-                if (id === IDS.WOOD_SWORD) return 4;
+                if (id === IDS.TECTONITE_SWORD) return 18 * hasteMult;
+                if (id === IDS.DIAMOND_SWORD) return 14 * hasteMult;
+                if (id === IDS.GOLD_SWORD) return 10 * hasteMult;
+                if (id === IDS.IRON_SWORD || id === IDS.SHADOWFANG) return 8 * hasteMult;
+                if (id === IDS.STONE_SWORD) return 6 * hasteMult;
+                if (id === IDS.WOOD_SWORD) return 4 * hasteMult;
             }
 
-            if (id === IDS.ASTRAL_PICKAXE) return 4.0;
-            if (id === IDS.DIAMOND_PICKAXE) return 2.8;
-            if (id === IDS.GOLD_PICKAXE) return 2.2;
-            if (id === IDS.IRON_PICKAXE) return 1.8;
-            if (id === IDS.STONE_PICKAXE) return 1.4;
-            if (id === IDS.WOOD_PICKAXE) return 1.2;
+            if (id === IDS.TECTONITE_PICKAXE) return 4.0 * hasteMult;
+            if (id === IDS.DIAMOND_PICKAXE) return 2.8 * hasteMult;
+            if (id === IDS.GOLD_PICKAXE) return 2.2 * hasteMult;
+            if (id === IDS.IRON_PICKAXE) return 1.8 * hasteMult;
+            if (id === IDS.STONE_PICKAXE) return 1.4 * hasteMult;
+            if (id === IDS.WOOD_PICKAXE) return 1.2 * hasteMult;
 
-            if (id === IDS.ASTRAL_SHOVEL) return 3.5;
-            if (id === IDS.DIAMOND_SHOVEL) return 2.5;
-            if (id === IDS.GOLD_SHOVEL) return 2.0;
-            if (id === IDS.IRON_SHOVEL) return 1.6;
-            if (id === IDS.STONE_SHOVEL) return 1.3;
-            if (id === IDS.WOOD_SHOVEL) return 1.1;
+            if (id === IDS.TECTONITE_SHOVEL) return 3.5 * hasteMult;
+            if (id === IDS.DIAMOND_SHOVEL) return 2.5 * hasteMult;
+            if (id === IDS.GOLD_SHOVEL) return 2.0 * hasteMult;
+            if (id === IDS.IRON_SHOVEL) return 1.6 * hasteMult;
+            if (id === IDS.STONE_SHOVEL) return 1.3 * hasteMult;
+            if (id === IDS.WOOD_SHOVEL) return 1.1 * hasteMult;
 
-            if (id === IDS.ASTRAL_SWORD) return 2.5;
-            if (id === IDS.DIAMOND_SWORD) return 2.0;
-            if (id === IDS.GOLD_SWORD || id === IDS.IRON_SWORD || id === IDS.SHADOWFANG) return 1.5;
-            if (id === IDS.STONE_SWORD || id === IDS.WOOD_SWORD) return 1.2;
+            if (id === IDS.TECTONITE_SWORD) return 2.5 * hasteMult;
+            if (id === IDS.DIAMOND_SWORD) return 2.0 * hasteMult;
+            if (id === IDS.GOLD_SWORD || id === IDS.IRON_SWORD || id === IDS.SHADOWFANG) return 1.5 * hasteMult;
+            if (id === IDS.STONE_SWORD || id === IDS.WOOD_SWORD) return 1.2 * hasteMult;
 
-            return (id && id >= 100) ? 1.2 : 1.0;
+            return ((id && id >= 100) ? 1.2 : 1.0) * hasteMult;
         }
 
         // 3. Shovel blocks
         if (isShovelBlock(targetBlock)) {
-            if (id === IDS.ASTRAL_SHOVEL) return 24;
-            if (id === IDS.DIAMOND_SHOVEL) return 18;
-            if (id === IDS.GOLD_SHOVEL) return 12;
-            if (id === IDS.IRON_SHOVEL) return 9;
-            if (id === IDS.STONE_SHOVEL) return 6;
-            if (id === IDS.WOOD_SHOVEL) return 4;
+            if (id === IDS.TECTONITE_SHOVEL) return 24 * hasteMult;
+            if (id === IDS.DIAMOND_SHOVEL) return 18 * hasteMult;
+            if (id === IDS.GOLD_SHOVEL) return 12 * hasteMult;
+            if (id === IDS.IRON_SHOVEL) return 9 * hasteMult;
+            if (id === IDS.STONE_SHOVEL) return 6 * hasteMult;
+            if (id === IDS.WOOD_SHOVEL) return 4 * hasteMult;
 
-            if (id === IDS.ASTRAL_PICKAXE) return 3.2;
-            if (id === IDS.DIAMOND_PICKAXE) return 2.4;
-            if (id === IDS.GOLD_PICKAXE) return 2.0;
-            if (id === IDS.IRON_PICKAXE) return 1.6;
-            if (id === IDS.STONE_PICKAXE) return 1.3;
-            if (id === IDS.WOOD_PICKAXE) return 1.1;
+            if (id === IDS.TECTONITE_PICKAXE) return 3.2 * hasteMult;
+            if (id === IDS.DIAMOND_PICKAXE) return 2.4 * hasteMult;
+            if (id === IDS.GOLD_PICKAXE) return 2.0 * hasteMult;
+            if (id === IDS.IRON_PICKAXE) return 1.6 * hasteMult;
+            if (id === IDS.STONE_PICKAXE) return 1.3 * hasteMult;
+            if (id === IDS.WOOD_PICKAXE) return 1.1 * hasteMult;
 
-            if (id === IDS.ASTRAL_AXE) return 3.2;
-            if (id === IDS.DIAMOND_AXE) return 2.4;
-            if (id === IDS.GOLD_AXE) return 2.0;
-            if (id === IDS.IRON_AXE) return 1.6;
-            if (id === IDS.STONE_AXE) return 1.3;
-            if (id === IDS.WOOD_AXE) return 1.1;
+            if (id === IDS.TECTONITE_AXE) return 3.2 * hasteMult;
+            if (id === IDS.DIAMOND_AXE) return 2.4 * hasteMult;
+            if (id === IDS.GOLD_AXE) return 2.0 * hasteMult;
+            if (id === IDS.IRON_AXE) return 1.6 * hasteMult;
+            if (id === IDS.STONE_AXE) return 1.3 * hasteMult;
+            if (id === IDS.WOOD_AXE) return 1.1 * hasteMult;
 
-            return (id && id >= 100) ? 1.2 : 1.0;
+            return ((id && id >= 100) ? 1.2 : 1.0) * hasteMult;
         }
 
         // 4. Shears / Foliage blocks
         if (isShearsBlock(targetBlock)) {
-            if (id === IDS.KINETIC_SHEARS || id === IDS.SHEARS) return 24;
-            if (id === IDS.ASTRAL_SWORD) return 15;
-            if (id === IDS.DIAMOND_SWORD || id === IDS.SHADOWFANG) return 12;
-            if (id === IDS.GOLD_SWORD || id === IDS.IRON_SWORD) return 8;
-            if (id === IDS.STONE_SWORD || id === IDS.WOOD_SWORD) return 5;
-            if (id === IDS.ASTRAL_AXE || id === IDS.ASTRAL_PICKAXE || id === IDS.ASTRAL_SHOVEL) return 4.0;
-            return (id && id >= 100) ? 2.0 : 1.0;
+            if (id === IDS.KINETIC_SHEARS || id === IDS.SHEARS) return 24 * hasteMult;
+            if (id === IDS.TECTONITE_SWORD) return 15 * hasteMult;
+            if (id === IDS.DIAMOND_SWORD || id === IDS.SHADOWFANG) return 12 * hasteMult;
+            if (id === IDS.GOLD_SWORD || id === IDS.IRON_SWORD) return 8 * hasteMult;
+            if (id === IDS.STONE_SWORD || id === IDS.WOOD_SWORD) return 5 * hasteMult;
+            if (id === IDS.TECTONITE_AXE || id === IDS.TECTONITE_PICKAXE || id === IDS.TECTONITE_SHOVEL) return 4.0 * hasteMult;
+            return ((id && id >= 100) ? 2.0 : 1.0) * hasteMult;
         }
 
-        if (id === IDS.ASTRAL_PICKAXE || id === IDS.ASTRAL_AXE || id === IDS.ASTRAL_SHOVEL) return 3.5;
-        if (id === IDS.DIAMOND_PICKAXE || id === IDS.DIAMOND_AXE || id === IDS.DIAMOND_SHOVEL) return 2.5;
-        return (id && id >= 100) ? 1.5 : 1.0;
+        if (id === IDS.TECTONITE_PICKAXE || id === IDS.TECTONITE_AXE || id === IDS.TECTONITE_SHOVEL) return 3.5 * hasteMult;
+        if (id === IDS.DIAMOND_PICKAXE || id === IDS.DIAMOND_AXE || id === IDS.DIAMOND_SHOVEL) return 2.5 * hasteMult;
+        return ((id && id >= 100) ? 1.5 : 1.0) * hasteMult;
     }
-    
+
     getWeaponDamage() {
         const curInventory = (typeof inventory !== 'undefined') ? inventory : (typeof window !== 'undefined' ? window.inventory : []);
         const curHotbarIndex = (typeof selectedHotbarIndex !== 'undefined') ? selectedHotbarIndex : (typeof window !== 'undefined' ? window.selectedHotbarIndex : 0);
         let item = curInventory[curHotbarIndex];
         if (!item) return 1;
         const dmgMap = {
-            [IDS.SHADOWFANG]: 8, [IDS.ASTRAL_SWORD]: 12,
+            [IDS.SHADOWFANG]: 8, [IDS.TECTONITE_SWORD]: 12,
             [IDS.DIAMOND_SWORD]: 10, [IDS.IRON_SWORD]: 8, [IDS.GOLD_SWORD]: 8, [IDS.STONE_SWORD]: 6, [IDS.WOOD_SWORD]: 4,
-            [IDS.ASTRAL_AXE]: 9.5, [IDS.DIAMOND_AXE]: 8, [IDS.IRON_AXE]: 7, [IDS.GOLD_AXE]: 6, [IDS.STONE_AXE]: 5, [IDS.WOOD_AXE]: 3,
-            [IDS.ASTRAL_PICKAXE]: 5, [IDS.DIAMOND_PICKAXE]: 4, [IDS.IRON_PICKAXE]: 3.5, [IDS.GOLD_PICKAXE]: 3, [IDS.STONE_PICKAXE]: 2.5, [IDS.WOOD_PICKAXE]: 2,
-            [IDS.ASTRAL_SHOVEL]: 5.5, [IDS.DIAMOND_SHOVEL]: 4.5, [IDS.IRON_SHOVEL]: 3.5, [IDS.GOLD_SHOVEL]: 3, [IDS.STONE_SHOVEL]: 2.5, [IDS.WOOD_SHOVEL]: 1.5,
+            [IDS.TECTONITE_AXE]: 9.5, [IDS.DIAMOND_AXE]: 8, [IDS.IRON_AXE]: 7, [IDS.GOLD_AXE]: 6, [IDS.STONE_AXE]: 5, [IDS.WOOD_AXE]: 3,
+            [IDS.TECTONITE_PICKAXE]: 5, [IDS.DIAMOND_PICKAXE]: 4, [IDS.IRON_PICKAXE]: 3.5, [IDS.GOLD_PICKAXE]: 3, [IDS.STONE_PICKAXE]: 2.5, [IDS.WOOD_PICKAXE]: 2,
+            [IDS.TECTONITE_SHOVEL]: 5.5, [IDS.DIAMOND_SHOVEL]: 4.5, [IDS.IRON_SHOVEL]: 3.5, [IDS.GOLD_SHOVEL]: 3, [IDS.STONE_SHOVEL]: 2.5, [IDS.WOOD_SHOVEL]: 1.5,
             [IDS.DIAMOND_HOE]: 3, [IDS.IRON_HOE]: 2.5, [IDS.GOLD_HOE]: 2, [IDS.STONE_HOE]: 1.5, [IDS.WOOD_HOE]: 1
         };
         return dmgMap[item.id] || 1;
@@ -1019,13 +1378,14 @@ export class Player extends PhysicsEntity {
         
         if (drawCharFn) {
             drawCharFn(
-                ctx, activeSkin, drawX, drawY, this.width, this.height, 
+                ctx, activeSkin, drawX, drawY, this.width, this.height,
                 this.facingRight, this.walkAnimTime, isMoving, this.damageCooldown > 0,
-                isInventoryOpen ? null : curMouse.worldX - camX, 
-                isInventoryOpen ? null : curMouse.worldY - camY, 
+                isInventoryOpen ? null : curMouse.worldX - camX,
+                isInventoryOpen ? null : curMouse.worldY - camY,
                 isAttacking, activeItem, this.isClimbing, null,
                 { left: this.leftShoulderParrot, right: this.rightShoulderParrot },
-                this.walkBlend !== undefined ? this.walkBlend : 1.0
+                this.walkBlend !== undefined ? this.walkBlend : 1.0,
+                { isGliding: !!this.isGliding, gliderTilt: this.gliderTilt || 0 }
             );
         }
     }

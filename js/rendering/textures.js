@@ -12,6 +12,48 @@ import {
 } from '../core/state.js';
 
     export const textures = {};
+    export const tileAtlasX = new Int16Array(512).fill(-1);
+    export const tileAtlasY = new Int16Array(512).fill(-1);
+    export let tileAtlasCanvas = null;
+
+    export function attachLazySrc(canvas) {
+        if (!canvas || typeof Object.defineProperty !== 'function') return canvas;
+        let cachedUrl = null;
+        try {
+            Object.defineProperty(canvas, 'src', {
+                configurable: true,
+                enumerable: true,
+                get() {
+                    if (cachedUrl === null) {
+                        cachedUrl = typeof canvas.toDataURL === 'function' ? canvas.toDataURL() : '';
+                    }
+                    return cachedUrl;
+                },
+                set(v) {
+                    cachedUrl = v;
+                }
+            });
+        } catch (e) {}
+        return canvas;
+    }
+
+    function parsePaletteRgba(str) {
+        if (str.startsWith('#')) {
+            const hex = str.slice(1);
+            const r = parseInt(hex.slice(0, 2), 16);
+            const g = parseInt(hex.slice(2, 4), 16);
+            const b = parseInt(hex.slice(4, 6), 16);
+            return [r, g, b, 255];
+        }
+        const m = str.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+        if (!m) return [255, 255, 255, 255];
+        return [
+            parseInt(m[1], 10),
+            parseInt(m[2], 10),
+            parseInt(m[3], 10),
+            m[4] !== undefined ? Math.round(parseFloat(m[4]) * 255) : 255
+        ];
+    }
 
     export const COBBLESTONE_MAP = [
         [1, 2, 5, 6, 5, 2, 1, 0, 1, 2, 6, 7, 6, 2, 1, 0],
@@ -78,14 +120,25 @@ import {
         lavaStillFrames.length = 0;
         lavaFlowFrames.length = 0;
 
+        const lavaRgba = LAVA_PALETTE.map(parsePaletteRgba);
+        const waterRgba = WATER_PALETTE.map(parsePaletteRgba);
+        const setImgPx = (data, idx4, rgba) => {
+            data[idx4] = rgba[0];
+            data[idx4 + 1] = rgba[1];
+            data[idx4 + 2] = rgba[2];
+            data[idx4 + 3] = rgba[3];
+        };
+
         for (let f = 0; f < NUM_FLUID_FRAMES; f++) {
             const t = f / NUM_FLUID_FRAMES;
             const phi = t * 2.0 * Math.PI;
 
-            // 1. LAVA STILL (Toroidal seamless organic swirling molten magma matching Image 2)
+            // 1. LAVA STILL (Toroidal seamless organic swirling molten magma)
             const lStillCanvas = document.createElement('canvas');
             lStillCanvas.width = 16; lStillCanvas.height = 16;
             const lsCtx = lStillCanvas.getContext('2d');
+            const lsImg = lsCtx.createImageData(16, 16);
+            const lsData = lsImg.data;
             for (let py = 0; py < 16; py++) {
                 const v = (py * 2.0 * Math.PI) / 16.0;
                 for (let px = 0; px < 16; px++) {
@@ -99,17 +152,19 @@ import {
                     const norm = (val + 1.0) * 0.5;
                     const h = Math.pow(norm, 1.25);
                     const idx = Math.max(0, Math.min(9, Math.floor(h * 10)));
-                    lsCtx.fillStyle = LAVA_PALETTE[idx];
-                    lsCtx.fillRect(px, py, 1, 1);
+                    setImgPx(lsData, (py * 16 + px) * 4, lavaRgba[idx]);
                 }
             }
-            lStillCanvas.src = lStillCanvas.toDataURL ? lStillCanvas.toDataURL() : '';
+            lsCtx.putImageData(lsImg, 0, 0);
+            attachLazySrc(lStillCanvas);
             lavaStillFrames.push(lStillCanvas);
 
             // 2. LAVA FLOW (Downward continuous streaming fiery veins)
             const lFlowCanvas = document.createElement('canvas');
             lFlowCanvas.width = 16; lFlowCanvas.height = 16;
             const lfCtx = lFlowCanvas.getContext('2d');
+            const lfImg = lfCtx.createImageData(16, 16);
+            const lfData = lfImg.data;
             for (let py = 0; py < 16; py++) {
                 const vFlow = ((py * 2.0 * Math.PI) / 16.0) - phi;
                 for (let px = 0; px < 16; px++) {
@@ -121,17 +176,19 @@ import {
                     const norm = (val + 1.0) * 0.5;
                     const h = Math.pow(norm, 1.25);
                     const idx = Math.max(0, Math.min(9, Math.floor(h * 10)));
-                    lfCtx.fillStyle = LAVA_PALETTE[idx];
-                    lfCtx.fillRect(px, py, 1, 1);
+                    setImgPx(lfData, (py * 16 + px) * 4, lavaRgba[idx]);
                 }
             }
-            lFlowCanvas.src = lFlowCanvas.toDataURL ? lFlowCanvas.toDataURL() : '';
+            lfCtx.putImageData(lfImg, 0, 0);
+            attachLazySrc(lFlowCanvas);
             lavaFlowFrames.push(lFlowCanvas);
 
             // 3. WATER STILL (Calm aquatic sapphire ripples and caustics)
             const wStillCanvas = document.createElement('canvas');
             wStillCanvas.width = 16; wStillCanvas.height = 16;
             const wsCtx = wStillCanvas.getContext('2d');
+            const wsImg = wsCtx.createImageData(16, 16);
+            const wsData = wsImg.data;
             for (let py = 0; py < 16; py++) {
                 const v = (py * 2.0 * Math.PI) / 16.0;
                 for (let px = 0; px < 16; px++) {
@@ -144,17 +201,19 @@ import {
                     const norm = (val + 1.0) * 0.5;
                     const h = Math.pow(norm, 1.1);
                     const idx = Math.max(0, Math.min(6, Math.floor(h * 7)));
-                    wsCtx.fillStyle = WATER_PALETTE[idx];
-                    wsCtx.fillRect(px, py, 1, 1);
+                    setImgPx(wsData, (py * 16 + px) * 4, waterRgba[idx]);
                 }
             }
-            wStillCanvas.src = wStillCanvas.toDataURL ? wStillCanvas.toDataURL() : '';
+            wsCtx.putImageData(wsImg, 0, 0);
+            attachLazySrc(wStillCanvas);
             waterStillFrames.push(wStillCanvas);
 
             // 4. WATER FLOW (Streaming downward ripples with white-water foam flecks)
             const wFlowCanvas = document.createElement('canvas');
             wFlowCanvas.width = 16; wFlowCanvas.height = 16;
             const wfCtx = wFlowCanvas.getContext('2d');
+            const wfImg = wfCtx.createImageData(16, 16);
+            const wfData = wfImg.data;
             for (let py = 0; py < 16; py++) {
                 const vFlow = ((py * 2.0 * Math.PI) / 16.0) - phi;
                 for (let px = 0; px < 16; px++) {
@@ -166,11 +225,11 @@ import {
                     const norm = (val + 1.0) * 0.5;
                     const h = Math.pow(norm, 1.1);
                     const idx = Math.max(0, Math.min(6, Math.floor(h * 7)));
-                    wfCtx.fillStyle = WATER_PALETTE[idx];
-                    wfCtx.fillRect(px, py, 1, 1);
+                    setImgPx(wfData, (py * 16 + px) * 4, waterRgba[idx]);
                 }
             }
-            wFlowCanvas.src = wFlowCanvas.toDataURL ? wFlowCanvas.toDataURL() : '';
+            wfCtx.putImageData(wfImg, 0, 0);
+            attachLazySrc(wFlowCanvas);
             waterFlowFrames.push(wFlowCanvas);
         }
 
@@ -235,7 +294,8 @@ import {
             [IDS.IRON_ORE]: { 1: '#f4d7c5', 2: '#d8af93', 3: '#8a6249' },
             [IDS.GOLD_ORE]: { 1: '#fff99a', 2: '#fcee4b', 3: '#b88d18' },
             [IDS.DIAMOND_ORE]: { 1: '#c8ffff', 2: '#5decf2', 3: '#198c94' },
-            [IDS.EMERALD_ORE]: { 1: '#a7f3d0', 2: '#10b981', 3: '#047857' }
+            [IDS.EMERALD_ORE]: { 1: '#a7f3d0', 2: '#10b981', 3: '#047857' },
+            [IDS.SULFUR_ORE]: { 1: '#fef08a', 2: '#eab308', 3: '#a16207' }
         };
         
         function getOakWoodPixel(px, py) {
@@ -690,7 +750,7 @@ import {
                     p(x, y, getPlowedDirtPixel(x, y));
                 }
                 else if (id === IDS.GRASS) p(x, y, getGrassBlockPixel(x, y));
-                else if (id === IDS.STONE || id === IDS.COAL_ORE || id === IDS.IRON_ORE || id === IDS.GOLD_ORE || id === IDS.DIAMOND_ORE || id === IDS.EMERALD_ORE) {
+                else if (id === IDS.STONE || id === IDS.COAL_ORE || id === IDS.IRON_ORE || id === IDS.GOLD_ORE || id === IDS.DIAMOND_ORE || id === IDS.EMERALD_ORE || id === IDS.SULFUR_ORE) {
                     p(x, y, getStonePixel(x, y));
                 }
                 else if (id === IDS.COBBLESTONE) {
@@ -742,13 +802,15 @@ import {
                     }
                 }
                 else if (id === IDS.SEEDS) {
-                    const seedDots = [
-                        [5, 8, '#cbb577'], [6, 7, '#e2ce91'], [7, 7, '#cbb577'], [8, 8, '#9e8548'],
-                        [6, 9, '#9e8548'], [7, 9, '#e2ce91'], [8, 10, '#cbb577'], [9, 9, '#9e8548'],
-                        [6, 11, '#cbb577'], [7, 12, '#9e8548'], [8, 11, '#e2ce91'], [9, 11, '#cbb577'],
-                        [10, 10, '#9e8548'], [10, 12, '#cbb577']
-                    ];
-                    seedDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    if (x === 0 && y === 0) {
+                        const seedDots = [
+                            [5, 8, '#cbb577'], [6, 7, '#e2ce91'], [7, 7, '#cbb577'], [8, 8, '#9e8548'],
+                            [6, 9, '#9e8548'], [7, 9, '#e2ce91'], [8, 10, '#cbb577'], [9, 9, '#9e8548'],
+                            [6, 11, '#cbb577'], [7, 12, '#9e8548'], [8, 11, '#e2ce91'], [9, 11, '#cbb577'],
+                            [10, 10, '#9e8548'], [10, 12, '#cbb577']
+                        ];
+                        seedDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
                 }
                 else if (id === IDS.WHEAT_STAGE_1) {
                     const c = getWheatStage1Pixel(x, y);
@@ -890,12 +952,12 @@ import {
                     if (x === y + 1 && x >= 4 && x <= 13) p(x, y, '#4a3017');
                     if ((x === 7 && y === 7) || (x === 11 && y === 11)) p(x, y, '#3b2410');
                 }
-                else if ([IDS.WOOD_PICKAXE, IDS.STONE_PICKAXE, IDS.IRON_PICKAXE, IDS.GOLD_PICKAXE, IDS.DIAMOND_PICKAXE, IDS.ASTRAL_PICKAXE].includes(id)) {
+                else if ([IDS.WOOD_PICKAXE, IDS.STONE_PICKAXE, IDS.IRON_PICKAXE, IDS.GOLD_PICKAXE, IDS.DIAMOND_PICKAXE, IDS.TECTONITE_PICKAXE].includes(id)) {
                     const pal = id === IDS.WOOD_PICKAXE ? { base: '#9e7b4f', light: '#bda077', dark: '#73542f', border: '#4a3318' }
                               : id === IDS.STONE_PICKAXE ? { base: '#808080', light: '#a6a6a6', dark: '#595959', border: '#383838' }
                               : id === IDS.IRON_PICKAXE ? { base: '#d8d8d8', light: '#ffffff', dark: '#a8a8a8', border: '#6b7280' }
                               : id === IDS.GOLD_PICKAXE ? { base: '#facc15', light: '#fef08a', dark: '#ca8a04', border: '#854d0e' }
-                              : id === IDS.ASTRAL_PICKAXE ? { base: '#a855f7', light: '#f3e8ff', dark: '#6b21a8', border: '#3b0764' }
+                              : id === IDS.TECTONITE_PICKAXE ? { base: '#1e3a5f', light: '#22d3ee', dark: '#0f172a', border: '#f59e0b' }
                               : { base: '#38bdf8', light: '#bae6fd', dark: '#0284c7', border: '#0369a1' };
                     // Handle
                     if (x === y && x >= 5 && x <= 13) p(x, y, '#855a30');
@@ -909,14 +971,14 @@ import {
                     if ((x === 2 && y === 6) || (x === 3 && y === 5) || (x === 4 && y === 4) || (x === 5 && y === 3) || (x === 6 && y === 2)) p(x, y, pal.base);
                     if ((x === 3 && y === 6) || (x === 4 && y === 5) || (x === 5 && y === 4) || (x === 6 && y === 3)) p(x, y, pal.dark);
                     if ((x === 2 && y === 8) || (x === 3 && y === 7) || (x === 7 && y === 3) || (x === 8 && y === 2)) p(x, y, pal.border);
-                    if (x === 5 && y === 5) p(x, y, pal.dark);
+                    if (x === 5 && y === 5) p(x, y, id === IDS.TECTONITE_PICKAXE ? '#22d3ee' : pal.dark);
                 }
-                else if ([IDS.WOOD_SWORD, IDS.STONE_SWORD, IDS.IRON_SWORD, IDS.GOLD_SWORD, IDS.DIAMOND_SWORD, IDS.ASTRAL_SWORD].includes(id)) {
+                else if ([IDS.WOOD_SWORD, IDS.STONE_SWORD, IDS.IRON_SWORD, IDS.GOLD_SWORD, IDS.DIAMOND_SWORD, IDS.TECTONITE_SWORD].includes(id)) {
                     const pal = id === IDS.WOOD_SWORD ? { base: '#9e7b4f', light: '#bda077', dark: '#73542f', border: '#4a3318' }
                               : id === IDS.STONE_SWORD ? { base: '#808080', light: '#a6a6a6', dark: '#595959', border: '#383838' }
                               : id === IDS.IRON_SWORD ? { base: '#d8d8d8', light: '#ffffff', dark: '#a8a8a8', border: '#6b7280' }
                               : id === IDS.GOLD_SWORD ? { base: '#facc15', light: '#fef08a', dark: '#ca8a04', border: '#854d0e' }
-                              : id === IDS.ASTRAL_SWORD ? { base: '#a855f7', light: '#f3e8ff', dark: '#6b21a8', border: '#3b0764' }
+                              : id === IDS.TECTONITE_SWORD ? { base: '#1e3a5f', light: '#22d3ee', dark: '#0f172a', border: '#f59e0b' }
                               : { base: '#38bdf8', light: '#bae6fd', dark: '#0284c7', border: '#0369a1' };
                     // Pommel & Grip
                     if (x === 14 && y === 14) p(x, y, pal.dark);
@@ -936,12 +998,12 @@ import {
                     if ((x === 2 && y === 4) || (x === 3 && y === 5) || (x === 4 && y === 6) || (x === 5 && y === 7) || (x === 6 && y === 8)) p(x, y, pal.border);
                     if ((x === 4 && y === 2) || (x === 5 && y === 3) || (x === 6 && y === 4) || (x === 7 && y === 5) || (x === 8 && y === 6)) p(x, y, pal.border);
                 }
-                else if ([IDS.WOOD_AXE, IDS.STONE_AXE, IDS.IRON_AXE, IDS.GOLD_AXE, IDS.DIAMOND_AXE, IDS.ASTRAL_AXE].includes(id)) {
+                else if ([IDS.WOOD_AXE, IDS.STONE_AXE, IDS.IRON_AXE, IDS.GOLD_AXE, IDS.DIAMOND_AXE, IDS.TECTONITE_AXE].includes(id)) {
                     const pal = id === IDS.WOOD_AXE ? { base: '#9e7b4f', light: '#bda077', dark: '#73542f', border: '#4a3318' }
                               : id === IDS.STONE_AXE ? { base: '#808080', light: '#a6a6a6', dark: '#595959', border: '#383838' }
                               : id === IDS.IRON_AXE ? { base: '#d8d8d8', light: '#ffffff', dark: '#a8a8a8', border: '#6b7280' }
                               : id === IDS.GOLD_AXE ? { base: '#facc15', light: '#fef08a', dark: '#ca8a04', border: '#854d0e' }
-                              : id === IDS.ASTRAL_AXE ? { base: '#a855f7', light: '#f3e8ff', dark: '#6b21a8', border: '#3b0764' }
+                              : id === IDS.TECTONITE_AXE ? { base: '#1e3a5f', light: '#22d3ee', dark: '#0f172a', border: '#f59e0b' }
                               : { base: '#38bdf8', light: '#bae6fd', dark: '#0284c7', border: '#0369a1' };
                     // Handle
                     if (x === y && x >= 4 && x <= 13) p(x, y, '#855a30');
@@ -960,12 +1022,12 @@ import {
                     if (x === 4 && y === 4) p(x, y, pal.dark);
                     if (x === 5 && y === 4) p(x, y, pal.border);
                 }
-                else if ([IDS.WOOD_SHOVEL, IDS.STONE_SHOVEL, IDS.IRON_SHOVEL, IDS.GOLD_SHOVEL, IDS.DIAMOND_SHOVEL, IDS.ASTRAL_SHOVEL].includes(id)) {
+                else if ([IDS.WOOD_SHOVEL, IDS.STONE_SHOVEL, IDS.IRON_SHOVEL, IDS.GOLD_SHOVEL, IDS.DIAMOND_SHOVEL, IDS.TECTONITE_SHOVEL].includes(id)) {
                     const pal = id === IDS.WOOD_SHOVEL ? { base: '#9e7b4f', light: '#bda077', dark: '#73542f', border: '#4a3318' }
                               : id === IDS.STONE_SHOVEL ? { base: '#808080', light: '#a6a6a6', dark: '#595959', border: '#383838' }
                               : id === IDS.IRON_SHOVEL ? { base: '#d8d8d8', light: '#ffffff', dark: '#a8a8a8', border: '#6b7280' }
                               : id === IDS.GOLD_SHOVEL ? { base: '#facc15', light: '#fef08a', dark: '#ca8a04', border: '#854d0e' }
-                              : id === IDS.ASTRAL_SHOVEL ? { base: '#a855f7', light: '#f3e8ff', dark: '#6b21a8', border: '#3b0764' }
+                              : id === IDS.TECTONITE_SHOVEL ? { base: '#1e3a5f', light: '#22d3ee', dark: '#0f172a', border: '#f59e0b' }
                               : { base: '#38bdf8', light: '#bae6fd', dark: '#0284c7', border: '#0369a1' };
                     // Handle
                     if (x === y && x >= 6 && x <= 13) p(x, y, '#855a30');
@@ -1030,19 +1092,21 @@ import {
                     if (x >= 5 && x <= 10 && y >= 6 && y <= 12) p(x, y, id === IDS.WATER_BUCKET ? '#258dcc' : id === IDS.LAVA_BUCKET ? '#d94b1f' : '#6e7c83');
                 }
                 else if (id === IDS.DIAMOND) {
-                    const gemPixels = [
-                        [6, 3, '#f0f9ff'], [7, 3, '#ffffff'], [8, 3, '#f0f9ff'], [9, 3, '#e0f2fe'],
-                        [5, 4, '#e0f2fe'], [6, 4, '#bae6fd'], [7, 4, '#e0f2fe'], [8, 4, '#bae6fd'], [9, 4, '#bae6fd'], [10, 4, '#7dd3fc'],
-                        [4, 5, '#e0f2fe'], [5, 5, '#bae6fd'], [6, 5, '#ffffff'], [7, 5, '#7dd3fc'], [8, 5, '#38bdf8'], [9, 5, '#38bdf8'], [10, 5, '#0284c7'], [11, 5, '#0369a1'],
-                        [3, 6, '#bae6fd'], [4, 6, '#7dd3fc'], [5, 6, '#38bdf8'], [6, 6, '#38bdf8'], [7, 6, '#0284c7'], [8, 6, '#0284c7'], [9, 6, '#0369a1'], [10, 6, '#0369a1'], [11, 6, '#075985'], [12, 6, '#082f49'],
-                        [4, 7, '#38bdf8'], [5, 7, '#38bdf8'], [6, 7, '#0284c7'], [7, 7, '#0284c7'], [8, 7, '#0284c7'], [9, 7, '#0369a1'], [10, 7, '#0369a1'], [11, 7, '#075985'],
-                        [5, 8, '#0284c7'], [6, 8, '#0284c7'], [7, 8, '#0369a1'], [8, 8, '#0369a1'], [9, 8, '#075985'], [10, 8, '#075985'],
-                        [6, 9, '#0284c7'], [7, 9, '#0369a1'], [8, 9, '#075985'], [9, 9, '#075985'],
-                        [6, 10, '#0369a1'], [7, 10, '#075985'], [8, 10, '#075985'], [9, 10, '#0c4a6e'],
-                        [7, 11, '#075985'], [8, 11, '#0c4a6e'],
-                        [7, 12, '#0c4a6e'], [8, 12, '#082f49']
-                    ];
-                    gemPixels.forEach(([gx, gy, gcol]) => p(gx, gy, gcol));
+                    if (x === 0 && y === 0) {
+                        const gemPixels = [
+                            [6, 3, '#f0f9ff'], [7, 3, '#ffffff'], [8, 3, '#f0f9ff'], [9, 3, '#e0f2fe'],
+                            [5, 4, '#e0f2fe'], [6, 4, '#bae6fd'], [7, 4, '#e0f2fe'], [8, 4, '#bae6fd'], [9, 4, '#bae6fd'], [10, 4, '#7dd3fc'],
+                            [4, 5, '#e0f2fe'], [5, 5, '#bae6fd'], [6, 5, '#ffffff'], [7, 5, '#7dd3fc'], [8, 5, '#38bdf8'], [9, 5, '#38bdf8'], [10, 5, '#0284c7'], [11, 5, '#0369a1'],
+                            [3, 6, '#bae6fd'], [4, 6, '#7dd3fc'], [5, 6, '#38bdf8'], [6, 6, '#38bdf8'], [7, 6, '#0284c7'], [8, 6, '#0284c7'], [9, 6, '#0369a1'], [10, 6, '#0369a1'], [11, 6, '#075985'], [12, 6, '#082f49'],
+                            [4, 7, '#38bdf8'], [5, 7, '#38bdf8'], [6, 7, '#0284c7'], [7, 7, '#0284c7'], [8, 7, '#0284c7'], [9, 7, '#0369a1'], [10, 7, '#0369a1'], [11, 7, '#075985'],
+                            [5, 8, '#0284c7'], [6, 8, '#0284c7'], [7, 8, '#0369a1'], [8, 8, '#0369a1'], [9, 8, '#075985'], [10, 8, '#075985'],
+                            [6, 9, '#0284c7'], [7, 9, '#0369a1'], [8, 9, '#075985'], [9, 9, '#075985'],
+                            [6, 10, '#0369a1'], [7, 10, '#075985'], [8, 10, '#075985'], [9, 10, '#0c4a6e'],
+                            [7, 11, '#075985'], [8, 11, '#0c4a6e'],
+                            [7, 12, '#0c4a6e'], [8, 12, '#082f49']
+                        ];
+                        gemPixels.forEach(([gx, gy, gcol]) => p(gx, gy, gcol));
+                    }
                 }
                 else if (id === IDS.COAL) {
                     const coalShape = [
@@ -1459,7 +1523,7 @@ import {
                 }
                 else if (id === IDS.WATER) {
                     if (waterStillFrames.length > 0) {
-                        tCtx.drawImage(waterStillFrames[0], 0, 0, 16, 16);
+                        if (x === 0 && y === 0) tCtx.drawImage(waterStillFrames[0], 0, 0, 16, 16);
                     } else {
                         const u = (x * 2.0 * Math.PI) / 16.0;
                         const v = (y * 2.0 * Math.PI) / 16.0;
@@ -1470,7 +1534,7 @@ import {
                 }
                 else if (id === IDS.LAVA) {
                     if (lavaStillFrames.length > 0) {
-                        tCtx.drawImage(lavaStillFrames[0], 0, 0, 16, 16);
+                        if (x === 0 && y === 0) tCtx.drawImage(lavaStillFrames[0], 0, 0, 16, 16);
                     } else {
                         const u = (x * 2.0 * Math.PI) / 16.0;
                         const v = (y * 2.0 * Math.PI) / 16.0;
@@ -1570,10 +1634,10 @@ import {
                     if ((x === 3 && (y === 11 || y === 13)) || (x === 4 && y === 12) || (x === 2 && y === 12)) p(x, y, '#d0d0d0');
                     if ((x === 12 && (y === 2 || y === 4)) || (x === 13 && y === 3) || (x === 11 && y === 3)) p(x, y, '#ffffff');
                 }
-                else if ([IDS.HELMET_IRON, IDS.HELMET_GOLD, IDS.HELMET_DIAMOND, IDS.ASTRAL_HELMET].includes(id)) {
-                    let base = id === IDS.HELMET_IRON ? '#d0d0d0' : id === IDS.HELMET_GOLD ? '#ffcf33' : id === IDS.ASTRAL_HELMET ? '#9333ea' : '#55e6e6';
-                    let highlight = id === IDS.HELMET_IRON ? '#ffffff' : id === IDS.HELMET_GOLD ? '#fff3a8' : id === IDS.ASTRAL_HELMET ? '#f3e8ff' : '#b8ffff';
-                    let shadow = id === IDS.HELMET_IRON ? '#888888' : id === IDS.HELMET_GOLD ? '#b38600' : id === IDS.ASTRAL_HELMET ? '#3b0764' : '#1d8f99';
+                else if ([IDS.HELMET_IRON, IDS.HELMET_GOLD, IDS.HELMET_DIAMOND, IDS.TECTONITE_HELMET].includes(id)) {
+                    let base = id === IDS.HELMET_IRON ? '#d0d0d0' : id === IDS.HELMET_GOLD ? '#ffcf33' : id === IDS.TECTONITE_HELMET ? '#1e3a5f' : '#55e6e6';
+                    let highlight = id === IDS.HELMET_IRON ? '#ffffff' : id === IDS.HELMET_GOLD ? '#fff3a8' : id === IDS.TECTONITE_HELMET ? '#38bdf8' : '#b8ffff';
+                    let shadow = id === IDS.HELMET_IRON ? '#888888' : id === IDS.HELMET_GOLD ? '#b38600' : id === IDS.TECTONITE_HELMET ? '#0f172a' : '#1d8f99';
                     if (y >= 3 && y <= 12 && x >= 3 && x <= 12) {
                         if (y <= 8 || x <= 5 || x >= 10 || (y === 9 && (x === 6 || x === 9))) {
                             let c = base;
@@ -1582,12 +1646,13 @@ import {
                             p(x, y, c);
                         }
                     }
-                    if (id === IDS.ASTRAL_HELMET && ((x === 7 || x === 8) && y === 4)) p(x, y, '#c084fc');
+                    if (id === IDS.TECTONITE_HELMET && ((x === 7 || x === 8) && y === 4)) p(x, y, '#22d3ee');
+                    if (id === IDS.TECTONITE_HELMET && ((x === 4 || x === 11) && y === 6)) p(x, y, '#f59e0b');
                 }
-                else if ([IDS.CHESTPLATE_IRON, IDS.CHESTPLATE_GOLD, IDS.CHESTPLATE_DIAMOND, IDS.ASTRAL_CHESTPLATE].includes(id)) {
-                    let base = id === IDS.CHESTPLATE_IRON ? '#d0d0d0' : id === IDS.CHESTPLATE_GOLD ? '#ffcf33' : id === IDS.ASTRAL_CHESTPLATE ? '#9333ea' : '#55e6e6';
-                    let highlight = id === IDS.CHESTPLATE_IRON ? '#ffffff' : id === IDS.CHESTPLATE_GOLD ? '#fff3a8' : id === IDS.ASTRAL_CHESTPLATE ? '#f3e8ff' : '#b8ffff';
-                    let shadow = id === IDS.CHESTPLATE_IRON ? '#888888' : id === IDS.CHESTPLATE_GOLD ? '#b38600' : id === IDS.ASTRAL_CHESTPLATE ? '#3b0764' : '#1d8f99';
+                else if ([IDS.CHESTPLATE_IRON, IDS.CHESTPLATE_GOLD, IDS.CHESTPLATE_DIAMOND, IDS.TECTONITE_CHESTPLATE].includes(id)) {
+                    let base = id === IDS.CHESTPLATE_IRON ? '#d0d0d0' : id === IDS.CHESTPLATE_GOLD ? '#ffcf33' : id === IDS.TECTONITE_CHESTPLATE ? '#1e3a5f' : '#55e6e6';
+                    let highlight = id === IDS.CHESTPLATE_IRON ? '#ffffff' : id === IDS.CHESTPLATE_GOLD ? '#fff3a8' : id === IDS.TECTONITE_CHESTPLATE ? '#38bdf8' : '#b8ffff';
+                    let shadow = id === IDS.CHESTPLATE_IRON ? '#888888' : id === IDS.CHESTPLATE_GOLD ? '#b38600' : id === IDS.TECTONITE_CHESTPLATE ? '#0f172a' : '#1d8f99';
                     if (y >= 2 && y <= 13 && x >= 2 && x <= 13) {
                         if (y <= 5 || (x >= 4 && x <= 11) || (y <= 8 && (x <= 3 || x >= 12))) {
                             if (!(y <= 4 && x >= 6 && x <= 9)) {
@@ -1598,12 +1663,13 @@ import {
                             }
                         }
                     }
-                    if (id === IDS.ASTRAL_CHESTPLATE && ((x === 7 || x === 8) && (y === 7 || y === 8))) p(x, y, '#c084fc');
+                    if (id === IDS.TECTONITE_CHESTPLATE && ((x === 7 || x === 8) && (y === 7 || y === 8))) p(x, y, '#22d3ee');
+                    if (id === IDS.TECTONITE_CHESTPLATE && (y === 6 && (x === 6 || x === 9))) p(x, y, '#f59e0b');
                 }
-                else if ([IDS.LEGGINGS_IRON, IDS.LEGGINGS_GOLD, IDS.LEGGINGS_DIAMOND, IDS.ASTRAL_LEGGINGS].includes(id)) {
-                    let base = id === IDS.LEGGINGS_IRON ? '#d0d0d0' : id === IDS.LEGGINGS_GOLD ? '#ffcf33' : id === IDS.ASTRAL_LEGGINGS ? '#9333ea' : '#55e6e6';
-                    let highlight = id === IDS.LEGGINGS_IRON ? '#ffffff' : id === IDS.LEGGINGS_GOLD ? '#fff3a8' : id === IDS.ASTRAL_LEGGINGS ? '#f3e8ff' : '#b8ffff';
-                    let shadow = id === IDS.LEGGINGS_IRON ? '#888888' : id === IDS.LEGGINGS_GOLD ? '#b38600' : id === IDS.ASTRAL_LEGGINGS ? '#3b0764' : '#1d8f99';
+                else if ([IDS.LEGGINGS_IRON, IDS.LEGGINGS_GOLD, IDS.LEGGINGS_DIAMOND, IDS.TECTONITE_LEGGINGS].includes(id)) {
+                    let base = id === IDS.LEGGINGS_IRON ? '#d0d0d0' : id === IDS.LEGGINGS_GOLD ? '#ffcf33' : id === IDS.TECTONITE_LEGGINGS ? '#1e3a5f' : '#55e6e6';
+                    let highlight = id === IDS.LEGGINGS_IRON ? '#ffffff' : id === IDS.LEGGINGS_GOLD ? '#fff3a8' : id === IDS.TECTONITE_LEGGINGS ? '#38bdf8' : '#b8ffff';
+                    let shadow = id === IDS.LEGGINGS_IRON ? '#888888' : id === IDS.LEGGINGS_GOLD ? '#b38600' : id === IDS.TECTONITE_LEGGINGS ? '#0f172a' : '#1d8f99';
                     if (y >= 2 && y <= 13 && x >= 3 && x <= 12) {
                         if (y <= 5 || x <= 6 || x >= 9) {
                             let c = base;
@@ -1612,18 +1678,20 @@ import {
                             p(x, y, c);
                         }
                     }
-                    if (id === IDS.ASTRAL_LEGGINGS && ((x === 5 || x === 10) && y === 8)) p(x, y, '#c084fc');
+                    if (id === IDS.TECTONITE_LEGGINGS && ((x === 5 || x === 10) && y === 8)) p(x, y, '#22d3ee');
+                    if (id === IDS.TECTONITE_LEGGINGS && y === 3 && (x === 7 || x === 8)) p(x, y, '#f59e0b');
                 }
-                else if ([IDS.BOOTS_IRON, IDS.BOOTS_GOLD, IDS.BOOTS_DIAMOND, IDS.ASTRAL_BOOTS, IDS.STRIDER_BOOTS].includes(id)) {
-                    let base = id === IDS.BOOTS_IRON ? '#d0d0d0' : id === IDS.BOOTS_GOLD ? '#ffcf33' : id === IDS.ASTRAL_BOOTS ? '#9333ea' : id === IDS.STRIDER_BOOTS ? '#059669' : '#55e6e6';
-                    let highlight = id === IDS.BOOTS_IRON ? '#ffffff' : id === IDS.BOOTS_GOLD ? '#fff3a8' : id === IDS.ASTRAL_BOOTS ? '#f3e8ff' : id === IDS.STRIDER_BOOTS ? '#6ee7b7' : '#b8ffff';
-                    let shadow = id === IDS.BOOTS_IRON ? '#888888' : id === IDS.BOOTS_GOLD ? '#b38600' : id === IDS.ASTRAL_BOOTS ? '#3b0764' : id === IDS.STRIDER_BOOTS ? '#064e3b' : '#1d8f99';
+                else if ([IDS.BOOTS_IRON, IDS.BOOTS_GOLD, IDS.BOOTS_DIAMOND, IDS.TECTONITE_BOOTS, IDS.STRIDER_BOOTS].includes(id)) {
+                    let base = id === IDS.BOOTS_IRON ? '#d0d0d0' : id === IDS.BOOTS_GOLD ? '#ffcf33' : id === IDS.TECTONITE_BOOTS ? '#1e3a5f' : id === IDS.STRIDER_BOOTS ? '#059669' : '#55e6e6';
+                    let highlight = id === IDS.BOOTS_IRON ? '#ffffff' : id === IDS.BOOTS_GOLD ? '#fff3a8' : id === IDS.TECTONITE_BOOTS ? '#38bdf8' : id === IDS.STRIDER_BOOTS ? '#6ee7b7' : '#b8ffff';
+                    let shadow = id === IDS.BOOTS_IRON ? '#888888' : id === IDS.BOOTS_GOLD ? '#b38600' : id === IDS.TECTONITE_BOOTS ? '#0f172a' : id === IDS.STRIDER_BOOTS ? '#064e3b' : '#1d8f99';
                     if (y >= 7 && y <= 13 && ((x >= 3 && x <= 6) || (x >= 9 && x <= 12))) {
                         let c = base;
                         if (x === 3 || x === 9 || y === 7) c = highlight;
                         else if (x === 6 || x === 12 || y === 13) c = shadow;
                         p(x, y, c);
                     }
+                    if (id === IDS.TECTONITE_BOOTS && y === 10 && (x === 4 || x === 11)) p(x, y, '#f59e0b');
                     if (id === IDS.STRIDER_BOOTS) {
                         // Winged heels
                         if ((x === 1 && y === 9) || (x === 2 && (y === 8 || y === 9))) p(x, y, '#e0f2fe');
@@ -1720,12 +1788,14 @@ import {
                     }
                 }
                 else if (id === IDS.MELON_SEEDS) {
-                    const mSeedDots = [
-                        [5, 9, '#262626'], [6, 8, '#404040'], [7, 7, '#d97706'], [7, 8, '#262626'],
-                        [9, 10, '#262626'], [10, 9, '#404040'], [11, 8, '#d97706'], [11, 9, '#262626'],
-                        [7, 12, '#262626'], [8, 11, '#404040'], [9, 11, '#262626']
-                    ];
-                    mSeedDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    if (x === 0 && y === 0) {
+                        const mSeedDots = [
+                            [5, 9, '#262626'], [6, 8, '#404040'], [7, 7, '#d97706'], [7, 8, '#262626'],
+                            [9, 10, '#262626'], [10, 9, '#404040'], [11, 8, '#d97706'], [11, 9, '#262626'],
+                            [7, 12, '#262626'], [8, 11, '#404040'], [9, 11, '#262626']
+                        ];
+                        mSeedDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
                 }
                 else if (id === IDS.FERN) {
                     if (x >= 7 && x <= 8 && y >= 9 && y <= 15) p(x, y, '#2e7d32');
@@ -1784,26 +1854,23 @@ import {
                         else p(x, y, '#241038');
                     }
                 }
-                else if (id === IDS.ASTRAL_INFUSER) {
-                    // Heavy obsidian station with gold brackets and floating celestial core
-                    if (y >= 8) {
-                        // Obsidian Base
-                        let isCornerGold = (x <= 2 || x >= 13) && (y >= 13);
-                        let isRune = (y === 11 && (x === 5 || x === 7 || x === 10)) || (y === 10 && x === 8);
-                        if (isCornerGold) p(x, y, (x + y) % 2 === 0 ? '#fbbf24' : '#d97706');
-                        else if (isRune) p(x, y, '#c084fc');
-                        else p(x, y, (x + y) % 3 === 0 ? '#1e102d' : ((x + y) % 2 === 0 ? '#2e1065' : '#0f0919'));
+                else if (id === IDS.TECTONIC_FORGE) {
+                    // Hydraulic obsidian-cobalt pressure forge with brass pistons and pressurized cyan core
+                    if (y >= 9) {
+                        const isBracket = (x <= 2 || x >= 13) && (y >= 12);
+                        const isSeam = (y === 11 && (x >= 4 && x <= 11));
+                        if (isBracket) p(x, y, (x + y) % 2 === 0 ? '#f59e0b' : '#b45309');
+                        else if (isSeam) p(x, y, (x % 3 === 0) ? '#f59e0b' : '#22d3ee');
+                        else p(x, y, (x + y) % 3 === 0 ? '#0f172a' : ((x + y) % 2 === 0 ? '#1e3a5f' : '#172554'));
                     } else if (y >= 6) {
-                        // Altar Rim
-                        p(x, y, (x === 0 || x === 15) ? '#fbbf24' : ((x >= 5 && x <= 10) ? '#581c87' : '#3b0764'));
-                    } else {
-                        // Floating Astral Singularity Gem
-                        let dx = Math.abs(x - 7.5);
-                        let dy = Math.abs(y - 2.5);
-                        if (dx + dy <= 3) {
-                            if (dx + dy <= 1) p(x, y, '#ffffff');
-                            else if (dx <= 1 && dy <= 1) p(x, y, '#f3e8ff');
-                            else p(x, y, (x + y) % 2 === 0 ? '#c084fc' : '#38bdf8');
+                        if (x <= 1 || x >= 14) p(x, y, '#d97706');
+                        else if (x >= 5 && x <= 10) p(x, y, y === 7 ? '#22d3ee' : '#0ea5e9');
+                        else p(x, y, '#334155');
+                    } else if (y >= 2) {
+                        // Pressurized top piston + cyan/amber energy conduit
+                        if (x >= 3 && x <= 12 && y <= 3) p(x, y, (x === 3 || x === 12) ? '#f59e0b' : '#475569');
+                        else if (x >= 6 && x <= 9) {
+                            p(x, y, (x === 7 || x === 8) && y === 4 ? '#ffffff' : (y === 4 ? '#22d3ee' : '#f59e0b'));
                         }
                     }
                 }
@@ -1817,17 +1884,19 @@ import {
                         let leafCol = (x + y) % 3 === 0 ? '#1e1b4b' : ((x + y) % 2 === 0 ? '#312e81' : '#172554');
                         p(x, y, leafCol);
                     }
-                    // Glowing violet berries
-                    const berryDots = [
-                        [4, 6, '#c084fc', '#ffffff'], [5, 6, '#a855f7', '#f3e8ff'], [4, 7, '#7c3aed', '#c084fc'],
-                        [10, 5, '#c084fc', '#ffffff'], [11, 5, '#a855f7', '#f3e8ff'], [11, 6, '#7c3aed', '#c084fc'],
-                        [7, 9, '#c084fc', '#ffffff'], [8, 9, '#a855f7', '#f3e8ff'], [8, 10, '#7c3aed', '#c084fc'],
-                        [5, 12, '#a855f7', '#c084fc'], [10, 11, '#c084fc', '#f3e8ff']
-                    ];
-                    berryDots.forEach(([bx, by, b1, b2]) => {
-                        p(bx, by, b1);
-                        if (bx > 0 && by > 0 && Math.random() < 0.3) p(bx, by, b2);
-                    });
+                    // Glowing violet berries (drawn once after all bush leaves fill)
+                    if (x === 15 && y === 15) {
+                        const berryDots = [
+                            [4, 6, '#c084fc', '#ffffff'], [5, 6, '#a855f7', '#f3e8ff'], [4, 7, '#7c3aed', '#c084fc'],
+                            [10, 5, '#c084fc', '#ffffff'], [11, 5, '#a855f7', '#f3e8ff'], [11, 6, '#7c3aed', '#c084fc'],
+                            [7, 9, '#c084fc', '#ffffff'], [8, 9, '#a855f7', '#f3e8ff'], [8, 10, '#7c3aed', '#c084fc'],
+                            [5, 12, '#a855f7', '#c084fc'], [10, 11, '#c084fc', '#f3e8ff']
+                        ];
+                        berryDots.forEach(([bx, by, b1, b2]) => {
+                            p(bx, by, b1);
+                            if (bx > 0 && by > 0 && Math.random() < 0.3) p(bx, by, b2);
+                        });
+                    }
                 }
                 else if (id === IDS.SUNBURST_MELON) {
                     let stripe = Math.sin(x * 0.9 + Math.sin(y * 0.4) * 0.7);
@@ -1840,144 +1909,150 @@ import {
                     }
                     p(x, y, c);
                 }
-                else if (id === IDS.ASTRAL_EMERALD) {
-                    // Authentic Minecraft diamond-cut gem in celestial Astral Violet
-                    // 1. Dark Void Outline
-                    const outline = [
-                        [5,1],[6,1],[7,1],[8,1],[9,1],[10,1],
-                        [4,2],[11,2],[3,3],[12,3],[2,4],[13,4],
-                        [1,5],[1,6],[1,7],[1,8],[1,9],[1,10],
-                        [14,5],[14,6],[14,7],[14,8],[14,9],[14,10],
-                        [2,11],[13,11],[3,12],[12,12],[4,13],[11,13],
-                        [5,14],[6,14],[7,14],[8,14],[9,14],[10,14]
-                    ];
-                    outline.forEach(([gx, gy]) => p(gx, gy, '#140528'));
+                else if (id === IDS.TECTONITE_CRYSTAL) {
+                    // Diamond-cut Tectonite Crystal: deep cobalt-obsidian facets with bright cyan & amber energy seams
+                    if (x === 0 && y === 0) {
+                        const outline = [
+                            [5,1],[6,1],[7,1],[8,1],[9,1],[10,1],
+                            [4,2],[11,2],[3,3],[12,3],[2,4],[13,4],
+                            [1,5],[1,6],[1,7],[1,8],[1,9],[1,10],
+                            [14,5],[14,6],[14,7],[14,8],[14,9],[14,10],
+                            [2,11],[13,11],[3,12],[12,12],[4,13],[11,13],
+                            [5,14],[6,14],[7,14],[8,14],[9,14],[10,14]
+                        ];
+                        outline.forEach(([gx, gy]) => p(gx, gy, '#090d16'));
 
-                    // 2. Exact interior facet fills strictly bounded by outline
-                    const astralPalette = {
-                        W: '#ffffff', // Starlight glint
-                        H: '#f3e8ff', // Celestial highlight
-                        L: '#d8b4fe', // Light lavender
-                        V: '#c084fc', // Bright violet
-                        P: '#a855f7', // Astral purple
-                        M: '#9333ea', // Core purple
-                        D: '#7e22ce', // Deep purple
-                        S: '#581c87', // Shaded void
-                        Z: '#3b0764', // Dark void facet
-                        B: '#1e0836'  // Deepest void base
-                    };
+                        const tectoPalette = {
+                            W: '#ffffff',
+                            H: '#bae6fd',
+                            L: '#38bdf8',
+                            C: '#22d3ee',
+                            A: '#f59e0b',
+                            M: '#1e3a5f',
+                            D: '#172554',
+                            S: '#0f172a',
+                            Z: '#0b1120',
+                            B: '#090d16'
+                        };
 
-                    const astralRows = [
-                        { y: 2,  startX: 5, cols: ['V','V','V','V','V','M'] },
-                        { y: 3,  startX: 4, cols: ['W','W','W','H','H','P','M','M'] },
-                        { y: 4,  startX: 3, cols: ['W','W','W','H','V','V','P','P','D','D'] },
-                        { y: 5,  startX: 2, cols: ['H','V','V','P','P','P','P','M','M','D','D','D'] },
-                        { y: 6,  startX: 2, cols: ['H','V','V','P','P','P','P','M','M','S','S','S'] },
-                        { y: 7,  startX: 2, cols: ['V','P','P','M','M','M','M','D','D','S','S','S'] },
-                        { y: 8,  startX: 2, cols: ['V','P','P','M','M','M','M','D','D','Z','Z','Z'] },
-                        { y: 9,  startX: 2, cols: ['P','M','M','D','D','D','S','S','S','Z','Z','Z'] },
-                        { y: 10, startX: 2, cols: ['P','M','M','D','D','D','S','S','S','Z','Z','Z'] },
-                        { y: 11, startX: 3, cols: ['M','M','D','D','D','S','S','Z','Z','Z'] },
-                        { y: 12, startX: 4, cols: ['D','D','S','S','S','Z','Z','Z'] },
-                        { y: 13, startX: 5, cols: ['S','S','S','B','B','B'] }
-                    ];
+                        const tectoRows = [
+                            { y: 2,  startX: 5, cols: ['L','L','L','C','C','M'] },
+                            { y: 3,  startX: 4, cols: ['W','W','W','H','H','C','M','M'] },
+                            { y: 4,  startX: 3, cols: ['W','W','H','C','L','L','M','M','D','D'] },
+                            { y: 5,  startX: 2, cols: ['H','L','C','C','L','M','A','M','D','D','D','D'] },
+                            { y: 6,  startX: 2, cols: ['H','L','C','L','M','A','W','A','M','S','S','S'] },
+                            { y: 7,  startX: 2, cols: ['L','C','L','M','M','M','A','M','D','S','S','S'] },
+                            { y: 8,  startX: 2, cols: ['L','C','M','M','D','D','C','D','D','Z','Z','Z'] },
+                            { y: 9,  startX: 2, cols: ['M','M','D','D','D','S','S','S','S','Z','Z','Z'] },
+                            { y: 10, startX: 2, cols: ['M','D','D','S','S','S','S','S','Z','Z','Z','Z'] },
+                            { y: 11, startX: 3, cols: ['M','D','D','S','S','S','Z','Z','Z','Z'] },
+                            { y: 12, startX: 4, cols: ['D','S','S','Z','Z','Z','Z','B'] },
+                            { y: 13, startX: 5, cols: ['S','S','Z','B','B','B'] }
+                        ];
 
-                    astralRows.forEach(row => {
-                        row.cols.forEach((code, idx) => {
-                            p(row.startX + idx, row.y, astralPalette[code]);
+                        tectoRows.forEach(row => {
+                            row.cols.forEach((code, idx) => {
+                                p(row.startX + idx, row.y, tectoPalette[code]);
+                            });
                         });
-                    });
+                    }
                 }
                 else if (id === IDS.EMERALD) {
-                    // Authentic Minecraft diamond-cut gem in radiant Emerald Green
-                    // 1. Dark Jade Outline
-                    const outline = [
-                        [5,1],[6,1],[7,1],[8,1],[9,1],[10,1],
-                        [4,2],[11,2],[3,3],[12,3],[2,4],[13,4],
-                        [1,5],[1,6],[1,7],[1,8],[1,9],[1,10],
-                        [14,5],[14,6],[14,7],[14,8],[14,9],[14,10],
-                        [2,11],[13,11],[3,12],[12,12],[4,13],[11,13],
-                        [5,14],[6,14],[7,14],[8,14],[9,14],[10,14]
-                    ];
-                    outline.forEach(([gx, gy]) => p(gx, gy, '#0a2e16'));
+                    if (x === 0 && y === 0) {
+                        // Authentic Minecraft diamond-cut gem in radiant Emerald Green
+                        const outline = [
+                            [5,1],[6,1],[7,1],[8,1],[9,1],[10,1],
+                            [4,2],[11,2],[3,3],[12,3],[2,4],[13,4],
+                            [1,5],[1,6],[1,7],[1,8],[1,9],[1,10],
+                            [14,5],[14,6],[14,7],[14,8],[14,9],[14,10],
+                            [2,11],[13,11],[3,12],[12,12],[4,13],[11,13],
+                            [5,14],[6,14],[7,14],[8,14],[9,14],[10,14]
+                        ];
+                        outline.forEach(([gx, gy]) => p(gx, gy, '#0a2e16'));
 
-                    // 2. Exact interior facet fills strictly bounded by outline
-                    const emeraldPalette = {
-                        W: '#ffffff', // Pure glint shine
-                        H: '#86efac', // Mint highlight
-                        L: '#4ade80', // Light emerald
-                        E: '#22c55e', // Vivid pure emerald
-                        M: '#16a34a', // Rich emerald body
-                        D: '#15803d', // Mid jade body
-                        S: '#166534', // Deep jade shadow
-                        Z: '#0f4a24', // Dark shadow facet
-                        B: '#0a2e16'  // Deepest base facet
-                    };
+                        const emeraldPalette = {
+                            W: '#ffffff',
+                            H: '#86efac',
+                            L: '#4ade80',
+                            E: '#22c55e',
+                            M: '#16a34a',
+                            D: '#15803d',
+                            S: '#166534',
+                            Z: '#0f4a24',
+                            B: '#0a2e16'
+                        };
 
-                    const emeraldRows = [
-                        { y: 2,  startX: 5, cols: ['L','L','L','L','L','M'] },
-                        { y: 3,  startX: 4, cols: ['W','W','W','H','H','E','M','M'] },
-                        { y: 4,  startX: 3, cols: ['W','W','W','H','L','L','E','E','D','D'] },
-                        { y: 5,  startX: 2, cols: ['H','L','L','E','E','E','E','M','M','D','D','D'] },
-                        { y: 6,  startX: 2, cols: ['H','L','L','E','E','E','E','M','M','S','S','S'] },
-                        { y: 7,  startX: 2, cols: ['L','E','E','M','M','M','M','D','D','S','S','S'] },
-                        { y: 8,  startX: 2, cols: ['L','E','E','M','M','M','M','D','D','Z','Z','Z'] },
-                        { y: 9,  startX: 2, cols: ['E','M','M','D','D','D','S','S','S','Z','Z','Z'] },
-                        { y: 10, startX: 2, cols: ['E','M','M','D','D','D','S','S','S','Z','Z','Z'] },
-                        { y: 11, startX: 3, cols: ['M','M','D','D','D','S','S','Z','Z','Z'] },
-                        { y: 12, startX: 4, cols: ['D','D','S','S','S','Z','Z','Z'] },
-                        { y: 13, startX: 5, cols: ['S','S','S','B','B','B'] }
-                    ];
+                        const emeraldRows = [
+                            { y: 2,  startX: 5, cols: ['L','L','L','L','L','M'] },
+                            { y: 3,  startX: 4, cols: ['W','W','W','H','H','E','M','M'] },
+                            { y: 4,  startX: 3, cols: ['W','W','W','H','L','L','E','E','D','D'] },
+                            { y: 5,  startX: 2, cols: ['H','L','L','E','E','E','E','M','M','D','D','D'] },
+                            { y: 6,  startX: 2, cols: ['H','L','L','E','E','E','E','M','M','S','S','S'] },
+                            { y: 7,  startX: 2, cols: ['L','E','E','M','M','M','M','D','D','S','S','S'] },
+                            { y: 8,  startX: 2, cols: ['L','E','E','M','M','M','M','D','D','Z','Z','Z'] },
+                            { y: 9,  startX: 2, cols: ['E','M','M','D','D','D','S','S','S','Z','Z','Z'] },
+                            { y: 10, startX: 2, cols: ['E','M','M','D','D','D','S','S','S','Z','Z','Z'] },
+                            { y: 11, startX: 3, cols: ['M','M','D','D','D','S','S','Z','Z','Z'] },
+                            { y: 12, startX: 4, cols: ['D','D','S','S','S','Z','Z','Z'] },
+                            { y: 13, startX: 5, cols: ['S','S','S','B','B','B'] }
+                        ];
 
-                    emeraldRows.forEach(row => {
-                        row.cols.forEach((code, idx) => {
-                            p(row.startX + idx, row.y, emeraldPalette[code]);
+                        emeraldRows.forEach(row => {
+                            row.cols.forEach((code, idx) => {
+                                p(row.startX + idx, row.y, emeraldPalette[code]);
+                            });
                         });
-                    });
+                    }
                 }
-                else if (id === IDS.ASTRAL_SHARD) {
-                    const shardPixels = [
-                        [11, 2, '#ffffff'], [12, 2, '#ffffff'], [10, 3, '#f3e8ff'], [11, 3, '#c084fc'], [12, 3, '#38bdf8'],
-                        [9, 4, '#e9d5ff'], [10, 4, '#a855f7'], [11, 4, '#7c3aed'], [12, 4, '#38bdf8'],
-                        [8, 5, '#c084fc'], [9, 5, '#9333ea'], [10, 5, '#6b21a8'], [11, 5, '#0284c7'],
-                        [7, 6, '#a855f7'], [8, 6, '#7c3aed'], [9, 6, '#581c87'], [10, 6, '#0369a1'],
-                        [6, 7, '#c084fc'], [7, 7, '#9333ea'], [8, 7, '#6b21a8'], [9, 7, '#075985'],
-                        [6, 8, '#a855f7'], [7, 8, '#7c3aed'], [8, 8, '#581c87'], [9, 8, '#0c4a6e'],
-                        [5, 9, '#9333ea'], [6, 9, '#7c3aed'], [7, 9, '#3b0764'],
-                        [4, 10, '#7c3aed'], [5, 10, '#581c87'], [6, 10, '#2e1065'],
-                        [4, 11, '#6b21a8'], [5, 11, '#3b0764'],
-                        [3, 12, '#581c87'], [4, 12, '#2e1065'],
-                        [3, 13, '#3b0764']
-                    ];
-                    shardPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                else if (id === IDS.TECTONITE_SHARD) {
+                    if (x === 0 && y === 0) {
+                        const shardPixels = [
+                            [11, 2, '#ffffff'], [12, 2, '#bae6fd'], [10, 3, '#bae6fd'], [11, 3, '#22d3ee'], [12, 3, '#f59e0b'],
+                            [9, 4, '#7dd3fc'], [10, 4, '#38bdf8'], [11, 4, '#1e3a5f'], [12, 4, '#f59e0b'],
+                            [8, 5, '#22d3ee'], [9, 5, '#1e3a5f'], [10, 5, '#0f172a'], [11, 5, '#0284c7'],
+                            [7, 6, '#38bdf8'], [8, 6, '#1e3a5f'], [9, 6, '#0f172a'], [10, 6, '#172554'],
+                            [6, 7, '#22d3ee'], [7, 7, '#1e3a5f'], [8, 7, '#f59e0b'], [9, 7, '#0f172a'],
+                            [6, 8, '#38bdf8'], [7, 8, '#1e3a5f'], [8, 8, '#0f172a'], [9, 8, '#090d16'],
+                            [5, 9, '#1e3a5f'], [6, 9, '#0f172a'], [7, 9, '#090d16'],
+                            [4, 10, '#1e3a5f'], [5, 10, '#0f172a'], [6, 10, '#090d16'],
+                            [4, 11, '#0f172a'], [5, 11, '#090d16'],
+                            [3, 12, '#0f172a'], [4, 12, '#090d16'],
+                            [3, 13, '#090d16']
+                        ];
+                        shardPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
                 }
                 else if (id === IDS.VOID_BERRY_SPORES) {
-                    const sporeDots = [
-                        [7, 8, '#ffffff'], [8, 8, '#c084fc'], [7, 9, '#a855f7'], [8, 9, '#581c87'],
-                        [5, 10, '#ffffff'], [6, 10, '#c084fc'], [5, 11, '#a855f7'], [6, 11, '#581c87'],
-                        [10, 9, '#ffffff'], [11, 9, '#c084fc'], [10, 10, '#a855f7'], [11, 10, '#581c87'],
-                        [4, 7, '#38bdf8'], [12, 7, '#c084fc'], [8, 5, '#e9d5ff'], [9, 13, '#38bdf8']
-                    ];
-                    sporeDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    if (x === 0 && y === 0) {
+                        const sporeDots = [
+                            [7, 8, '#ffffff'], [8, 8, '#c084fc'], [7, 9, '#a855f7'], [8, 9, '#581c87'],
+                            [5, 10, '#ffffff'], [6, 10, '#c084fc'], [5, 11, '#a855f7'], [6, 11, '#581c87'],
+                            [10, 9, '#ffffff'], [11, 9, '#c084fc'], [10, 10, '#a855f7'], [11, 10, '#581c87'],
+                            [4, 7, '#38bdf8'], [12, 7, '#c084fc'], [8, 5, '#e9d5ff'], [9, 13, '#38bdf8']
+                        ];
+                        sporeDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
                 }
                 else if (id === IDS.VOID_BERRY) {
-                    // Small stem
-                    p(7, 4, '#06b6d4'); p(8, 3, '#0891b2'); p(9, 4, '#06b6d4');
-                    // Berries
-                    const berries = [
-                        [5, 7, '#c084fc'], [6, 6, '#ffffff'], [7, 6, '#e9d5ff'], [6, 7, '#a855f7'], [7, 7, '#7c3aed'], [6, 8, '#581c87'], [7, 8, '#3b0764'],
-                        [9, 6, '#c084fc'], [10, 6, '#ffffff'], [9, 7, '#a855f7'], [10, 7, '#7c3aed'], [10, 8, '#581c87'],
-                        [7, 9, '#c084fc'], [8, 9, '#ffffff'], [7, 10, '#a855f7'], [8, 10, '#7c3aed'], [8, 11, '#3b0764']
-                    ];
-                    berries.forEach(([bx, by, bcol]) => p(bx, by, bcol));
+                    if (x === 0 && y === 0) {
+                        p(7, 4, '#06b6d4'); p(8, 3, '#0891b2'); p(9, 4, '#06b6d4');
+                        const berries = [
+                            [5, 7, '#c084fc'], [6, 6, '#ffffff'], [7, 6, '#e9d5ff'], [6, 7, '#a855f7'], [7, 7, '#7c3aed'], [6, 8, '#581c87'], [7, 8, '#3b0764'],
+                            [9, 6, '#c084fc'], [10, 6, '#ffffff'], [9, 7, '#a855f7'], [10, 7, '#7c3aed'], [10, 8, '#581c87'],
+                            [7, 9, '#c084fc'], [8, 9, '#ffffff'], [7, 10, '#a855f7'], [8, 10, '#7c3aed'], [8, 11, '#3b0764']
+                        ];
+                        berries.forEach(([bx, by, bcol]) => p(bx, by, bcol));
+                    }
                 }
                 else if (id === IDS.SUNBURST_MELON_SEEDS) {
-                    const smSeedDots = [
-                        [5, 9, '#78350f'], [6, 8, '#b45309'], [7, 7, '#fef08a'], [7, 8, '#d97706'],
-                        [9, 10, '#78350f'], [10, 9, '#b45309'], [11, 8, '#fef08a'], [11, 9, '#d97706'],
-                        [7, 12, '#78350f'], [8, 11, '#b45309'], [9, 11, '#f59e0b']
-                    ];
-                    smSeedDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    if (x === 0 && y === 0) {
+                        const smSeedDots = [
+                            [5, 9, '#78350f'], [6, 8, '#b45309'], [7, 7, '#fef08a'], [7, 8, '#d97706'],
+                            [9, 10, '#78350f'], [10, 9, '#b45309'], [11, 8, '#fef08a'], [11, 9, '#d97706'],
+                            [7, 12, '#78350f'], [8, 11, '#b45309'], [9, 11, '#f59e0b']
+                        ];
+                        smSeedDots.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
                 }
                 else if (id === IDS.SUNBURST_MELON_SLICE) {
                     if (y >= 3 && y <= 13 && x >= 2 && x <= 13) {
@@ -1995,106 +2070,396 @@ import {
                     }
                 }
                 else if (id === IDS.MUSIC_DISC_SYNTHWAVE || id === IDS.MUSIC_DISC_AMBIENT) {
-                    const isSynth = (id === IDS.MUSIC_DISC_SYNTHWAVE);
-                    // Vinyl circular outline & grooves
-                    for (let vy = 1; vy <= 14; vy++) {
-                        for (let vx = 1; vx <= 14; vx++) {
-                            let dist = Math.hypot(vx - 7.5, vy - 7.5);
-                            if (dist <= 6.8) {
-                                if (dist <= 2.2) {
-                                    // Center label
-                                    if (dist <= 0.8) p(vx, vy, '#ffffff'); // Center hole
-                                    else p(vx, vy, isSynth ? '#ec4899' : '#06b6d4');
-                                } else if (dist <= 2.8) {
-                                    p(vx, vy, isSynth ? '#06b6d4' : '#6366f1');
-                                } else if (dist <= 6.2) {
-                                    // Vinyl groove lines
-                                    let isGroove = (Math.floor(dist * 2) % 2 === 0);
-                                    p(vx, vy, isGroove ? '#27272a' : '#18181b');
-                                } else {
-                                    p(vx, vy, '#09090b');
+                    if (x === 0 && y === 0) {
+                        const isSynth = (id === IDS.MUSIC_DISC_SYNTHWAVE);
+                        for (let vy = 1; vy <= 14; vy++) {
+                            for (let vx = 1; vx <= 14; vx++) {
+                                let dist = Math.hypot(vx - 7.5, vy - 7.5);
+                                if (dist <= 6.8) {
+                                    if (dist <= 2.2) {
+                                        if (dist <= 0.8) p(vx, vy, '#ffffff');
+                                        else p(vx, vy, isSynth ? '#ec4899' : '#06b6d4');
+                                    } else if (dist <= 2.8) {
+                                        p(vx, vy, isSynth ? '#06b6d4' : '#6366f1');
+                                    } else if (dist <= 6.2) {
+                                        let isGroove = (Math.floor(dist * 2) % 2 === 0);
+                                        p(vx, vy, isGroove ? '#27272a' : '#18181b');
+                                    } else {
+                                        p(vx, vy, '#09090b');
+                                    }
+                                }
+                            }
+                        }
+                        p(4, 3, '#52525b'); p(5, 3, '#71717a'); p(10, 12, '#52525b'); p(11, 12, '#71717a');
+                    }
+                }
+                else if (id === IDS.KINETIC_SHEARS) {
+                    if (x === 0 && y === 0) {
+                        p(7, 8, '#f59e0b'); p(8, 8, '#fbbf24');
+                        p(4, 11, '#3b0764'); p(5, 10, '#3b0764'); p(4, 12, '#581c87'); p(5, 12, '#581c87');
+                        p(11, 11, '#3b0764'); p(10, 10, '#3b0764'); p(11, 12, '#581c87'); p(10, 12, '#581c87');
+                        p(6, 7, '#7c3aed'); p(5, 6, '#9333ea'); p(5, 5, '#a855f7'); p(4, 4, '#c084fc'); p(4, 3, '#ffffff');
+                        p(7, 6, '#581c87'); p(6, 5, '#7c3aed'); p(5, 4, '#9333ea');
+                        p(9, 7, '#7c3aed'); p(10, 6, '#9333ea'); p(10, 5, '#a855f7'); p(11, 4, '#c084fc'); p(11, 3, '#ffffff');
+                        p(8, 6, '#581c87'); p(9, 5, '#7c3aed'); p(10, 4, '#9333ea');
+                    }
+                }
+                else if (id === IDS.GLOOM_SILK) {
+                    if (x === 0 && y === 0) {
+                        const silkPixels = [
+                            [5, 4, '#38bdf8'], [6, 4, '#c084fc'], [7, 4, '#7c3aed'], [8, 4, '#581c87'],
+                            [4, 5, '#c084fc'], [5, 5, '#ffffff'], [6, 5, '#a855f7'], [7, 5, '#7c3aed'], [8, 5, '#3b0764'],
+                            [4, 6, '#7c3aed'], [5, 6, '#a855f7'], [6, 6, '#c084fc'], [7, 6, '#e9d5ff'], [8, 6, '#7c3aed'], [9, 6, '#38bdf8'],
+                            [5, 7, '#581c87'], [6, 7, '#7c3aed'], [7, 7, '#a855f7'], [8, 7, '#c084fc'], [9, 7, '#7c3aed'], [10, 7, '#3b0764'],
+                            [6, 8, '#3b0764'], [7, 8, '#581c87'], [8, 8, '#7c3aed'], [9, 8, '#a855f7'], [10, 8, '#c084fc'], [11, 8, '#38bdf8'],
+                            [7, 9, '#3b0764'], [8, 9, '#7c3aed'], [9, 9, '#c084fc'], [10, 9, '#e9d5ff'], [11, 9, '#7c3aed'],
+                            [8, 10, '#581c87'], [9, 10, '#a855f7'], [10, 10, '#7c3aed'], [11, 10, '#3b0764'],
+                            [9, 11, '#3b0764'], [10, 11, '#581c87'], [11, 11, '#38bdf8']
+                        ];
+                        silkPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
+                }
+                else if (id === IDS.SHADOW_CARAPACE) {
+                    if (x === 0 && y === 0) {
+                        const platePixels = [
+                            [7, 2, '#38bdf8'], [8, 2, '#38bdf8'],
+                            [6, 3, '#c084fc'], [7, 3, '#7c3aed'], [8, 3, '#581c87'], [9, 3, '#38bdf8'],
+                            [5, 4, '#a855f7'], [6, 4, '#6b21a8'], [7, 4, '#1e102d'], [8, 4, '#1e102d'], [9, 4, '#581c87'], [10, 4, '#a855f7'],
+                            [4, 5, '#7c3aed'], [5, 5, '#1e102d'], [6, 5, '#090514'], [7, 5, '#38bdf8'], [8, 5, '#090514'], [9, 5, '#1e102d'], [10, 5, '#581c87'], [11, 5, '#7c3aed'],
+                            [3, 6, '#581c87'], [4, 6, '#1e102d'], [5, 6, '#090514'], [6, 6, '#a855f7'], [7, 6, '#090514'], [8, 6, '#090514'], [9, 6, '#1e102d'], [10, 6, '#3b0764'],
+                            [4, 7, '#3b0764'], [5, 7, '#1e102d'], [6, 7, '#090514'], [7, 7, '#090514'], [8, 7, '#38bdf8'], [9, 7, '#1e102d'], [10, 7, '#3b0764'],
+                            [5, 8, '#3b0764'], [6, 8, '#1e102d'], [7, 8, '#a855f7'], [8, 8, '#090514'], [9, 8, '#1e102d'], [10, 8, '#3b0764'],
+                            [5, 9, '#581c87'], [6, 9, '#1e102d'], [7, 9, '#090514'], [8, 9, '#090514'], [9, 9, '#3b0764'],
+                            [6, 10, '#3b0764'], [7, 10, '#1e102d'], [8, 10, '#38bdf8'], [9, 10, '#3b0764'],
+                            [7, 11, '#581c87'], [8, 11, '#3b0764'],
+                            [7, 12, '#3b0764']
+                        ];
+                        platePixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
+                }
+                else if (id === IDS.SHADOWFANG) {
+                    if (x === 0 && y === 0) {
+                        const fangPixels = [
+                            [2, 14, '#38bdf8'], [3, 14, '#c084fc'], [2, 13, '#c084fc'], [3, 13, '#581c87'],
+                            [3, 12, '#180e29'], [4, 12, '#581c87'], [4, 11, '#180e29'], [5, 11, '#7c3aed'],
+                            [3, 10, '#c084fc'], [4, 10, '#7c3aed'], [5, 10, '#3b0764'], [6, 10, '#7c3aed'], [7, 10, '#38bdf8'],
+                            [5, 9, '#581c87'], [6, 9, '#3b0764'],
+                            [5, 8, '#c084fc'], [6, 8, '#1e102d'], [7, 8, '#090514'], [8, 8, '#7c3aed'],
+                            [6, 7, '#38bdf8'], [7, 7, '#1e102d'], [8, 7, '#090514'], [9, 7, '#7c3aed'],
+                            [7, 6, '#ffffff'], [8, 6, '#38bdf8'], [9, 6, '#1e102d'], [10, 6, '#a855f7'],
+                            [8, 5, '#c084fc'], [9, 5, '#1e102d'], [10, 5, '#090514'], [11, 5, '#38bdf8'],
+                            [9, 4, '#38bdf8'], [10, 4, '#c084fc'], [11, 4, '#7c3aed'], [12, 4, '#ffffff'],
+                            [11, 3, '#c084fc'], [12, 3, '#38bdf8'], [13, 3, '#ffffff'],
+                            [12, 2, '#38bdf8'], [13, 2, '#ffffff']
+                        ];
+                        fangPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
+                }
+                else if (id === IDS.GLOOM_LANTERN) {
+                    if (x === 0 && y === 0) {
+                        const lanternPixels = [
+                            [7, 1, '#71717a'], [8, 1, '#71717a'],
+                            [6, 2, '#3f3f46'], [9, 2, '#3f3f46'],
+                            [7, 3, '#27272a'], [8, 3, '#27272a'],
+                            [5, 4, '#18181b'], [6, 4, '#3f3f46'], [7, 4, '#52525b'], [8, 4, '#52525b'], [9, 4, '#3f3f46'], [10, 4, '#18181b'],
+                            [4, 5, '#18181b'], [5, 5, '#3f3f46'], [6, 5, '#27272a'], [7, 5, '#27272a'], [8, 5, '#27272a'], [9, 5, '#27272a'], [10, 5, '#3f3f46'], [11, 5, '#18181b'],
+                            [4, 6, '#27272a'], [5, 6, '#18181b'], [6, 6, '#3b0764'], [7, 6, '#c084fc'], [8, 6, '#c084fc'], [9, 6, '#3b0764'], [10, 6, '#18181b'], [11, 6, '#27272a'],
+                            [4, 7, '#3f3f46'], [5, 7, '#3b0764'], [6, 7, '#a855f7'], [7, 7, '#ffffff'], [8, 7, '#ffffff'], [9, 7, '#a855f7'], [10, 7, '#3b0764'], [11, 7, '#3f3f46'],
+                            [4, 8, '#3f3f46'], [5, 8, '#581c87'], [6, 8, '#c084fc'], [7, 8, '#ffffff'], [8, 8, '#38bdf8'], [9, 8, '#c084fc'], [10, 8, '#581c87'], [11, 8, '#3f3f46'],
+                            [4, 9, '#27272a'], [5, 9, '#3b0764'], [6, 9, '#7c3aed'], [7, 9, '#a855f7'], [8, 9, '#a855f7'], [9, 9, '#7c3aed'], [10, 9, '#3b0764'], [11, 9, '#27272a'],
+                            [4, 10, '#18181b'], [5, 10, '#18181b'], [6, 10, '#3b0764'], [7, 10, '#581c87'], [8, 10, '#581c87'], [9, 10, '#3b0764'], [10, 10, '#18181b'], [11, 10, '#18181b'],
+                            [4, 11, '#27272a'], [5, 11, '#3f3f46'], [6, 11, '#27272a'], [7, 11, '#27272a'], [8, 11, '#27272a'], [9, 11, '#27272a'], [10, 11, '#3f3f46'], [11, 11, '#27272a'],
+                            [3, 12, '#18181b'], [4, 12, '#3f3f46'], [5, 12, '#52525b'], [6, 12, '#3f3f46'], [7, 12, '#3f3f46'], [8, 12, '#3f3f46'], [9, 12, '#3f3f46'], [10, 12, '#52525b'], [11, 12, '#3f3f46'], [12, 12, '#18181b'],
+                            [4, 13, '#18181b'], [5, 13, '#27272a'], [6, 13, '#27272a'], [7, 13, '#27272a'], [8, 13, '#27272a'], [9, 13, '#27272a'], [10, 13, '#27272a'], [11, 13, '#18181b']
+                        ];
+                        lanternPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                    }
+                }
+                else if (id === IDS.BASALT) {
+                    const colNoise = ((x * 7 + Math.floor(y / 3) * 3) % 5);
+                    if (x % 4 === 0) p(x, y, '#18181b');
+                    else p(x, y, colNoise === 0 ? '#3f3f46' : (colNoise <= 2 ? '#27272a' : '#2e2e36'));
+                }
+                else if (id === IDS.MAGMA_BLOCK) {
+                    const vein = ((x + y) % 5 === 0) || ((x * 3 + y * 2) % 7 === 0 && x >= 2 && x <= 13);
+                    if (vein) p(x, y, (x + y) % 2 === 0 ? '#facc15' : '#ea580c');
+                    else if ((x + y * 2) % 6 === 0) p(x, y, '#9a3412');
+                    else p(x, y, (x + y) % 3 === 0 ? '#1c1917' : '#292524');
+                }
+                else if (id === IDS.ASH_BLOCK) {
+                    const n = (x * 11 + y * 17) % 7;
+                    p(x, y, n === 0 ? '#71717a' : (n <= 2 ? '#52525b' : (n <= 4 ? '#3f3f46' : '#585862')));
+                }
+                else if (id === IDS.SAKURA_LOG) {
+                    const barkCol = (x === 0 || x === 15) ? '#28161d' : ((x + Math.floor(y / 3)) % 4 === 0 ? '#3b232c' : '#4a2e38');
+                    p(x, y, ((y === 4 || y === 11) && x >= 4 && x <= 11) ? '#7a4b5a' : barkCol);
+                }
+                else if (id === IDS.SAKURA_LEAVES) {
+                    if ((x + y * 3) % 9 !== 0) {
+                        const c = (x * 5 + y * 3) % 6;
+                        p(x, y, c === 0 ? '#fbcfe8' : (c <= 2 ? '#f472b6' : (c <= 4 ? '#ec4899' : '#db2777')));
+                    }
+                }
+                else if (id === IDS.SAKURA_PLANKS) {
+                    let c = (x + y) % 2 === 0 ? '#d896b0' : '#e4a8bf';
+                    if (y % 4 === 0 || (y % 4 === 2 && x % 8 === 0)) c = '#9e5d77';
+                    p(x, y, c);
+                }
+                else if (id === IDS.SAKURA_SAPLING) {
+                    if (x === 7 || x === 8) {
+                        if (y >= 9 && y <= 15) p(x, y, '#5c3442');
+                    }
+                    const dx = Math.abs(x - 7.5);
+                    const dy = Math.abs(y - 5.5);
+                    if (dx * dx + dy * dy <= 22 && y <= 9 && ((x + y) % 5 !== 0)) {
+                        p(x, y, (x + y) % 3 === 0 ? '#fbcfe8' : ((x + y) % 2 === 0 ? '#f472b6' : '#ec4899'));
+                    }
+                }
+                else if (id === IDS.PETAL_CARPET) {
+                    if (y >= 13 || (y === 12 && (x % 3 !== 0))) {
+                        p(x, y, (x + y) % 3 === 0 ? '#fbcfe8' : ((x + y) % 2 === 0 ? '#f472b6' : '#f9a8d4'));
+                    } else if ((y === 8 && x === 4) || (y === 10 && x === 11) || (y === 9 && x === 7)) {
+                        p(x, y, '#f472b6');
+                    }
+                }
+                else if (id === IDS.MUD) {
+                    const n = (x * 7 + y * 13) % 8;
+                    p(x, y, n === 0 ? '#5c4637' : (n <= 2 ? '#2b1e16' : (n <= 5 ? '#3d2e24' : '#4a382c')));
+                }
+                else if (id === IDS.MANGROVE_LOG) {
+                    const isMoss = (x % 5 === 0 && y % 4 === 1);
+                    const base = (x === 0 || x === 15) ? '#291e12' : ((x + Math.floor(y / 2)) % 3 === 0 ? '#453421' : '#57422a');
+                    p(x, y, isMoss ? '#4d7c0f' : base);
+                }
+                else if (id === IDS.MANGROVE_LEAVES) {
+                    if ((x * 3 + y * 5) % 8 !== 0) {
+                        const c = (x + y * 2) % 5;
+                        p(x, y, c === 0 ? '#65a30d' : (c <= 2 ? '#4d7c0f' : '#365314'));
+                    }
+                }
+                else if (id === IDS.MANGROVE_PLANKS) {
+                    let c = (x + y) % 2 === 0 ? '#8a5a3c' : '#7d5034';
+                    if (y % 4 === 0 || (y % 4 === 2 && x % 8 === 0)) c = '#4a2c1a';
+                    p(x, y, c);
+                }
+                else if (id === IDS.MANGROVE_SAPLING) {
+                    if ((x === 7 || x === 8) && y >= 7 && y <= 14) p(x, y, '#5c4328');
+                    if ((y === 14 || y === 15) && (x === 5 || x === 6 || x === 9 || x === 10)) p(x, y, '#45311c');
+                    if (y >= 3 && y <= 8 && x >= 4 && x <= 11 && ((x + y) % 4 !== 0)) {
+                        p(x, y, (x + y) % 2 === 0 ? '#65a30d' : '#3f6212');
+                    }
+                }
+                else if (id === IDS.LILY_PAD) {
+                    if (y >= 11 && y <= 15 && x >= 2 && x <= 13) {
+                        if (!(x >= 7 && x <= 9 && y >= 13)) {
+                            p(x, y, (x === 2 || x === 13 || y === 15) ? '#365314' : ((x + y) % 3 === 0 ? '#65a30d' : '#4d7c0f'));
+                        }
+                    }
+                    if ((x === 5 || x === 6) && (y === 9 || y === 10)) p(x, y, y === 9 ? '#fbcfe8' : '#f472b6');
+                }
+                else if (id === IDS.CATTAIL) {
+                    if ((x === 5 && y >= 3) || (x === 10 && y >= 5)) {
+                        p(x, y, '#4d7c0f');
+                    }
+                    if (((x >= 4 && x <= 6) && y >= 3 && y <= 6) || ((x >= 9 && x <= 11) && y >= 5 && y <= 8)) {
+                        p(x, y, (x === 5 || x === 10) ? '#5c3a1e' : '#78350f');
+                    }
+                    if (y >= 12 && (x === 4 || x === 6 || x === 9 || x === 11)) p(x, y, '#65a30d');
+                }
+                else if (id === IDS.TERRACOTTA) {
+                    const bands = ['#b45309', '#c2410c', '#9a3412', '#d97706', '#a16207'];
+                    const bandIdx = Math.floor((y + (x % 3 === 0 ? 1 : 0)) / 3) % bands.length;
+                    p(x, y, bands[bandIdx]);
+                }
+                else if (id === IDS.RED_SAND) {
+                    const n = (x * 5 + y * 9) % 6;
+                    p(x, y, n === 0 ? '#f97316' : (n <= 3 ? '#ea580c' : '#c2410c'));
+                }
+                else if (id === IDS.MESA_CACTUS) {
+                    if (x >= 3 && x <= 12 && y >= 2) {
+                        if (y <= 3 && x >= 6 && x <= 9) p(x, y, x === 7 || x === 8 ? '#fb7185' : '#f43f5e');
+                        else if (x === 3 || x === 12 || x === 7) p(x, y, '#365314');
+                        else if ((x === 4 || x === 10) && y % 3 === 0) p(x, y, '#fef3c7');
+                        else p(x, y, (x + y) % 2 === 0 ? '#65a30d' : '#4d7c0f');
+                    }
+                }
+                else if (id === IDS.MYCELIUM) {
+                    if (y <= 4 || (y === 5 && x % 3 === 0)) {
+                        p(x, y, (x + y) % 3 === 0 ? '#9b85ad' : ((x + y) % 2 === 0 ? '#7e698f' : '#614d73'));
+                    } else {
+                        p(x, y, getDirtPixel(x, y));
+                    }
+                }
+                else if (id === IDS.GIANT_MUSHROOM_RED) {
+                    const spot = (x >= 3 && x <= 5 && y >= 3 && y <= 5) || (x >= 10 && x <= 12 && y >= 6 && y <= 8) || (x >= 5 && x <= 7 && y >= 10 && y <= 12);
+                    p(x, y, spot ? '#fef3c7' : ((x + y) % 3 === 0 ? '#b91c1c' : '#dc2626'));
+                }
+                else if (id === IDS.GIANT_MUSHROOM_BROWN) {
+                    const speck = (x + y * 3) % 7 === 0;
+                    p(x, y, speck ? '#d97706' : ((x + y) % 3 === 0 ? '#713f12' : '#854d0e'));
+                }
+                else if (id === IDS.GLOW_SPORE_CAP) {
+                    const glowNode = ((x === 4 || x === 11) && (y === 4 || y === 11)) || (x >= 7 && x <= 8 && y >= 7 && y <= 8);
+                    p(x, y, glowNode ? '#22d3ee' : ((x + y) % 3 === 0 ? '#c084fc' : '#7e22ce'));
+                }
+                else if (id === IDS.MUSHROOM_STEM) {
+                    const n = (x * 7 + y * 5) % 7;
+                    p(x, y, n === 0 ? '#d6d3d1' : (n === 1 ? '#f5f5f4' : '#e7e5e4'));
+                }
+                else if (id === IDS.PRISM_CRYSTAL) {
+                    const diag = Math.abs(x - y);
+                    if (x === 0 || x === 15 || y === 0 || y === 15) p(x, y, '#0284c7');
+                    else if (diag <= 1) p(x, y, '#ffffff');
+                    else if (diag <= 3) p(x, y, '#bae6fd');
+                    else p(x, y, (x + y) % 2 === 0 ? '#38bdf8' : '#0ea5e9');
+                }
+                else if (id === IDS.GLOW_MOSS) {
+                    const vineLen = 6 + ((x * 5) % 8);
+                    if (y <= vineLen && x % 2 === 0 || y <= 3) {
+                        p(x, y, ((x + y) % 5 === 0) ? '#99f6e4' : ((x + y) % 2 === 0 ? '#2dd4bf' : '#0f766e'));
+                    }
+                }
+                else if (id === IDS.SLIME_BLOCK) {
+                    if (x === 0 || x === 15 || y === 0 || y === 15) p(x, y, '#16a34a');
+                    else if (x >= 4 && x <= 11 && y >= 4 && y <= 11) p(x, y, (x === 5 && y === 5) ? '#dcfce7' : '#22c55e');
+                    else p(x, y, (x + y) % 3 === 0 ? '#86efac' : '#4ade80');
+                }
+                else if (id === IDS.WAYPOINT_BEACON) {
+                    if (x === 0 && y === 0) {
+                        // Obsidian/iron pedestal + glowing amber/cyan beacon crystal
+                        for (let bx = 2; bx <= 13; bx++) {
+                            p(bx, 14, '#0f172a');
+                            p(bx, 13, '#1e293b');
+                            p(bx, 12, (bx >= 4 && bx <= 11) ? '#334155' : '#1e293b');
+                        }
+                        for (let bx = 5; bx <= 10; bx++) {
+                            p(bx, 11, '#475569');
+                            p(bx, 10, '#f59e0b');
+                        }
+                        for (let by = 2; by <= 9; by++) {
+                            const halfW = by <= 4 ? by - 1 : 3;
+                            for (let bx = 8 - halfW; bx <= 7 + halfW; bx++) {
+                                p(bx, by, (bx === 7 || bx === 8) && by >= 4 && by <= 7 ? '#ffffff' : (by <= 4 ? '#fef08a' : '#22d3ee'));
+                            }
+                        }
+                        p(7, 1, '#bae6fd'); p(8, 1, '#bae6fd');
+                    }
+                }
+                else if (id === IDS.LANTERN) {
+                    if (x === 0 && y === 0) {
+                        for (let bx = 6; bx <= 9; bx++) { p(bx, 2, '#334155'); p(bx, 4, '#1e293b'); }
+                        p(7, 1, '#64748b'); p(8, 1, '#64748b');
+                        p(7, 3, '#475569'); p(8, 3, '#475569');
+                        for (let by = 5; by <= 12; by++) {
+                            p(4, by, '#1e293b'); p(11, by, '#1e293b');
+                            for (let bx = 5; bx <= 10; bx++) {
+                                if (by === 5 || by === 12) p(bx, by, '#334155');
+                                else p(bx, by, (bx >= 7 && bx <= 8 && by >= 7 && by <= 10) ? '#ffffff' : (by <= 8 ? '#fef08a' : '#f59e0b'));
+                            }
+                        }
+                        for (let bx = 3; bx <= 12; bx++) p(bx, 13, '#1e293b');
+                    }
+                }
+                else if (id === IDS.GRAPPLING_HOOK) {
+                    if (x === 0 && y === 0) {
+                        // Claw tip + cyan energy ring + rope coil
+                        const hookPts = [
+                            [11,2,'#cbd5e1'],[12,2,'#ffffff'],[13,2,'#cbd5e1'],
+                            [10,3,'#94a3b8'],[12,3,'#22d3ee'],[13,3,'#94a3b8'],
+                            [9,4,'#475569'],[11,4,'#cbd5e1'],[12,4,'#22d3ee'],
+                            [10,5,'#cbd5e1'],[13,5,'#64748b'],[8,6,'#f59e0b'],[9,6,'#22d3ee'],
+                            [7,7,'#92400e'],[6,8,'#b45309'],[5,9,'#92400e'],[4,10,'#b45309'],
+                            [3,11,'#78350f'],[4,11,'#b45309'],[3,12,'#b45309'],[5,12,'#92400e'],
+                            [4,13,'#92400e'],[5,13,'#78350f'],[2,13,'#cbd5e1'],[1,12,'#94a3b8']
+                        ];
+                        hookPts.forEach(([hx, hy, hc]) => p(hx, hy, hc));
+                    }
+                }
+                else if (id === IDS.GLIDER_WING) {
+                    if (x === 0 && y === 0) {
+                        // Spread cobalt-cyan & amber hang-glider wing silhouette
+                        for (let wx = 1; wx <= 14; wx++) {
+                            const topY = Math.round(4 + Math.abs(wx - 7.5) * 0.45);
+                            const botY = topY + 3;
+                            for (let wy = topY; wy <= botY; wy++) {
+                                if (wy === topY) p(wx, wy, '#22d3ee');
+                                else if (wx === 7 || wx === 8) p(wx, wy, '#f59e0b');
+                                else p(wx, wy, wy === botY ? '#0f172a' : '#1e3a5f');
+                            }
+                        }
+                        p(7, 10, '#92400e'); p(8, 10, '#92400e');
+                        p(7, 11, '#78350f'); p(8, 11, '#78350f');
+                    }
+                }
+                else if (id === IDS.TECTONIC_PICK_CHARGE) {
+                    if (x === 0 && y === 0) {
+                        for (let by = 4; by <= 12; by++) {
+                            for (let bx = 5; bx <= 10; bx++) {
+                                if (by === 4 || by === 12) p(bx, by, '#f59e0b');
+                                else if (bx === 5 || bx === 10) p(bx, by, '#0f172a');
+                                else p(bx, by, (by >= 7 && by <= 9 && (bx === 7 || bx === 8)) ? '#ffffff' : '#22d3ee');
+                            }
+                        }
+                        p(7, 3, '#cbd5e1'); p(8, 3, '#cbd5e1');
+                    }
+                }
+                else if (id === IDS.SULFUR) {
+                    if (x === 0 && y === 0) {
+                        const sPts = [
+                            [7,3,'#fef08a'],[8,3,'#fde047'],[6,4,'#fef08a'],[7,4,'#ffffff'],[8,4,'#eab308'],[9,4,'#eab308'],
+                            [5,5,'#fde047'],[6,5,'#fef08a'],[7,5,'#eab308'],[8,5,'#ca8a04'],[9,5,'#eab308'],[10,5,'#a16207'],
+                            [4,6,'#eab308'],[5,6,'#fde047'],[6,6,'#eab308'],[7,6,'#ca8a04'],[8,6,'#eab308'],[9,6,'#a16207'],[10,6,'#a16207'],[11,6,'#854d0e'],
+                            [5,7,'#ca8a04'],[6,7,'#eab308'],[7,7,'#a16207'],[8,7,'#ca8a04'],[9,7,'#854d0e'],[10,7,'#854d0e'],
+                            [5,8,'#a16207'],[6,8,'#ca8a04'],[7,8,'#854d0e'],[8,8,'#a16207'],[9,8,'#713f12'],
+                            [6,9,'#854d0e'],[7,9,'#713f12'],[8,9,'#713f12']
+                        ];
+                        sPts.forEach(([sx, sy, sc]) => p(sx, sy, sc));
+                    }
+                }
+                else if (id === IDS.SLIMEBALL) {
+                    if (x === 0 && y === 0) {
+                        for (let sy = 4; sy <= 11; sy++) {
+                            for (let sx = 4; sx <= 11; sx++) {
+                                const d = Math.hypot(sx - 7.5, sy - 7.5);
+                                if (d <= 4.1) {
+                                    if (d > 3.2) p(sx, sy, '#15803d');
+                                    else if (sx <= 6 && sy <= 6) p(sx, sy, '#dcfce7');
+                                    else p(sx, sy, (sx + sy) % 2 === 0 ? '#4ade80' : '#22c55e');
                                 }
                             }
                         }
                     }
-                    // Vinyl sheen reflection
-                    p(4, 3, '#52525b'); p(5, 3, '#71717a'); p(10, 12, '#52525b'); p(11, 12, '#71717a');
                 }
-                else if (id === IDS.KINETIC_SHEARS) {
-                    // Brass pivot bolt
-                    p(7, 8, '#f59e0b'); p(8, 8, '#fbbf24');
-                    // Handles
-                    p(4, 11, '#3b0764'); p(5, 10, '#3b0764'); p(4, 12, '#581c87'); p(5, 12, '#581c87');
-                    p(11, 11, '#3b0764'); p(10, 10, '#3b0764'); p(11, 12, '#581c87'); p(10, 12, '#581c87');
-                    // Left blade
-                    p(6, 7, '#7c3aed'); p(5, 6, '#9333ea'); p(5, 5, '#a855f7'); p(4, 4, '#c084fc'); p(4, 3, '#ffffff');
-                    p(7, 6, '#581c87'); p(6, 5, '#7c3aed'); p(5, 4, '#9333ea');
-                    // Right blade
-                    p(9, 7, '#7c3aed'); p(10, 6, '#9333ea'); p(10, 5, '#a855f7'); p(11, 4, '#c084fc'); p(11, 3, '#ffffff');
-                    p(8, 6, '#581c87'); p(9, 5, '#7c3aed'); p(10, 4, '#9333ea');
-                }
-                else if (id === IDS.GLOOM_SILK) {
-                    const silkPixels = [
-                        [5, 4, '#38bdf8'], [6, 4, '#c084fc'], [7, 4, '#7c3aed'], [8, 4, '#581c87'],
-                        [4, 5, '#c084fc'], [5, 5, '#ffffff'], [6, 5, '#a855f7'], [7, 5, '#7c3aed'], [8, 5, '#3b0764'],
-                        [4, 6, '#7c3aed'], [5, 6, '#a855f7'], [6, 6, '#c084fc'], [7, 6, '#e9d5ff'], [8, 6, '#7c3aed'], [9, 6, '#38bdf8'],
-                        [5, 7, '#581c87'], [6, 7, '#7c3aed'], [7, 7, '#a855f7'], [8, 7, '#c084fc'], [9, 7, '#7c3aed'], [10, 7, '#3b0764'],
-                        [6, 8, '#3b0764'], [7, 8, '#581c87'], [8, 8, '#7c3aed'], [9, 8, '#a855f7'], [10, 8, '#c084fc'], [11, 8, '#38bdf8'],
-                        [7, 9, '#3b0764'], [8, 9, '#7c3aed'], [9, 9, '#c084fc'], [10, 9, '#e9d5ff'], [11, 9, '#7c3aed'],
-                        [8, 10, '#581c87'], [9, 10, '#a855f7'], [10, 10, '#7c3aed'], [11, 10, '#3b0764'],
-                        [9, 11, '#3b0764'], [10, 11, '#581c87'], [11, 11, '#38bdf8']
-                    ];
-                    silkPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
-                }
-                else if (id === IDS.SHADOW_CARAPACE) {
-                    const platePixels = [
-                        [7, 2, '#38bdf8'], [8, 2, '#38bdf8'],
-                        [6, 3, '#c084fc'], [7, 3, '#7c3aed'], [8, 3, '#581c87'], [9, 3, '#38bdf8'],
-                        [5, 4, '#a855f7'], [6, 4, '#6b21a8'], [7, 4, '#1e102d'], [8, 4, '#1e102d'], [9, 4, '#581c87'], [10, 4, '#a855f7'],
-                        [4, 5, '#7c3aed'], [5, 5, '#1e102d'], [6, 5, '#090514'], [7, 5, '#38bdf8'], [8, 5, '#090514'], [9, 5, '#1e102d'], [10, 5, '#581c87'], [11, 5, '#7c3aed'],
-                        [3, 6, '#581c87'], [4, 6, '#1e102d'], [5, 6, '#090514'], [6, 6, '#a855f7'], [7, 6, '#090514'], [8, 6, '#090514'], [9, 6, '#1e102d'], [10, 6, '#3b0764'],
-                        [4, 7, '#3b0764'], [5, 7, '#1e102d'], [6, 7, '#090514'], [7, 7, '#090514'], [8, 7, '#38bdf8'], [9, 7, '#1e102d'], [10, 7, '#3b0764'],
-                        [5, 8, '#3b0764'], [6, 8, '#1e102d'], [7, 8, '#a855f7'], [8, 8, '#090514'], [9, 8, '#1e102d'], [10, 8, '#3b0764'],
-                        [5, 9, '#581c87'], [6, 9, '#1e102d'], [7, 9, '#090514'], [8, 9, '#090514'], [9, 9, '#3b0764'],
-                        [6, 10, '#3b0764'], [7, 10, '#1e102d'], [8, 10, '#38bdf8'], [9, 10, '#3b0764'],
-                        [7, 11, '#581c87'], [8, 11, '#3b0764'],
-                        [7, 12, '#3b0764']
-                    ];
-                    platePixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
-                }
-                else if (id === IDS.SHADOWFANG) {
-                    const fangPixels = [
-                        [2, 14, '#38bdf8'], [3, 14, '#c084fc'], [2, 13, '#c084fc'], [3, 13, '#581c87'],
-                        [3, 12, '#180e29'], [4, 12, '#581c87'], [4, 11, '#180e29'], [5, 11, '#7c3aed'],
-                        [3, 10, '#c084fc'], [4, 10, '#7c3aed'], [5, 10, '#3b0764'], [6, 10, '#7c3aed'], [7, 10, '#38bdf8'],
-                        [5, 9, '#581c87'], [6, 9, '#3b0764'],
-                        [5, 8, '#c084fc'], [6, 8, '#1e102d'], [7, 8, '#090514'], [8, 8, '#7c3aed'],
-                        [6, 7, '#38bdf8'], [7, 7, '#1e102d'], [8, 7, '#090514'], [9, 7, '#7c3aed'],
-                        [7, 6, '#ffffff'], [8, 6, '#38bdf8'], [9, 6, '#1e102d'], [10, 6, '#a855f7'],
-                        [8, 5, '#c084fc'], [9, 5, '#1e102d'], [10, 5, '#090514'], [11, 5, '#38bdf8'],
-                        [9, 4, '#38bdf8'], [10, 4, '#c084fc'], [11, 4, '#7c3aed'], [12, 4, '#ffffff'],
-                        [11, 3, '#c084fc'], [12, 3, '#38bdf8'], [13, 3, '#ffffff'],
-                        [12, 2, '#38bdf8'], [13, 2, '#ffffff']
-                    ];
-                    fangPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
-                }
-                else if (id === IDS.GLOOM_LANTERN) {
-                    const lanternPixels = [
-                        [7, 1, '#71717a'], [8, 1, '#71717a'],
-                        [6, 2, '#3f3f46'], [9, 2, '#3f3f46'],
-                        [7, 3, '#27272a'], [8, 3, '#27272a'],
-                        [5, 4, '#18181b'], [6, 4, '#3f3f46'], [7, 4, '#52525b'], [8, 4, '#52525b'], [9, 4, '#3f3f46'], [10, 4, '#18181b'],
-                        [4, 5, '#18181b'], [5, 5, '#3f3f46'], [6, 5, '#27272a'], [7, 5, '#27272a'], [8, 5, '#27272a'], [9, 5, '#27272a'], [10, 5, '#3f3f46'], [11, 5, '#18181b'],
-                        [4, 6, '#27272a'], [5, 6, '#18181b'], [6, 6, '#3b0764'], [7, 6, '#c084fc'], [8, 6, '#c084fc'], [9, 6, '#3b0764'], [10, 6, '#18181b'], [11, 6, '#27272a'],
-                        [4, 7, '#3f3f46'], [5, 7, '#3b0764'], [6, 7, '#a855f7'], [7, 7, '#ffffff'], [8, 7, '#ffffff'], [9, 7, '#a855f7'], [10, 7, '#3b0764'], [11, 7, '#3f3f46'],
-                        [4, 8, '#3f3f46'], [5, 8, '#581c87'], [6, 8, '#c084fc'], [7, 8, '#ffffff'], [8, 8, '#38bdf8'], [9, 8, '#c084fc'], [10, 8, '#581c87'], [11, 8, '#3f3f46'],
-                        [4, 9, '#27272a'], [5, 9, '#3b0764'], [6, 9, '#7c3aed'], [7, 9, '#a855f7'], [8, 9, '#a855f7'], [9, 9, '#7c3aed'], [10, 9, '#3b0764'], [11, 9, '#27272a'],
-                        [4, 10, '#18181b'], [5, 10, '#18181b'], [6, 10, '#3b0764'], [7, 10, '#581c87'], [8, 10, '#581c87'], [9, 10, '#3b0764'], [10, 10, '#18181b'], [11, 10, '#18181b'],
-                        [4, 11, '#27272a'], [5, 11, '#3f3f46'], [6, 11, '#27272a'], [7, 11, '#27272a'], [8, 11, '#27272a'], [9, 11, '#27272a'], [10, 11, '#3f3f46'], [11, 11, '#27272a'],
-                        [3, 12, '#18181b'], [4, 12, '#3f3f46'], [5, 12, '#52525b'], [6, 12, '#3f3f46'], [7, 12, '#3f3f46'], [8, 12, '#3f3f46'], [9, 12, '#3f3f46'], [10, 12, '#52525b'], [11, 12, '#3f3f46'], [12, 12, '#18181b'],
-                        [4, 13, '#18181b'], [5, 13, '#27272a'], [6, 13, '#27272a'], [7, 13, '#27272a'], [8, 13, '#27272a'], [9, 13, '#27272a'], [10, 13, '#27272a'], [11, 13, '#18181b']
-                    ];
-                    lanternPixels.forEach(([sx, sy, scol]) => p(sx, sy, scol));
+                else if (id === IDS.POTION_SPEED || id === IDS.POTION_HASTE || id === IDS.POTION_FIRERES || id === IDS.POTION_NIGHTVISION || id === IDS.POTION_REGEN) {
+                    if (x === 0 && y === 0) {
+                        const liqColor = id === IDS.POTION_SPEED ? '#38bdf8'
+                                       : id === IDS.POTION_HASTE ? '#fbbf24'
+                                       : id === IDS.POTION_FIRERES ? '#fb923c'
+                                       : id === IDS.POTION_NIGHTVISION ? '#a3e635'
+                                       : '#f472b6';
+                        const liqDark = id === IDS.POTION_SPEED ? '#0284c7'
+                                      : id === IDS.POTION_HASTE ? '#d97706'
+                                      : id === IDS.POTION_FIRERES ? '#ea580c'
+                                      : id === IDS.POTION_NIGHTVISION ? '#4d7c0f'
+                                      : '#db2777';
+                        // Cork
+                        for (let cx = 6; cx <= 9; cx++) { p(cx, 2, '#92400e'); p(cx, 3, '#b45309'); }
+                        // Glass neck & rim
+                        p(5, 4, '#cbd5e1'); p(6, 4, '#e2e8f0'); p(9, 4, '#e2e8f0'); p(10, 4, '#cbd5e1');
+                        p(6, 5, '#cbd5e1'); p(7, 5, '#94a3b8'); p(8, 5, '#94a3b8'); p(9, 5, '#cbd5e1');
+                        p(6, 6, '#e2e8f0'); p(7, 6, '#cbd5e1'); p(8, 6, '#cbd5e1'); p(9, 6, '#e2e8f0');
+                        // Flask bulb
+                        for (let py = 7; py <= 13; py++) {
+                            const half = py === 7 ? 3 : (py <= 11 ? 4 : (py === 12 ? 3 : 2));
+                            for (let px = 8 - half; px <= 7 + half; px++) {
+                                const edge = (px === 8 - half || px === 7 + half || py === 13);
+                                if (edge) p(px, py, '#94a3b8');
+                                else if (py === 8) p(px, py, '#e2e8f0');
+                                else if (px === 5 && py === 10) p(px, py, '#ffffff');
+                                else p(px, py, (py >= 11 || px >= 9) ? liqDark : liqColor);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2105,10 +2470,47 @@ import {
                 p(vx, vy, pal[vType]);
             }
         }
-        tempCanvas.src = tempCanvas.toDataURL ? tempCanvas.toDataURL() : '';
+        attachLazySrc(tempCanvas);
         textures[id] = tempCanvas;
     }
-    Object.values(IDS).forEach(id => { if (id !== IDS.AIR) generateTexture(id); });
+    const generatedIds = new Set();
+    Object.values(IDS).forEach(id => {
+        if (id !== IDS.AIR && !generatedIds.has(id)) {
+            generatedIds.add(id);
+            generateTexture(id);
+        }
+    });
+
+    export function buildTileAtlas() {
+        if (typeof document === 'undefined') return null;
+        const ids = [];
+        for (const k in textures) {
+            const numId = Number(k);
+            if (Number.isInteger(numId) && numId > 0 && numId < 512 && textures[k]) {
+                ids.push(numId);
+            }
+        }
+        if (ids.length === 0) return null;
+        const cols = 16;
+        const rows = Math.ceil(ids.length / cols);
+        if (!tileAtlasCanvas) tileAtlasCanvas = document.createElement('canvas');
+        tileAtlasCanvas.width = cols * 16;
+        tileAtlasCanvas.height = rows * 16;
+        const actx = tileAtlasCanvas.getContext('2d');
+        actx.imageSmoothingEnabled = false;
+        tileAtlasX.fill(-1);
+        tileAtlasY.fill(-1);
+        for (let i = 0; i < ids.length; i++) {
+            const id = ids[i];
+            const sx = (i % cols) * 16;
+            const sy = Math.floor(i / cols) * 16;
+            actx.drawImage(textures[id], sx, sy, 16, 16);
+            tileAtlasX[id] = sx;
+            tileAtlasY[id] = sy;
+        }
+        return tileAtlasCanvas;
+    }
+    buildTileAtlas();
 
     // Pre-rendered subterranean cavern wall backdrop textures
     export const cachedCavernWallStone = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -2134,7 +2536,7 @@ import {
     initCavernWallTextures();
 
     export const largeChestTexture = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-    export const largeChestImage = typeof Image !== 'undefined' ? new Image() : (largeChestTexture || {});
+    export const largeChestImage = largeChestTexture || (typeof Image !== 'undefined' ? new Image() : {});
     if (largeChestTexture) {
         largeChestTexture.width = 32; largeChestTexture.height = 16;
         const largeChestCtx = largeChestTexture.getContext('2d');
@@ -2152,13 +2554,7 @@ import {
             }
         }
         largeChestTexture.complete = true;
-        if (largeChestTexture.toDataURL) {
-            const dataUrl = largeChestTexture.toDataURL();
-            largeChestTexture.src = dataUrl;
-            if (typeof Image !== 'undefined' && largeChestImage instanceof Image) {
-                largeChestImage.src = dataUrl;
-            }
-        }
+        attachLazySrc(largeChestTexture);
     }
 
     export const furnaceLitTexture = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -2203,7 +2599,7 @@ import {
                 }
             }
         }
-        furnaceLitTexture.src = furnaceLitTexture.toDataURL ? furnaceLitTexture.toDataURL() : '';
+        attachLazySrc(furnaceLitTexture);
         textures.furnace_lit = furnaceLitTexture;
     }
 
@@ -2245,6 +2641,34 @@ import {
         if ([IDS.DOOR, IDS.DOOR_TOP, IDS.DOOR_OPEN, IDS.DOOR_OPEN_TOP].includes(id)) return '#9e6b3d';
         if ([IDS.JUNGLE_DOOR, IDS.JUNGLE_DOOR_TOP, IDS.JUNGLE_DOOR_OPEN, IDS.JUNGLE_DOOR_OPEN_TOP].includes(id)) return '#8d5d36';
         if (id === IDS.WOOL) return '#f5f5f5';
+        if (id === IDS.TECTONIC_FORGE) return '#22d3ee';
+        if (id === IDS.BASALT) return '#2c2e38';
+        if (id === IDS.MAGMA_BLOCK) return '#ea580c';
+        if (id === IDS.SULFUR_ORE) return '#eab308';
+        if (id === IDS.ASH_BLOCK) return '#52525b';
+        if (id === IDS.SAKURA_LOG) return '#4a2e38';
+        if (id === IDS.SAKURA_LEAVES) return '#f472b6';
+        if (id === IDS.SAKURA_SAPLING || id === IDS.PETAL_CARPET) return '#f9a8d4';
+        if (id === IDS.SAKURA_PLANKS) return '#d896b0';
+        if (id === IDS.MUD) return '#3d2e24';
+        if (id === IDS.MANGROVE_LOG) return '#57422a';
+        if (id === IDS.MANGROVE_LEAVES || id === IDS.LILY_PAD) return '#4d7c0f';
+        if (id === IDS.MANGROVE_PLANKS) return '#8a5a3c';
+        if (id === IDS.CATTAIL || id === IDS.MANGROVE_SAPLING) return '#65a30d';
+        if (id === IDS.TERRACOTTA) return '#b45309';
+        if (id === IDS.RED_SAND) return '#ea580c';
+        if (id === IDS.MESA_CACTUS) return '#65a30d';
+        if (id === IDS.MYCELIUM) return '#7e698f';
+        if (id === IDS.GIANT_MUSHROOM_RED) return '#dc2626';
+        if (id === IDS.GIANT_MUSHROOM_BROWN) return '#854d0e';
+        if (id === IDS.GLOW_SPORE_CAP) return '#c084fc';
+        if (id === IDS.MUSHROOM_STEM) return '#e7e5e4';
+        if (id === IDS.PRISM_CRYSTAL) return '#38bdf8';
+        if (id === IDS.GLOW_MOSS) return '#2dd4bf';
+        if (id === IDS.WAYPOINT_BEACON) return '#fbbf24';
+        if (id === IDS.LANTERN) return '#fde047';
+        if (id === IDS.SLIME_BLOCK) return '#4ade80';
+        if (id === IDS.GLOOM_LANTERN) return '#a855f7';
         return '#7d7d7d'; 
     }
 
@@ -2252,6 +2676,10 @@ import {
 // Global Window Registration for cross-module compatibility
 if (typeof window !== 'undefined') {
     window.textures = textures;
+    window.tileAtlasCanvas = tileAtlasCanvas;
+    window.tileAtlasX = tileAtlasX;
+    window.tileAtlasY = tileAtlasY;
+    window.buildTileAtlas = buildTileAtlas;
     window.COBBLESTONE_MAP = COBBLESTONE_MAP;
     window.getCobblestonePixel = getCobblestonePixel;
     window.NUM_FLUID_FRAMES = NUM_FLUID_FRAMES;

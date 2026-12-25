@@ -15,7 +15,7 @@ import {
 } from '../core/state.js';
 
 import {
-    isSolidWorldBlock, getWorldSurfaceY, 
+    isSolidWorldBlock, getWorldSurfaceY, isWater, isLava
 } from './blockhelper.js';
 
 import {
@@ -71,7 +71,7 @@ export function isNearTorch(gx, gy, radius = 7) {
         if (!curWorld[x]) continue;
         for (let y = minY; y <= maxY; y++) {
             const b = curWorld[x][y];
-            if (b === IDS.TORCH || b === IDS.FURNACE || b === IDS.GLOOM_LANTERN) {
+            if (b === IDS.TORCH || b === IDS.FURNACE || b === IDS.GLOOM_LANTERN || b === IDS.LANTERN) {
                 if (Math.hypot(gx - x, gy - y) <= radius) return true;
             }
         }
@@ -102,14 +102,18 @@ export function hasDirectSkyAccess(gx, gy, ignoreTranslucent = true) {
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     if (!curWorld) return true;
     const nonSunlightBlocking = new Set([
-        IDS.AIR, IDS.TORCH, IDS.SAPLING, IDS.JUNGLE_SAPLING,
+        IDS.AIR, IDS.TORCH, IDS.LANTERN, IDS.GLOOM_LANTERN,
+        IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING,
         IDS.FLOWER_RED, IDS.FLOWER_YELLOW, IDS.FERN, IDS.SHORT_GRASS,
-        IDS.TALL_GRASS, IDS.VINES, IDS.GLASS
+        IDS.TALL_GRASS, IDS.PETAL_CARPET, IDS.LILY_PAD, IDS.CATTAIL, IDS.GLOW_MOSS,
+        IDS.VINES, IDS.GLASS
     ]);
     if (ignoreTranslucent) {
         nonSunlightBlocking.add(IDS.LEAVES);
         nonSunlightBlocking.add(IDS.PINE_LEAVES);
         nonSunlightBlocking.add(IDS.JUNGLE_LEAVES);
+        nonSunlightBlocking.add(IDS.SAKURA_LEAVES);
+        nonSunlightBlocking.add(IDS.MANGROVE_LEAVES);
         nonSunlightBlocking.add(IDS.BAMBOO);
     }
     for (let y = gy; y >= 0; y--) {
@@ -137,6 +141,9 @@ export function spawnAnimals(count = 1, nearPlayerBias = 0.35) {
     const PigClass = getEntityClass('Pig');
     const CowClass = getEntityClass('Cow');
     const ChickenClass = getEntityClass('Chicken');
+    const SakuraFoxClass = getEntityClass('SakuraFox');
+    const SwampFrogClass = getEntityClass('SwampFrog');
+    const MooshroomClass = getEntityClass('Mooshroom');
 
     let maxAnimals = getMaxAnimals();
     let currentAnimals = AnimalClass ? curEntities.filter(e => e instanceof AnimalClass).length : 0;
@@ -150,8 +157,18 @@ export function spawnAnimals(count = 1, nearPlayerBias = 0.35) {
     }
     if (activePlayers.length === 0) return;
 
-    const validGround = new Set([IDS.GRASS, IDS.SNOW, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.DIRT, IDS.JUNGLE_LEAVES, IDS.LEAVES]);
-    const nonSolid = new Set([IDS.AIR, IDS.TORCH, IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FLOWER_RED, IDS.FLOWER_YELLOW, IDS.DOOR_OPEN, IDS.DOOR_OPEN_TOP, IDS.BAMBOO, IDS.FERN, IDS.VINES]);
+    const validGround = new Set([
+        IDS.GRASS, IDS.SNOW, IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.DIRT,
+        IDS.JUNGLE_LEAVES, IDS.LEAVES, IDS.SAKURA_LEAVES, IDS.MANGROVE_LEAVES,
+        IDS.PETAL_CARPET, IDS.MUD, IDS.LILY_PAD, IDS.MYCELIUM, IDS.RED_SAND, IDS.TERRACOTTA
+    ]);
+    const nonSolid = new Set([
+        IDS.AIR, IDS.TORCH, IDS.LANTERN, IDS.GLOOM_LANTERN,
+        IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING,
+        IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FLOWER_RED, IDS.FLOWER_YELLOW,
+        IDS.PETAL_CARPET, IDS.LILY_PAD, IDS.CATTAIL, IDS.GLOW_MOSS,
+        IDS.DOOR_OPEN, IDS.DOOR_OPEN_TOP, IDS.BAMBOO, IDS.FERN, IDS.VINES
+    ]);
 
     for (let i = 0; i < count && currentAnimals < maxAnimals; i++) {
         let chosenPlayer = activePlayers[Math.floor(Math.random() * activePlayers.length)];
@@ -161,6 +178,9 @@ export function spawnAnimals(count = 1, nearPlayerBias = 0.35) {
         let spawnX = chosenPlayer.x + side * offsetTiles * TILE_SIZE;
         let gx = Math.floor(spawnX / TILE_SIZE);
         if (gx < 5 || gx >= WORLD_WIDTH - 5) continue;
+
+        const candBiome = typeof getActiveBiomeAt === 'function' ? getActiveBiomeAt(gx) : 'plains';
+        if (candBiome === 'volcano') continue; // Volcanic caldera ash/lava surface has no passive wildlife
 
         let gy = curHeights ? curHeights[gx] : undefined;
         if (gy === undefined || gy < 2 || gy >= WORLD_HEIGHT - 3) {
@@ -174,30 +194,38 @@ export function spawnAnimals(count = 1, nearPlayerBias = 0.35) {
         let torsoBlock = curWorld[gx]?.[gy - 1];
 
         let hasFluidNearby = false;
+        const allowMarshWater = (candBiome === 'swamp');
         for (let ox = -3; ox <= 3; ox++) {
             const tgx = gx + ox;
             if (tgx < 0 || tgx >= WORLD_WIDTH) continue;
             for (let oy = -2; oy <= 2; oy++) {
                 const tgy = gy + oy;
-                if (isWater(tgx, tgy) || isLava(tgx, tgy) || getFluid(tgx, tgy)) {
-                    hasFluidNearby = true;
-                    break;
-                }
+                if (isLava(tgx, tgy)) { hasFluidNearby = true; break; }
+                const fl = getFluid(tgx, tgy);
+                if (fl && fl.type === IDS.LAVA) { hasFluidNearby = true; break; }
+                if (!allowMarshWater && (isWater(tgx, tgy) || fl)) { hasFluidNearby = true; break; }
+                if (allowMarshWater && ox === 0 && oy <= 0 && (isWater(tgx, tgy) || fl)) { hasFluidNearby = true; break; }
             }
             if (hasFluidNearby) break;
         }
         if (hasFluidNearby) continue;
 
-        if (groundBlock !== undefined && validGround.has(groundBlock) && 
-            headBlock !== undefined && nonSolid.has(headBlock) && 
+        if (groundBlock !== undefined && validGround.has(groundBlock) &&
+            headBlock !== undefined && nonSolid.has(headBlock) &&
             torsoBlock !== undefined && nonSolid.has(torsoBlock)) {
-            
-            const isJungle = typeof getActiveBiomeAt === 'function' && getActiveBiomeAt(gx) === 'jungle';
-            const isVillage = typeof getActiveBiomeAt === 'function' && getActiveBiomeAt(gx) === 'village';
+
+            const isJungle = candBiome === 'jungle';
+            const isVillage = candBiome === 'village';
             let currentPigeons = PigeonClass ? curEntities.filter(e => e instanceof PigeonClass).length : 0;
             let targetPigeons = Math.round(maxAnimals * 0.28);
             let animalType;
-            if (isVillage && Math.random() < 0.60) {
+            if (candBiome === 'fungal' && MooshroomClass && Math.random() < 0.82) {
+                animalType = 'Mooshroom';
+            } else if (candBiome === 'sakura' && SakuraFoxClass && Math.random() < 0.72) {
+                animalType = 'SakuraFox';
+            } else if (candBiome === 'swamp' && SwampFrogClass && Math.random() < 0.78) {
+                animalType = 'SwampFrog';
+            } else if (isVillage && Math.random() < 0.60) {
                 animalType = 'Cat';
             } else if (isJungle && Math.random() < 0.65) {
                 animalType = 'Parrot';
@@ -216,8 +244,11 @@ export function spawnAnimals(count = 1, nearPlayerBias = 0.35) {
                 else animalType = 'Chicken';
             }
             let spawnWorldY = (gy - 2) * TILE_SIZE;
-            
-            if (animalType === 'Sheep' && SheepClass) curEntities.push(new SheepClass(spawnX, spawnWorldY));
+
+            if (animalType === 'SakuraFox' && SakuraFoxClass) curEntities.push(new SakuraFoxClass(spawnX, spawnWorldY));
+            else if (animalType === 'SwampFrog' && SwampFrogClass) curEntities.push(new SwampFrogClass(spawnX, spawnWorldY));
+            else if (animalType === 'Mooshroom' && MooshroomClass) curEntities.push(new MooshroomClass(spawnX, spawnWorldY));
+            else if (animalType === 'Sheep' && SheepClass) curEntities.push(new SheepClass(spawnX, spawnWorldY));
             else if (animalType === 'Pig' && PigClass) curEntities.push(new PigClass(spawnX, spawnWorldY));
             else if (animalType === 'Cow' && CowClass) curEntities.push(new CowClass(spawnX, spawnWorldY));
             else if (animalType === 'Chicken' && ChickenClass) curEntities.push(new ChickenClass(spawnX, spawnWorldY));
@@ -260,7 +291,10 @@ export function spawnAnimals(count = 1, nearPlayerBias = 0.35) {
                         !getFluid(hgx, hgy) && !getFluid(hgx, hgy - 1) && !getFluid(hgx, hgy - 2)) {
                         let hSpawnX = hgx * TILE_SIZE;
                         let hSpawnY = (hgy - 2) * TILE_SIZE;
-                        if (animalType === 'Sheep' && SheepClass) curEntities.push(new SheepClass(hSpawnX, hSpawnY));
+                        if (animalType === 'Mooshroom' && MooshroomClass) curEntities.push(new MooshroomClass(hSpawnX, hSpawnY));
+                        else if (animalType === 'SakuraFox' && SakuraFoxClass) curEntities.push(new SakuraFoxClass(hSpawnX, hSpawnY));
+                        else if (animalType === 'SwampFrog' && SwampFrogClass) curEntities.push(new SwampFrogClass(hSpawnX, hSpawnY));
+                        else if (animalType === 'Sheep' && SheepClass) curEntities.push(new SheepClass(hSpawnX, hSpawnY));
                         else if (animalType === 'Pig' && PigClass) curEntities.push(new PigClass(hSpawnX, hSpawnY));
                         else if (animalType === 'Cow' && CowClass) curEntities.push(new CowClass(hSpawnX, hSpawnY));
                         else if (ChickenClass) curEntities.push(new ChickenClass(hSpawnX, hSpawnY));
@@ -286,9 +320,25 @@ export function spawnMobs(forcePassive = false) {
     const CreeperClass = getEntityClass('Creeper');
     const ScorpionClass = getEntityClass('Scorpion');
     const GloomstalkerClass = getEntityClass('Gloomstalker');
+    const MagmaBeetleClass = getEntityClass('MagmaBeetle');
+    const ObsidianBruteClass = getEntityClass('ObsidianBrute');
+    const BogSlimeClass = getEntityClass('BogSlime');
+    const CanyonViperClass = getEntityClass('CanyonViper');
     const PClass = getParticleClass();
     const FTClass = getFloatingTextClass();
     const sndFn = getPlaySoundFn();
+
+    const isHostileEntity = (e) => !!(e && (
+        e.isHostile ||
+        (ZombieClass && e instanceof ZombieClass) ||
+        (CreeperClass && e instanceof CreeperClass) ||
+        (ScorpionClass && e instanceof ScorpionClass) ||
+        (GloomstalkerClass && e instanceof GloomstalkerClass) ||
+        (MagmaBeetleClass && e instanceof MagmaBeetleClass) ||
+        (ObsidianBruteClass && e instanceof ObsidianBruteClass) ||
+        (BogSlimeClass && e instanceof BogSlimeClass) ||
+        (CanyonViperClass && e instanceof CanyonViperClass)
+    ));
 
     let diff = DIFFICULTIES[currentDifficulty] || DIFFICULTIES.normal;
     if (diff.mobSpawn <= 0) {
@@ -307,13 +357,18 @@ export function spawnMobs(forcePassive = false) {
         });
     }
 
-    // 1. Despawn burning mobs in daytime and distant hostile mobs
-    setEngineEntities(curEntities.filter(e => {
-        if (AtlasExplorerClass && e instanceof AtlasExplorerClass) return !e.isDeparted;
-        const isHostile = (ZombieClass && e instanceof ZombieClass) ||
-                          (CreeperClass && e instanceof CreeperClass) ||
-                          (ScorpionClass && e instanceof ScorpionClass) ||
-                          (GloomstalkerClass && e instanceof GloomstalkerClass);
+    // 1. Single-pass cleanup of sunlit undead/stalkers and far-off hostile mobs
+    const filteredEntities = [];
+    let hostileCount = 0;
+    let activeGloomstalkers = 0;
+    for (let i = 0; i < curEntities.length; i++) {
+        const e = curEntities[i];
+        if (!e) continue;
+        if (AtlasExplorerClass && e instanceof AtlasExplorerClass) {
+            if (!e.isDeparted) filteredEntities.push(e);
+            continue;
+        }
+        const isHostile = isHostileEntity(e);
         if (isHostile) {
             if (isDay && ((ZombieClass && e instanceof ZombieClass) || (GloomstalkerClass && e instanceof GloomstalkerClass))) {
                 let headGx = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor((e.x + e.width / 2) / TILE_SIZE)));
@@ -329,16 +384,21 @@ export function spawnMobs(forcePassive = false) {
                             }
                         }
                     }
-                    if (e.health <= 0) return false;
+                    if (e.health <= 0) continue;
                 }
             }
-            let isNearAnyPlayer = activePlayerPositions.some(p => {
-                return Math.abs(e.x - p.x) < 45 * TILE_SIZE && Math.abs(e.y - p.y) < 32 * TILE_SIZE;
-            });
-            if (!isNearAnyPlayer) return false;
+            const isNearAnyPlayer = activePlayerPositions.some(p =>
+                Math.abs(e.x - p.x) < 45 * TILE_SIZE && Math.abs(e.y - p.y) < 32 * TILE_SIZE
+            );
+            if (!isNearAnyPlayer) continue;
         }
-        return e.health > 0;
-    }));
+        if (e.health > 0) {
+            filteredEntities.push(e);
+            if (isHostile) hostileCount++;
+            if (GloomstalkerClass && e instanceof GloomstalkerClass) activeGloomstalkers++;
+        }
+    }
+    setEngineEntities(filteredEntities);
 
     if (forcePassive) {
         spawnAnimals(2, 0.35);
@@ -347,12 +407,16 @@ export function spawnMobs(forcePassive = false) {
 
     if (diff.mobSpawn <= 0) return;
 
-    let anyPlayerInCave = activePlayerPositions.some(p => {
+    const anyPlayerInCave = activePlayerPositions.some(p => {
         let gx = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor((p.x + 12) / TILE_SIZE)));
         let gy = Math.floor((p.y + 40) / TILE_SIZE);
         let surfY = getWorldSurfaceY(gx);
         const caveOp = (typeof window !== 'undefined' && typeof window.caveSkyOpacity !== 'undefined') ? window.caveSkyOpacity : 0;
         return gy > surfY + CAVE_SKY_START_TILES && caveOp > 0.2;
+    });
+    const anyPlayerInVolcano = activePlayerPositions.some(p => {
+        const gx = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor((p.x + 12) / TILE_SIZE)));
+        return typeof getActiveBiomeAt === 'function' && getActiveBiomeAt(gx) === 'volcano';
     });
 
     let spawnInterval = 40;
@@ -368,18 +432,12 @@ export function spawnMobs(forcePassive = false) {
 
     if (frameCount % spawnInterval !== 0) return;
 
-    if (!isNight && !anyPlayerInCave && Math.random() < 0.65) {
+    if (!isNight && !anyPlayerInCave && !anyPlayerInVolcano && Math.random() < 0.65) {
         return;
     }
 
     const dayMultiplier = getDayDifficultyMultiplier();
-    const updatedEntities = (typeof entities !== 'undefined' && entities) ? entities : (typeof window !== 'undefined' ? window.entities : []);
-    const hostileEntities = updatedEntities.filter(e => 
-        (ZombieClass && e instanceof ZombieClass) ||
-        (CreeperClass && e instanceof CreeperClass) ||
-        (ScorpionClass && e instanceof ScorpionClass) ||
-        (GloomstalkerClass && e instanceof GloomstalkerClass)
-    );
+    const updatedEntities = filteredEntities;
     
     let maxHostiles = 16;
     let spawnChance = 0.45;
@@ -415,7 +473,7 @@ export function spawnMobs(forcePassive = false) {
         }
     }
 
-    if (hostileEntities.length >= maxHostiles || Math.random() >= spawnChance) {
+    if (hostileCount >= maxHostiles || Math.random() >= spawnChance) {
         return;
     }
 
@@ -426,7 +484,7 @@ export function spawnMobs(forcePassive = false) {
     const caveOp = (typeof window !== 'undefined' && typeof window.caveSkyOpacity !== 'undefined') ? window.caveSkyOpacity : 0;
     let isPlayerInCave = pGy > pSurfY + CAVE_SKY_START_TILES && caveOp > 0.2;
 
-    let tryCave = isPlayerInCave || isDay || Math.random() < 0.50;
+    let tryCave = isPlayerInCave || (isDay && !anyPlayerInVolcano) || Math.random() < 0.45;
     let spawnSide = Math.random() > 0.5 ? 1 : -1;
 
     const isFluidAt = (gx, gy) => {
@@ -517,20 +575,16 @@ export function spawnMobs(forcePassive = false) {
         }
 
         if (foundX > 0 && foundY > 0) {
-            const isDesert = (typeof getActiveBiomeAt === 'function' && getActiveBiomeAt(foundX) === 'desert');
+            const caveBiome = (typeof getActiveBiomeAt === 'function') ? getActiveBiomeAt(foundX) : 'plains';
+            const isDesert = caveBiome === 'desert';
             const candSurfY = getWorldSurfaceY(foundX);
             const isDeepCavern = foundY >= (candSurfY + 16) && foundY >= 48;
+            const floorTile = curWorld[foundX]?.[foundY + 1];
+            const isVolcanicZone = caveBiome === 'volcano' || floorTile === IDS.BASALT || floorTile === IDS.MAGMA_BLOCK;
             const maxGloomstalkers = (currentDifficulty === 'hard' || currentDifficulty === 'hardcore') ? 2 : 1;
-            const activeGloomstalkers = GloomstalkerClass ? updatedEntities.filter(e => e instanceof GloomstalkerClass).length : 0;
 
             for (let k = 0; k < packSize; k++) {
-                const curHostiles = updatedEntities.filter(e => 
-                    (ZombieClass && e instanceof ZombieClass) ||
-                    (CreeperClass && e instanceof CreeperClass) ||
-                    (ScorpionClass && e instanceof ScorpionClass) ||
-                    (GloomstalkerClass && e instanceof GloomstalkerClass)
-                );
-                if (curHostiles.length >= maxHostiles) break;
+                if (hostileCount >= maxHostiles) break;
                 let mobX = foundX * TILE_SIZE + (k * 16 * (Math.random() > 0.5 ? 1 : -1));
                 let mobGx = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(mobX / TILE_SIZE)));
                 let mobY = (foundY - 1) * TILE_SIZE;
@@ -543,32 +597,57 @@ export function spawnMobs(forcePassive = false) {
                         let gs = new GloomstalkerClass(mobX, spawnClinging ? (foundY - 2) * TILE_SIZE : mobY);
                         if (spawnClinging) gs.isCeilingClinging = true;
                         updatedEntities.push(gs);
+                        hostileCount++;
+                        activeGloomstalkers++;
                     }
                     continue;
                 }
 
                 let roll = Math.random();
-                if (isDesert) {
-                    if (roll < 0.38 && ScorpionClass) {
-                        updatedEntities.push(new ScorpionClass(mobX, mobY));
+                if (isVolcanicZone) {
+                    if (roll < 0.58 && MagmaBeetleClass) {
+                        updatedEntities.push(new MagmaBeetleClass(mobX, mobY));
+                        hostileCount++;
+                    } else if (roll < 0.85 && ObsidianBruteClass) {
+                        updatedEntities.push(new ObsidianBruteClass(mobX, (foundY - 2) * TILE_SIZE));
+                        hostileCount++;
+                    } else if (CreeperClass) {
+                        updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
+                    }
+                } else if (isDesert || caveBiome === 'mesa') {
+                    if (roll < 0.36 && (caveBiome === 'mesa' ? CanyonViperClass : ScorpionClass)) {
+                        updatedEntities.push(caveBiome === 'mesa' ? new CanyonViperClass(mobX, mobY) : new ScorpionClass(mobX, mobY));
+                        hostileCount++;
                     } else if (roll < 0.45 && isDeepCavern && activeGloomstalkers < maxGloomstalkers && GloomstalkerClass) {
                         let gs = new GloomstalkerClass(mobX, spawnClinging ? (foundY - 2) * TILE_SIZE : mobY);
                         if (spawnClinging) gs.isCeilingClinging = true;
                         updatedEntities.push(gs);
+                        hostileCount++;
+                        activeGloomstalkers++;
                     } else if (roll < 0.72 && CreeperClass) {
                         updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
                     } else if (ZombieClass) {
                         updatedEntities.push(new ZombieClass(mobX, mobY));
+                        hostileCount++;
                     }
+                } else if (caveBiome === 'swamp' && roll < 0.38 && BogSlimeClass) {
+                    updatedEntities.push(new BogSlimeClass(mobX, mobY));
+                    hostileCount++;
                 } else {
                     if (roll < 0.07 && isDeepCavern && activeGloomstalkers < maxGloomstalkers && GloomstalkerClass) {
                         let gs = new GloomstalkerClass(mobX, spawnClinging ? (foundY - 2) * TILE_SIZE : mobY);
                         if (spawnClinging) gs.isCeilingClinging = true;
                         updatedEntities.push(gs);
+                        hostileCount++;
+                        activeGloomstalkers++;
                     } else if (roll < 0.40 && CreeperClass) {
                         updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
                     } else if (ZombieClass) {
                         updatedEntities.push(new ZombieClass(mobX, mobY));
+                        hostileCount++;
                     }
                 }
             }
@@ -576,7 +655,7 @@ export function spawnMobs(forcePassive = false) {
         }
     }
 
-    if (isNight) {
+    if (isNight || anyPlayerInVolcano) {
         let foundX = -1;
         let foundY = -1;
         for (let attempt = 0; attempt < 35; attempt++) {
@@ -586,6 +665,12 @@ export function spawnMobs(forcePassive = false) {
                 spawnSide = -spawnSide;
                 continue;
             }
+            const candBiome = (typeof getActiveBiomeAt === 'function') ? getActiveBiomeAt(candX) : 'plains';
+            // Giant Mushroom Island has a safe surface (zero hostile surface spawns!)
+            if (candBiome === 'fungal') continue;
+            // During daytime, only volcanic caldera surface spawns thermal mobs
+            if (!isNight && candBiome !== 'volcano') continue;
+
             let surfY = getWorldSurfaceY(candX);
             if (surfY <= 0 || surfY >= WORLD_HEIGHT - 3) continue;
 
@@ -607,18 +692,12 @@ export function spawnMobs(forcePassive = false) {
         }
 
         if (foundX > 0 && foundY > 0) {
-            const isDesert = (typeof getActiveBiomeAt === 'function' && getActiveBiomeAt(foundX) === 'desert');
+            const candBiome = (typeof getActiveBiomeAt === 'function') ? getActiveBiomeAt(foundX) : 'plains';
+            if (candBiome === 'fungal') return;
             const maxGloomstalkers = (currentDifficulty === 'hard' || currentDifficulty === 'hardcore') ? 2 : 1;
-            const activeGloomstalkers = GloomstalkerClass ? updatedEntities.filter(e => e instanceof GloomstalkerClass).length : 0;
 
             for (let k = 0; k < packSize; k++) {
-                const curHostiles = updatedEntities.filter(e => 
-                    (ZombieClass && e instanceof ZombieClass) ||
-                    (CreeperClass && e instanceof CreeperClass) ||
-                    (ScorpionClass && e instanceof ScorpionClass) ||
-                    (GloomstalkerClass && e instanceof GloomstalkerClass)
-                );
-                if (curHostiles.length >= maxHostiles) break;
+                if (hostileCount >= maxHostiles) break;
                 let mobX = foundX * TILE_SIZE + (k * 16 * (Math.random() > 0.5 ? 1 : -1));
                 let mobGx = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(mobX / TILE_SIZE)));
                 let mobY = (foundY - 2) * TILE_SIZE;
@@ -627,30 +706,77 @@ export function spawnMobs(forcePassive = false) {
 
                 const mobNearTorch = isNearTorch(mobGx, foundY - 1, 7);
                 if (mobNearTorch) {
-                    if (activeGloomstalkers < maxGloomstalkers && Math.random() < 0.015 && GloomstalkerClass) {
+                    if (isNight && activeGloomstalkers < maxGloomstalkers && Math.random() < 0.015 && GloomstalkerClass) {
                         updatedEntities.push(new GloomstalkerClass(mobX, mobY));
+                        hostileCount++;
+                        activeGloomstalkers++;
                     }
                     continue;
                 }
 
                 let roll = Math.random();
-                if (isDesert) {
+                if (candBiome === 'volcano') {
+                    if (roll < 0.55 && MagmaBeetleClass) {
+                        updatedEntities.push(new MagmaBeetleClass(mobX, (foundY - 1) * TILE_SIZE));
+                        hostileCount++;
+                    } else if (roll < 0.82 && ObsidianBruteClass) {
+                        updatedEntities.push(new ObsidianBruteClass(mobX, (foundY - 3) * TILE_SIZE));
+                        hostileCount++;
+                    } else if (isNight && CreeperClass) {
+                        updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
+                    }
+                } else if (candBiome === 'swamp') {
+                    if (roll < 0.54 && BogSlimeClass) {
+                        updatedEntities.push(new BogSlimeClass(mobX, (foundY - 1) * TILE_SIZE));
+                        hostileCount++;
+                    } else if (roll < 0.78 && ZombieClass) {
+                        updatedEntities.push(new ZombieClass(mobX, mobY));
+                        hostileCount++;
+                    } else if (CreeperClass) {
+                        updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
+                    }
+                } else if (candBiome === 'mesa') {
+                    if (roll < 0.50 && CanyonViperClass) {
+                        updatedEntities.push(new CanyonViperClass(mobX, (foundY - 1) * TILE_SIZE));
+                        hostileCount++;
+                    } else if (roll < 0.70 && ScorpionClass) {
+                        updatedEntities.push(new ScorpionClass(mobX, (foundY - 1) * TILE_SIZE));
+                        hostileCount++;
+                    } else if (roll < 0.85 && ZombieClass) {
+                        updatedEntities.push(new ZombieClass(mobX, mobY));
+                        hostileCount++;
+                    } else if (CreeperClass) {
+                        updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
+                    }
+                } else if (candBiome === 'desert') {
                     if (roll < 0.45 && ScorpionClass) {
                         updatedEntities.push(new ScorpionClass(mobX, mobY));
+                        hostileCount++;
                     } else if (roll < 0.47 && activeGloomstalkers < maxGloomstalkers && GloomstalkerClass) {
                         updatedEntities.push(new GloomstalkerClass(mobX, mobY));
+                        hostileCount++;
+                        activeGloomstalkers++;
                     } else if (roll < 0.72 && CreeperClass) {
                         updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
                     } else if (ZombieClass) {
                         updatedEntities.push(new ZombieClass(mobX, mobY));
+                        hostileCount++;
                     }
                 } else {
                     if (roll < 0.015 && activeGloomstalkers < maxGloomstalkers && GloomstalkerClass) {
                         updatedEntities.push(new GloomstalkerClass(mobX, mobY));
+                        hostileCount++;
+                        activeGloomstalkers++;
                     } else if (roll < 0.36 && CreeperClass) {
                         updatedEntities.push(new CreeperClass(mobX, mobY));
+                        hostileCount++;
                     } else if (ZombieClass) {
                         updatedEntities.push(new ZombieClass(mobX, mobY));
+                        hostileCount++;
                     }
                 }
             }

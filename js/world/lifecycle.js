@@ -20,11 +20,15 @@ import {
 } from './blockhelper.js';
 
 import {
+    invalidateWorldTile
+} from './worldcache.js';
+
+import {
     getFluid
 } from './fluids.js';
 
 import {
-    getActiveBiomeAt, buildJungleTree
+    getActiveBiomeAt, buildJungleTree, buildSakuraTree, buildMangroveTree
 } from './worldgen.js';
 
 function getGiveItemFn() {
@@ -58,6 +62,15 @@ export function isLeafConnectedToWood(lx, ly, maxDistance = 4) {
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     if (!curWorld) return false;
 
+    const isTrunkBlock = (blk) => (
+        blk === IDS.WOOD || blk === IDS.JUNGLE_WOOD ||
+        blk === IDS.SAKURA_LOG || blk === IDS.MANGROVE_LOG
+    );
+    const isTreeLeaf = (blk) => (
+        blk === IDS.LEAVES || blk === IDS.JUNGLE_LEAVES ||
+        blk === IDS.SAKURA_LEAVES || blk === IDS.MANGROVE_LEAVES
+    );
+
     // Fast direct check
     for (let dx = -maxDistance; dx <= maxDistance; dx++) {
         for (let dy = -maxDistance; dy <= maxDistance; dy++) {
@@ -66,19 +79,20 @@ export function isLeafConnectedToWood(lx, ly, maxDistance = 4) {
             const ny = ly + dy;
             if (nx >= 0 && nx < WORLD_WIDTH && ny >= 0 && ny < WORLD_HEIGHT) {
                 const blk = curWorld[nx]?.[ny];
-                if ((blk === IDS.WOOD || blk === IDS.JUNGLE_WOOD) && Math.abs(dx) <= 1 && Math.abs(dy) <= 1) return true;
+                if (isTrunkBlock(blk) && Math.abs(dx) <= 1 && Math.abs(dy) <= 1) return true;
             }
         }
     }
 
     // BFS leaf/wood connectivity check
     const queue = [[lx, ly, 0]];
+    let qHead = 0;
     const visited = new Set([`${lx}_${ly}`]);
     
-    while (queue.length > 0) {
-        const [cx, cy, dist] = queue.shift();
+    while (qHead < queue.length) {
+        const [cx, cy, dist] = queue[qHead++];
         const cur = curWorld[cx]?.[cy];
-        if (cur === IDS.WOOD || cur === IDS.JUNGLE_WOOD) return true;
+        if (isTrunkBlock(cur)) return true;
         if (dist < maxDistance) {
             const neighbors = [
                 [cx + 1, cy], [cx - 1, cy],
@@ -90,8 +104,8 @@ export function isLeafConnectedToWood(lx, ly, maxDistance = 4) {
                 const key = `${nx}_${ny}`;
                 if (!visited.has(key) && nx >= 0 && nx < WORLD_WIDTH && ny >= 0 && ny < WORLD_HEIGHT) {
                     const block = curWorld[nx]?.[ny];
-                    if (block === IDS.WOOD || block === IDS.JUNGLE_WOOD) return true;
-                    if (block === IDS.LEAVES || block === IDS.JUNGLE_LEAVES) {
+                    if (isTrunkBlock(block)) return true;
+                    if (isTreeLeaf(block)) {
                         visited.add(key);
                         queue.push([nx, ny, dist + 1]);
                     }
@@ -114,11 +128,16 @@ export function scheduleTreeLeafDecay(trunkX, trunkY = null) {
     const minX = Math.max(0, trunkX - 6);
     const maxX = Math.min(WORLD_WIDTH - 1, trunkX + 6);
 
+    const isTreeLeaf = (blk) => (
+        blk === IDS.LEAVES || blk === IDS.JUNGLE_LEAVES ||
+        blk === IDS.SAKURA_LEAVES || blk === IDS.MANGROVE_LEAVES
+    );
+
     const unassignedLeaves = [];
     for (let x = minX; x <= maxX; x++) {
         for (let y = minY; y <= maxY; y++) {
             const blk = curWorld[x]?.[y];
-            if ((blk === IDS.LEAVES || blk === IDS.JUNGLE_LEAVES) && !curLeafQueue.has(`${x}_${y}`)) {
+            if (isTreeLeaf(blk) && !curLeafQueue.has(`${x}_${y}`)) {
                 if (!isLeafConnectedToWood(x, y, 5)) {
                     unassignedLeaves.push({ x, y, blk });
                 }
@@ -168,7 +187,7 @@ export function scheduleTreeLeafDecay(trunkX, trunkY = null) {
 
         curClusters.set(clusterId, {
             id: clusterId,
-            type: leaf.blk === IDS.JUNGLE_LEAVES ? 'jungle' : 'oak',
+            type: leaf.blk === IDS.JUNGLE_LEAVES ? 'jungle' : (leaf.blk === IDS.SAKURA_LEAVES ? 'sakura' : (leaf.blk === IDS.MANGROVE_LEAVES ? 'mangrove' : 'oak')),
             targetSaplings: targetSaplings,
             droppedSaplings: 0,
             leavesRemaining: component.length,
@@ -239,6 +258,10 @@ export function updateTreeLeafDecay() {
 
     const syncFn = getSyncBlockFn();
     let decayedCount = 0;
+    const isTreeLeaf = (blk) => (
+        blk === IDS.LEAVES || blk === IDS.JUNGLE_LEAVES ||
+        blk === IDS.SAKURA_LEAVES || blk === IDS.MANGROVE_LEAVES
+    );
 
     for (let [key, val] of curLeafQueue) {
         let delay = typeof val === 'object' && val !== null ? val.delay : val;
@@ -246,7 +269,7 @@ export function updateTreeLeafDecay() {
 
         let [x, y] = key.split('_').map(Number);
         const blk = curWorld[x]?.[y];
-        if (blk !== IDS.LEAVES && blk !== IDS.JUNGLE_LEAVES) {
+        if (!isTreeLeaf(blk)) {
             if (clusterId && curClusters && curClusters.has(clusterId)) {
                 const c = curClusters.get(clusterId);
                 c.leavesRemaining = Math.max(0, c.leavesRemaining - 1);
@@ -268,7 +291,7 @@ export function updateTreeLeafDecay() {
         }
 
         decayedCount++;
-        if (decayedCount > 16) {
+        if (decayedCount > 12) {
             break;
         }
 
@@ -283,6 +306,7 @@ export function updateTreeLeafDecay() {
         }
 
         curWorld[x][y] = IDS.AIR;
+        invalidateWorldTile(x, y);
         if (syncFn) syncFn(x, y, IDS.AIR);
 
         let cluster = (clusterId && curClusters && curClusters.has(clusterId)) ? curClusters.get(clusterId) : null;
@@ -302,13 +326,18 @@ export function updateTreeLeafDecay() {
 
             if (droppedSapling) {
                 cluster.droppedSaplings++;
-                const dropId = (blk === IDS.JUNGLE_LEAVES) ? IDS.JUNGLE_SAPLING : IDS.SAPLING;
+                const dropId = (blk === IDS.JUNGLE_LEAVES) ? IDS.JUNGLE_SAPLING : (blk === IDS.SAKURA_LEAVES ? IDS.SAKURA_SAPLING : (blk === IDS.MANGROVE_LEAVES ? IDS.MANGROVE_SAPLING : IDS.SAPLING));
                 deliverLeafDecayItem(dropId, x, y, 1);
             } else {
                 const roll = Math.random();
                 if (blk === IDS.JUNGLE_LEAVES) {
                     if (roll < 0.15) deliverLeafDecayItem(IDS.MELON_SEEDS, x, y, 1);
                     else if (roll < 0.35) deliverLeafDecayItem(IDS.STICK, x, y, 1);
+                } else if (blk === IDS.SAKURA_LEAVES) {
+                    if (roll < 0.14) deliverLeafDecayItem(IDS.PETAL_CARPET, x, y, 1);
+                    else if (roll < 0.30) deliverLeafDecayItem(IDS.STICK, x, y, 1);
+                } else if (blk === IDS.MANGROVE_LEAVES) {
+                    if (roll < 0.25) deliverLeafDecayItem(IDS.STICK, x, y, 1);
                 } else {
                     if (roll < 0.05) deliverLeafDecayItem(IDS.APPLE, x, y, 1);
                     else if (roll < 0.25) deliverLeafDecayItem(IDS.STICK, x, y, 1);
@@ -324,6 +353,13 @@ export function updateTreeLeafDecay() {
                 if (roll < 0.10) deliverLeafDecayItem(IDS.JUNGLE_SAPLING, x, y, 1);
                 else if (roll < 0.25) deliverLeafDecayItem(IDS.MELON_SEEDS, x, y, 1);
                 else if (roll < 0.40) deliverLeafDecayItem(IDS.STICK, x, y, 1);
+            } else if (blk === IDS.SAKURA_LEAVES) {
+                if (roll < 0.12) deliverLeafDecayItem(IDS.SAKURA_SAPLING, x, y, 1);
+                else if (roll < 0.26) deliverLeafDecayItem(IDS.PETAL_CARPET, x, y, 1);
+                else if (roll < 0.40) deliverLeafDecayItem(IDS.STICK, x, y, 1);
+            } else if (blk === IDS.MANGROVE_LEAVES) {
+                if (roll < 0.12) deliverLeafDecayItem(IDS.MANGROVE_SAPLING, x, y, 1);
+                else if (roll < 0.35) deliverLeafDecayItem(IDS.STICK, x, y, 1);
             } else {
                 if (roll < 0.10) deliverLeafDecayItem(IDS.SAPLING, x, y, 1);
                 else if (roll < 0.30) deliverLeafDecayItem(IDS.STICK, x, y, 1);
@@ -339,7 +375,8 @@ export function growSaplingAt(x, y) {
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     if (!curWorld) return;
     const sBlock = curWorld[x]?.[y];
-    if (sBlock !== IDS.SAPLING && sBlock !== IDS.JUNGLE_SAPLING) return;
+    const isSapling = sBlock === IDS.SAPLING || sBlock === IDS.JUNGLE_SAPLING || sBlock === IDS.SAKURA_SAPLING || sBlock === IDS.MANGROVE_SAPLING;
+    if (!isSapling) return;
     if (!canSaplingGrowAt(x, y)) {
         return;
     }
@@ -351,8 +388,25 @@ export function growSaplingAt(x, y) {
     if (curWarnings) curWarnings.delete(`${x}_${y}`);
     if (sBlock === IDS.JUNGLE_SAPLING) {
         curWorld[x][y] = IDS.AIR;
+        invalidateWorldTile(x, y);
         if (syncFn) syncFn(x, y, IDS.AIR);
         buildJungleTree(x, y + 1, 'giant');
+        if (curQueue) curQueue.delete(`${x}_${y}`);
+        return;
+    }
+    if (sBlock === IDS.SAKURA_SAPLING) {
+        curWorld[x][y] = IDS.AIR;
+        invalidateWorldTile(x, y);
+        if (syncFn) syncFn(x, y, IDS.AIR);
+        buildSakuraTree(x, y + 1);
+        if (curQueue) curQueue.delete(`${x}_${y}`);
+        return;
+    }
+    if (sBlock === IDS.MANGROVE_SAPLING) {
+        curWorld[x][y] = IDS.AIR;
+        invalidateWorldTile(x, y);
+        if (syncFn) syncFn(x, y, IDS.AIR);
+        buildMangroveTree(x, y + 1);
         if (curQueue) curQueue.delete(`${x}_${y}`);
         return;
     }
@@ -362,6 +416,7 @@ export function growSaplingAt(x, y) {
         const canOverwrite = (cur === IDS.AIR || isFoliageOrAir(cur) || (blockX === x && blockY === y));
         if (!canOverwrite && blockId !== IDS.WOOD) return;
         curWorld[blockX][blockY] = blockId;
+        invalidateWorldTile(blockX, blockY);
         if (blockId === IDS.WOOD && curNonCollidable) curNonCollidable.add(`${blockX}_${blockY}`);
         if (syncFn) syncFn(blockX, blockY, blockId, blockId === IDS.WOOD ? { treeTrunk: true } : {});
     };
@@ -399,14 +454,16 @@ export function canSaplingGrowAt(x, y) {
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     if (!curWorld) return false;
     const sBlock = curWorld[x]?.[y];
-    if ((sBlock !== IDS.SAPLING && sBlock !== IDS.JUNGLE_SAPLING) || ![IDS.DIRT, IDS.GRASS, IDS.PLOWED_DIRT].includes(curWorld[x]?.[y + 1])) return false;
+    const isSapling = sBlock === IDS.SAPLING || sBlock === IDS.JUNGLE_SAPLING || sBlock === IDS.SAKURA_SAPLING || sBlock === IDS.MANGROVE_SAPLING;
+    if (!isSapling || ![IDS.DIRT, IDS.GRASS, IDS.PLOWED_DIRT, IDS.MUD].includes(curWorld[x]?.[y + 1])) return false;
     
     const isPermittedOverhead = (blockId) => {
-        return isFoliageOrAir(blockId) || blockId === IDS.SAPLING || blockId === IDS.JUNGLE_SAPLING;
+        return isFoliageOrAir(blockId) || blockId === IDS.SAPLING || blockId === IDS.JUNGLE_SAPLING || blockId === IDS.SAKURA_SAPLING || blockId === IDS.MANGROVE_SAPLING;
     };
 
-    if (sBlock === IDS.JUNGLE_SAPLING) {
-        for (let dy = 1; dy <= 10; dy++) {
+    if (sBlock === IDS.JUNGLE_SAPLING || sBlock === IDS.SAKURA_SAPLING || sBlock === IDS.MANGROVE_SAPLING) {
+        const checkH = sBlock === IDS.JUNGLE_SAPLING ? 10 : 7;
+        for (let dy = 1; dy <= checkH; dy++) {
             if (y - dy < 0) return false;
             const b = curWorld[x]?.[y - dy];
             if (!isPermittedOverhead(b)) return false;
@@ -450,7 +507,8 @@ export function notifyBlockedSaplings() {
 
     for (const key of curWarnings) {
         const [x, y] = key.split('_').map(Number);
-        if (curWorld[x]?.[y] !== IDS.SAPLING && curWorld[x]?.[y] !== IDS.JUNGLE_SAPLING) {
+        const sb = curWorld[x]?.[y];
+        if (sb !== IDS.SAPLING && sb !== IDS.JUNGLE_SAPLING && sb !== IDS.SAKURA_SAPLING && sb !== IDS.MANGROVE_SAPLING) {
             curWarnings.delete(key);
         } else if (canSaplingGrowAt(x, y)) {
             curWarnings.delete(key);
@@ -459,13 +517,15 @@ export function notifyBlockedSaplings() {
 }
 
 export function updateSaplingGrowth() {
+    if (frameCount % 6 !== 0) return;
     const curQueue = (typeof saplingGrowthQueue !== 'undefined' && saplingGrowthQueue) ? saplingGrowthQueue : (typeof window !== 'undefined' ? window.saplingGrowthQueue : null);
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
-    if (!curQueue || !curWorld) return;
+    if (!curQueue || !curWorld || curQueue.size === 0) return;
 
     for (let [key, growthAt] of curQueue) {
         let [x, y] = key.split('_').map(Number);
-        if (curWorld[x]?.[y] !== IDS.SAPLING && curWorld[x]?.[y] !== IDS.JUNGLE_SAPLING) {
+        const sb = curWorld[x]?.[y];
+        if (sb !== IDS.SAPLING && sb !== IDS.JUNGLE_SAPLING && sb !== IDS.SAKURA_SAPLING && sb !== IDS.MANGROVE_SAPLING) {
             curQueue.delete(key);
             continue;
         }
@@ -509,9 +569,10 @@ export function registerPlantedCrop(x, y) {
 }
 
 export function updateCropGrowth() {
+    if (frameCount % 4 !== 0) return;
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     const curCropQueue = (typeof cropGrowthQueue !== 'undefined' && cropGrowthQueue) ? cropGrowthQueue : (typeof window !== 'undefined' ? window.cropGrowthQueue : null);
-    if (!curWorld || !curWorld.length || !curCropQueue) return;
+    if (!curWorld || !curWorld.length || !curCropQueue || curCropQueue.size === 0) return;
     if (isMultiplayer && !isMultiplayerAuthority()) return;
 
     const syncFn = getSyncBlockFn();
@@ -542,6 +603,7 @@ export function updateCropGrowth() {
                 }
             }
             curWorld[x][y] = IDS.AIR;
+            invalidateWorldTile(x, y);
             if (syncFn) syncFn(x, y, IDS.AIR);
             continue;
         }
@@ -558,6 +620,7 @@ export function updateCropGrowth() {
                         const canReplace = (targetBlock === IDS.AIR || targetBlock === IDS.SHORT_GRASS || targetBlock === IDS.TALL_GRASS || targetBlock === IDS.FERN || targetBlock === IDS.FLOWER_RED || targetBlock === IDS.FLOWER_YELLOW || targetBlock === IDS.SNOW);
                         if (isGroundValid && canReplace) {
                             curWorld[mx][y] = IDS.MELON;
+                            invalidateWorldTile(mx, y);
                             if (syncFn) syncFn(mx, y, IDS.MELON);
                             if (PClass && Array.isArray(particles)) {
                                 for (let p = 0; p < 4; p++) {
@@ -604,6 +667,7 @@ export function updateCropGrowth() {
             }
 
             curWorld[x][y] = nextBlock;
+            invalidateWorldTile(x, y);
             if (syncFn) syncFn(x, y, nextBlock);
 
             const sparkColor = nextStage === 4 ? '#facc15' : (nextStage === 3 ? '#a3e635' : '#4ade80');
@@ -628,7 +692,10 @@ export function scheduleDirtToGrass(x, y) {
     if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT) return;
     const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
     if (!curWorld || curWorld[x]?.[y] !== IDS.DIRT) return;
-    if (typeof getActiveBiomeAt === 'function' && getActiveBiomeAt(x) === 'desert') return;
+    if (typeof getActiveBiomeAt === 'function') {
+        const b = getActiveBiomeAt(x);
+        if (b === 'desert' || b === 'mesa' || b === 'volcano' || b === 'swamp' || b === 'fungal') return;
+    }
     const above = curWorld[x]?.[y - 1];
     if (above !== undefined && isSolidWorldBlock(x, y - 1, above)) return;
     const curDirtQueue = (typeof dirtToGrassQueue !== 'undefined' && dirtToGrassQueue) ? dirtToGrassQueue : (typeof window !== 'undefined' ? window.dirtToGrassQueue : null);
@@ -672,6 +739,7 @@ export function updateNaturalRegrowth() {
             if (dayCount + timeOfDay >= growAt) {
                 curDirtQueue.delete(key);
                 curWorld[x][y] = IDS.GRASS;
+                invalidateWorldTile(x, y);
                 if (syncFn) syncFn(x, y, IDS.GRASS);
             }
         }
@@ -689,11 +757,13 @@ export function updateNaturalRegrowth() {
 
             if (curWorld[x]?.[y] === IDS.AIR && isSolidWorldBlock(x, y + 1, curWorld[x]?.[y + 1])) {
                 curWorld[x][y] = IDS.SNOW;
+                invalidateWorldTile(x, y);
                 if (syncFn) syncFn(x, y, IDS.SNOW);
                 curSnowQueue.delete(key);
             }
             else if ((curWorld[x]?.[y] === IDS.DIRT || curWorld[x]?.[y] === IDS.GRASS) && (curWorld[x]?.[y - 1] === IDS.AIR || !isSolidWorldBlock(x, y - 1, curWorld[x]?.[y - 1]))) {
                 curWorld[x][y] = IDS.SNOW;
+                invalidateWorldTile(x, y);
                 if (syncFn) syncFn(x, y, IDS.SNOW);
                 curSnowQueue.delete(key);
             }
@@ -701,6 +771,7 @@ export function updateNaturalRegrowth() {
                 const surfY = getWorldSurfaceY(x);
                 if (surfY < WORLD_HEIGHT && (curWorld[x]?.[surfY] === IDS.DIRT || curWorld[x]?.[surfY] === IDS.GRASS)) {
                     curWorld[x][surfY] = IDS.SNOW;
+                    invalidateWorldTile(x, surfY);
                     if (syncFn) syncFn(x, surfY, IDS.SNOW);
                 }
                 curSnowQueue.delete(key);
@@ -730,7 +801,7 @@ export function updateNaturalRegrowth() {
                             scheduleSnowRegrowth(randX, surfY);
                         }
                     }
-                    else if (biome !== 'desert' && block === IDS.DIRT && (curWorld[randX]?.[surfY - 1] === IDS.AIR || !isSolidWorldBlock(randX, surfY - 1, curWorld[randX]?.[surfY - 1]))) {
+                    else if (biome !== 'desert' && biome !== 'mesa' && biome !== 'volcano' && biome !== 'swamp' && biome !== 'fungal' && block === IDS.DIRT && (curWorld[randX]?.[surfY - 1] === IDS.AIR || !isSolidWorldBlock(randX, surfY - 1, curWorld[randX]?.[surfY - 1]))) {
                         const hasNearbyGrass = (randX > 0 && curWorld[randX - 1]?.[surfY] === IDS.GRASS) ||
                                                (randX < WORLD_WIDTH - 1 && curWorld[randX + 1]?.[surfY] === IDS.GRASS) ||
                                                (randX > 0 && curWorld[randX - 1]?.[surfY - 1] === IDS.GRASS) ||
@@ -743,6 +814,7 @@ export function updateNaturalRegrowth() {
                     }
                     else if (block === IDS.GRASS && isSolidWorldBlock(randX, surfY - 1, curWorld[randX]?.[surfY - 1])) {
                         curWorld[randX][surfY] = IDS.DIRT;
+                        invalidateWorldTile(randX, surfY);
                         if (syncFn) syncFn(randX, surfY, IDS.DIRT);
                     }
                 }

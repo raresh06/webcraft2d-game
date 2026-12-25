@@ -1,29 +1,23 @@
 // =============================================================================
 // WEBCRAFT 2D - CRAFTING MANAGER MODULE (js/crafting/craftingmanager.js)
-// Inventory queries, material consumption, table proximity & recipe execution.
+// Inventory queries, material consumption, station proximity & recipe execution.
 // =============================================================================
 
-import { IDS, TILE_SIZE, isArmor, isTool } from '../core/constants.js';
-import { RECIPES, getRecipeCategory } from './recipes.js';
+import { IDS, TILE_SIZE, isArmor, isTool, getStackLimit } from '../core/constants.js';
+import { RECIPES, TECTONIC_FORGE_RECIPES, getRecipeCategory } from './recipes.js';
 
 export function isNonStackable(id) {
-    if (typeof window !== 'undefined' && typeof window.isNonStackable === 'function') {
+    if (typeof window !== 'undefined' && typeof window.isNonStackable === 'function' && window.isNonStackable !== isNonStackable) {
         return window.isNonStackable(id);
     }
-    if (isArmor(id)) return true;
-    if (isTool(id)) return true;
-    if (id === IDS.BED || id === IDS.DOOR || id === IDS.JUNGLE_DOOR || id === IDS.SIGN ||
-        id === IDS.EMPTY_VINYL || id === IDS.MUSIC_DISC_SYNTHWAVE || id === IDS.MUSIC_DISC_AMBIENT) {
-        return true;
-    }
-    return false;
+    return getStackLimit(id) === 1;
 }
 
 export function getItemMaxStack(id) {
-    if (typeof window !== 'undefined' && typeof window.getItemMaxStack === 'function') {
+    if (typeof window !== 'undefined' && typeof window.getItemMaxStack === 'function' && window.getItemMaxStack !== getItemMaxStack) {
         return window.getItemMaxStack(id);
     }
-    return isNonStackable(id) ? 1 : 64;
+    return getStackLimit(id);
 }
 
 export function canFitItem(id, amount, optionalInv) {
@@ -114,7 +108,7 @@ export function consumeRecipeInput(input, optionalInv) {
     return consumeItem(input.id, input.count, optionalInv);
 }
 
-export function checkNearCraftingTable(optionalPlayer, optionalWorld) {
+function checkNearStation(stationBlockId, optionalPlayer, optionalWorld) {
     const p = optionalPlayer || (typeof window !== 'undefined' ? window.player : null);
     if (!p) return false;
     const px = Math.floor((p.x + p.width / 2) / TILE_SIZE);
@@ -125,7 +119,7 @@ export function checkNearCraftingTable(optionalPlayer, optionalWorld) {
     const height = w.height || (Array.isArray(w) && w[0] ? w[0].length : 320);
     for (let x = px - 3; x <= px + 3; x++) {
         for (let y = py - 3; y <= py + 3; y++) {
-            if (x >= 0 && x < width && y >= 0 && y < height && w[x] && w[x][y] === IDS.CRAFTING_TABLE) {
+            if (x >= 0 && x < width && y >= 0 && y < height && w[x] && w[x][y] === stationBlockId) {
                 return true;
             }
         }
@@ -133,84 +127,136 @@ export function checkNearCraftingTable(optionalPlayer, optionalWorld) {
     return false;
 }
 
-export function canCraftRecipe(recipeOrIndex, optionalInv, nearTable = null) {
+export function checkNearCraftingTable(optionalPlayer, optionalWorld) {
+    return checkNearStation(IDS.CRAFTING_TABLE, optionalPlayer, optionalWorld);
+}
+
+export function checkNearTectonicForge(optionalPlayer, optionalWorld) {
+    return checkNearStation(IDS.TECTONIC_FORGE, optionalPlayer, optionalWorld);
+}
+
+export function canCraftRecipe(recipeOrIndex, optionalInv, nearTable = null, nearForge = null) {
     const recipe = typeof recipeOrIndex === 'number' ? RECIPES[recipeOrIndex] : recipeOrIndex;
     if (!recipe) return false;
-    const isNearTable = (nearTable !== null) ? nearTable : checkNearCraftingTable();
-    if (recipe.reqTable && !isNearTable) return false;
+    if (recipe.reqStation === 'tectonic_forge' || recipe.reqTectonicForge) {
+        const isNearForge = (nearForge !== null) ? nearForge : checkNearTectonicForge();
+        if (!isNearForge) return false;
+    } else if (recipe.reqTable) {
+        const isNearTable = (nearTable !== null) ? nearTable : checkNearCraftingTable();
+        if (!isNearTable) return false;
+    }
     return recipe.inputs.every(req => hasRecipeInput(req, optionalInv));
 }
 
-export function craftItem(recipeOrIndex, optionalInv, nearTable = null) {
+export function craftItem(recipeOrIndex, optionalInv, nearTable = null, nearForge = null) {
     const recipe = typeof recipeOrIndex === 'number' ? RECIPES[recipeOrIndex] : recipeOrIndex;
     if (!recipe) return { success: false, error: 'Invalid recipe' };
-    if (!canCraftRecipe(recipe, optionalInv, nearTable)) {
+    if (!canCraftRecipe(recipe, optionalInv, nearTable, nearForge)) {
         return { success: false, error: 'Requirements not met' };
     }
     recipe.inputs.forEach(req => consumeRecipeInput(req, optionalInv));
     return { success: true, recipe, output: { ...recipe.output } };
 }
 
-export function craftRecipe(recipeIndex) {
-    const recipe = RECIPES[recipeIndex];
-    if (!recipe) return;
+function handleCraftUnlocks(outputId, outputCount) {
+    if (typeof window === 'undefined') return;
+    if (typeof window.trackDailyQuestProgress === 'function') {
+        window.trackDailyQuestProgress('craft_item', { itemId: outputId, count: outputCount });
+    }
+    if (typeof window.onQuestEvent === 'function') {
+        window.onQuestEvent('craft', outputId, outputCount);
+    }
+    if (typeof window.onCodexDiscover === 'function') {
+        window.onCodexDiscover('item', outputId);
+    }
+
+    window.craftedItemsCount = (window.craftedItemsCount || 0) + 1;
+    const unlock = typeof window.unlockAchievement === 'function' ? window.unlockAchievement : () => {};
+    if (window.craftedItemsCount >= 20) unlock('master_crafter');
+
+    if (outputId === IDS.CRAFTING_TABLE) unlock('benchmarking');
+    else if (outputId === IDS.WOOD_PICKAXE) unlock('time_to_mine');
+    else if (outputId === IDS.FURNACE) unlock('hot_topic');
+    else if (outputId === IDS.WOOD_SWORD) unlock('time_to_strike');
+    else if (outputId === IDS.LADDER) unlock('ladder_climber');
+    else if (outputId === IDS.WOODEN_STAIRS || outputId === IDS.COBBLESTONE_STAIRS) unlock('stairway_heaven');
+    else if (outputId === IDS.IRON_PICKAXE) unlock('iron_age');
+    else if (outputId === IDS.BUCKET) unlock('bucket_brigade');
+    else if (outputId === IDS.DIAMOND_PICKAXE || outputId === IDS.DIAMOND_SWORD || outputId === IDS.DIAMOND_AXE) unlock('diamond_tools');
+    else if (outputId === IDS.GOLD_PICKAXE || outputId === IDS.GOLD_SWORD || outputId === IDS.GOLD_AXE) unlock('shiny_bling');
+    else if ([IDS.WOOD_HOE, IDS.STONE_HOE, IDS.IRON_HOE, IDS.GOLD_HOE, IDS.DIAMOND_HOE].includes(outputId)) unlock('time_to_cultivate');
+    else if (outputId === IDS.BREAD) unlock('bake_bread');
+    else if (outputId === IDS.TECTONIC_FORGE) unlock('tectonic_forge');
+    else if (outputId === IDS.SIGN) unlock('notice_board');
+    else if (outputId === IDS.DOOR || outputId === IDS.JUNGLE_DOOR) unlock('knock_knock');
+    else if (outputId === IDS.EMPTY_VINYL) unlock('craft_vinyl');
+    else if (outputId === IDS.PRISM_GLASS) unlock('prism_glass_art');
+    else if (outputId === IDS.SHADOWFANG) unlock('forge_shadowfang');
+    else if (outputId === IDS.GLOOM_LANTERN) unlock('gloom_lantern_placed');
+    else if ([IDS.TECTONITE_SWORD, IDS.TECTONITE_PICKAXE, IDS.TECTONITE_AXE, IDS.TECTONITE_SHOVEL].includes(outputId)) unlock('tectonic_arsenal');
+    else if (outputId === IDS.GRAPPLING_HOOK) unlock('grappling_pioneer');
+    else if (outputId === IDS.GLIDER_WING) unlock('sky_glider');
+    else if (outputId === IDS.WAYPOINT_BEACON) unlock('waypoint_network');
+    else if (outputId === IDS.LANTERN) unlock('frontier_lantern');
+    else if (outputId === IDS.SLIME_BLOCK) unlock('slime_bounce');
+    else if ([IDS.POTION_SPEED, IDS.POTION_HASTE, IDS.POTION_FIRERES, IDS.POTION_NIGHTVISION, IDS.POTION_REGEN].includes(outputId)) unlock('frontier_brewer');
+
+    if (isArmor(outputId)) {
+        unlock('suit_up');
+        if ([IDS.HELMET_GOLD, IDS.CHESTPLATE_GOLD, IDS.LEGGINGS_GOLD, IDS.BOOTS_GOLD].includes(outputId)) {
+            unlock('shiny_bling');
+        }
+    }
+}
+
+export function craftRecipe(recipeIndex, options = {}) {
+    const recipe = typeof recipeIndex === 'string'
+        ? RECIPES.find(r => r.id === recipeIndex)
+        : RECIPES[recipeIndex];
+    if (!recipe) return false;
+
+    const bypassStation = !!options?.bypassStation;
+    if (!bypassStation) {
+        if ((recipe.reqStation === 'tectonic_forge' || recipe.reqTectonicForge) && !checkNearTectonicForge()) return false;
+        if (recipe.reqTable && !checkNearCraftingTable()) return false;
+    }
+
     const canCraft = recipe.inputs.every(req => hasRecipeInput(req));
+    if (!canCraft) return false;
+
     const outputFits = canFitItem(recipe.output.id, recipe.output.count);
     const isMp = typeof window !== 'undefined' && window.isMultiplayer;
     const isAuth = typeof window !== 'undefined' && typeof window.isMultiplayerAuthority === 'function' ? window.isMultiplayerAuthority() : true;
     const pendingDrop = typeof window !== 'undefined' && window.pendingDropRequest;
-    if (canCraft && !outputFits && isMp && !isAuth && pendingDrop) return;
-    if (canCraft) {
-        recipe.inputs.forEach(req => consumeRecipeInput(req));
-        const p = typeof window !== 'undefined' ? window.player : null;
-        if (!outputFits) {
-            if (typeof window !== 'undefined' && typeof window.dropItemForWorld === 'function' && p) {
-                window.dropItemForWorld(recipe.output.id, p.x + p.width / 2, p.y, recipe.output.count);
-            }
-        } else {
-            if (typeof window !== 'undefined' && typeof window.giveItem === 'function') {
-                window.giveItem(recipe.output.id, recipe.output.count);
-            }
+    if (!outputFits && isMp && !isAuth && pendingDrop) return false;
+
+    recipe.inputs.forEach(req => consumeRecipeInput(req));
+    const p = typeof window !== 'undefined' ? window.player : null;
+    if (!outputFits) {
+        if (typeof window !== 'undefined' && typeof window.dropItemForWorld === 'function' && p) {
+            window.dropItemForWorld(recipe.output.id, p.x + p.width / 2, p.y, recipe.output.count);
         }
-        if (typeof window !== 'undefined' && typeof window.trackDailyQuestProgress === 'function') {
-            window.trackDailyQuestProgress('craft_item', { itemId: recipe.output.id, count: recipe.output.count });
-        }
-        if (typeof window !== 'undefined') {
-            window.craftedItemsCount = (window.craftedItemsCount || 0) + 1;
-            if (window.craftedItemsCount >= 20 && typeof window.unlockAchievement === 'function') {
-                window.unlockAchievement('master_crafter');
-            }
-            const unlock = typeof window.unlockAchievement === 'function' ? window.unlockAchievement : () => {};
-            if (recipe.output.id === IDS.CRAFTING_TABLE) unlock('benchmarking');
-            else if (recipe.output.id === IDS.WOOD_PICKAXE) unlock('time_to_mine');
-            else if (recipe.output.id === IDS.FURNACE) unlock('hot_topic');
-            else if (recipe.output.id === IDS.WOOD_SWORD) unlock('time_to_strike');
-            else if (recipe.output.id === IDS.LADDER) unlock('ladder_climber');
-            else if (recipe.output.id === IDS.WOODEN_STAIRS || recipe.output.id === IDS.COBBLESTONE_STAIRS) unlock('stairway_heaven');
-            else if (recipe.output.id === IDS.IRON_PICKAXE) unlock('iron_age');
-            else if (recipe.output.id === IDS.BUCKET) unlock('bucket_brigade');
-            else if (recipe.output.id === IDS.DIAMOND_PICKAXE || recipe.output.id === IDS.DIAMOND_SWORD || recipe.output.id === IDS.DIAMOND_AXE) unlock('diamond_tools');
-            else if (recipe.output.id === IDS.GOLD_PICKAXE || recipe.output.id === IDS.GOLD_SWORD || recipe.output.id === IDS.GOLD_AXE) unlock('shiny_bling');
-            else if ([IDS.WOOD_HOE, IDS.STONE_HOE, IDS.IRON_HOE, IDS.GOLD_HOE, IDS.DIAMOND_HOE].includes(recipe.output.id)) unlock('time_to_cultivate');
-            else if (recipe.output.id === IDS.BREAD) unlock('bake_bread');
-            else if (recipe.output.id === IDS.ASTRAL_INFUSER) unlock('astral_infusion');
-            else if (recipe.output.id === IDS.SIGN) unlock('notice_board');
-            else if (recipe.output.id === IDS.DOOR || recipe.output.id === IDS.JUNGLE_DOOR) unlock('knock_knock');
-            else if (recipe.output.id === IDS.EMPTY_VINYL) unlock('craft_vinyl');
-            else if (recipe.output.id === IDS.PRISM_GLASS) unlock('prism_glass_art');
-            else if (recipe.output.id === IDS.SHADOWFANG) unlock('forge_shadowfang');
-            else if (recipe.output.id === IDS.GLOOM_LANTERN) unlock('gloom_lantern_placed');
-            else if ([IDS.ASTRAL_SWORD, IDS.ASTRAL_AXE, IDS.ASTRAL_SHOVEL].includes(recipe.output.id)) unlock('stellar_arsenal');
-            if (isArmor(recipe.output.id)) {
-                unlock('suit_up');
-                if (recipe.output.id === IDS.HELMET_GOLD || recipe.output.id === IDS.CHESTPLATE_GOLD || recipe.output.id === IDS.LEGGINGS_GOLD || recipe.output.id === IDS.BOOTS_GOLD) {
-                    unlock('shiny_bling');
-                }
-            }
-            if (typeof window.renderCraftingRecipes === 'function') window.renderCraftingRecipes();
-            if (typeof window.renderPinnedAchievementHUD === 'function') window.renderPinnedAchievementHUD();
-        }
+    } else if (typeof window !== 'undefined' && typeof window.giveItem === 'function') {
+        window.giveItem(recipe.output.id, recipe.output.count);
     }
+
+    handleCraftUnlocks(recipe.output.id, recipe.output.count);
+
+    if (typeof window !== 'undefined') {
+        if (typeof window.renderCraftingRecipes === 'function') window.renderCraftingRecipes();
+        if (typeof window.renderPinnedAchievementHUD === 'function') window.renderPinnedAchievementHUD();
+    }
+    return true;
+}
+
+export function craftTectonicForgeRecipe(recipeOrId) {
+    const recipe = typeof recipeOrId === 'string'
+        ? TECTONIC_FORGE_RECIPES.find(r => r.id === recipeOrId)
+        : (typeof recipeOrId === 'number' ? TECTONIC_FORGE_RECIPES[recipeOrId] : recipeOrId);
+    if (!recipe) return false;
+    const globalIdx = RECIPES.indexOf(recipe);
+    if (globalIdx === -1) return false;
+    return craftRecipe(globalIdx, { bypassStation: false });
 }
 
 // Backward compatibility window bindings
@@ -223,7 +269,9 @@ if (typeof window !== 'undefined') {
     window.hasRecipeInput = hasRecipeInput;
     window.consumeRecipeInput = consumeRecipeInput;
     window.checkNearCraftingTable = checkNearCraftingTable;
+    window.checkNearTectonicForge = checkNearTectonicForge;
     window.canCraftRecipe = canCraftRecipe;
     window.craftItem = craftItem;
     window.craftRecipe = craftRecipe;
+    window.craftTectonicForgeRecipe = craftTectonicForgeRecipe;
 }

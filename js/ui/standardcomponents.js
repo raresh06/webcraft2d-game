@@ -269,6 +269,36 @@ export function renderStandardModal({
     `;
 }
 
+/**
+ * Release focus from any lingering menu input/button back to the game canvas when appropriate.
+ */
+export function releaseMenuFocusToGame() {
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement;
+    if (active && active !== document.body && typeof active.blur === 'function') {
+        active.blur();
+    }
+    if (typeof window !== 'undefined' && window.STATE === 'PLAYING') {
+        const canvas = document.getElementById('gameCanvas');
+        if (canvas && typeof canvas.focus === 'function') {
+            try { canvas.focus({ preventScroll: true }); } catch (e) { canvas.focus(); }
+        }
+    }
+}
+
+/**
+ * Clear held movement keys on both window.keys (core/state.js) and any local shadow object without replacing references.
+ * @param {object} [localKeysRef]
+ */
+export function clearInputKeysState(localKeysRef) {
+    if (localKeysRef && typeof localKeysRef === 'object') {
+        Object.keys(localKeysRef).forEach(k => delete localKeysRef[k]);
+    }
+    if (typeof window !== 'undefined' && window.keys && typeof window.keys === 'object') {
+        Object.keys(window.keys).forEach(k => delete window.keys[k]);
+    }
+}
+
 // Global exposure for non-module scripts and inline handlers
 if (typeof window !== 'undefined') {
     window.UIComponents = {
@@ -280,7 +310,9 @@ if (typeof window !== 'undefined') {
         renderStandardPresetTabs,
         renderStandardSectionTitle,
         renderStandardButton,
-        renderStandardModal
+        renderStandardModal,
+        releaseMenuFocusToGame,
+        clearInputKeysState
     };
 }
 

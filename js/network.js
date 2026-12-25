@@ -1944,6 +1944,9 @@ if (typeof window !== 'undefined') {
         if (isBackground) {
             if (bgWorld && bgWorld[x]) {
                 bgWorld[x][y] = newId;
+                if (typeof window !== 'undefined' && typeof window.invalidateTerrainChunk === 'function') {
+                    window.invalidateTerrainChunk(x, y);
+                }
             }
             return;
         }
@@ -1955,7 +1958,10 @@ if (typeof window !== 'undefined') {
         nonCollidableTreeWood.delete(`${x}_${y}`);
         if (newId !== IDS.AIR || wasSolid) removeFluid(x, y);
         world[x][y] = newId;
-        if ((newId === IDS.WOOD || newId === IDS.JUNGLE_WOOD) && treeTrunk) nonCollidableTreeWood.add(`${x}_${y}`);
+        if (typeof window !== 'undefined' && typeof window.invalidateTerrainChunk === 'function') {
+            window.invalidateTerrainChunk(x, y);
+        }
+        if ((newId === IDS.WOOD || newId === IDS.JUNGLE_WOOD || newId === IDS.SAKURA_LOG || newId === IDS.MANGROVE_LOG) && treeTrunk) nonCollidableTreeWood.add(`${x}_${y}`);
         if (newId === IDS.AIR) {
             const liveSigns = (typeof window !== 'undefined' && window.signs) ? window.signs : null;
             if (liveSigns) liveSigns.delete(`${x}_${y}`);
@@ -1964,7 +1970,7 @@ if (typeof window !== 'undefined') {
             dirtToGrassQueue.delete(`${x}_${y}`);
             if (wasSnow) scheduleSnowRegrowth(x, y);
             if (world[x]?.[y + 1] === IDS.DIRT) scheduleDirtToGrass(x, y + 1);
-        } else if (newId === IDS.SAND) {
+        } else if (newId === IDS.SAND || newId === IDS.RED_SAND) {
             if (!isSolidWorldBlock(x, y + 1, world[x]?.[y + 1])) triggerSandFall(x, y);
             else checkSandFallAbove(x, y);
         } else if (newId === IDS.DIRT) {
@@ -1974,7 +1980,7 @@ if (typeof window !== 'undefined') {
         } else if (newId === IDS.SNOW) {
             snowRegrowthQueue.delete(`${x}_${y}`);
         }
-        if ((newId === IDS.SAPLING || newId === IDS.JUNGLE_SAPLING) && Number.isFinite(growthAt)) {
+        if ((newId === IDS.SAPLING || newId === IDS.JUNGLE_SAPLING || newId === IDS.SAKURA_SAPLING || newId === IDS.MANGROVE_SAPLING) && Number.isFinite(growthAt)) {
             saplingGrowthQueue.set(`${x}_${y}`, growthAt);
         } else {
             saplingGrowthQueue.delete(`${x}_${y}`);
@@ -2226,6 +2232,7 @@ if (typeof window !== 'undefined') {
             isMoving: isMovingNow,
             facingRight: Boolean(player.facingRight),
             isClimbing: Boolean(player.isClimbing),
+            isGliding: Boolean(player.isGliding),
             isDead: Boolean(player.isDead),
             heldItem: activeId,
             health: Number(player.health) || 20,
@@ -2434,6 +2441,7 @@ if (typeof window !== 'undefined') {
                                 playerName: packet.playerName || 'Player',
                                 isDead: packet.isDead === true,
                                 isClimbing: Boolean(packet.isClimbing),
+                                isGliding: Boolean(packet.isGliding),
                                 isPoisoned: Boolean(packet.isPoisoned),
                                 poisonTimer: packet.poisonTimer || 0,
                                 heldItem: packet.heldItem || null,
@@ -2489,6 +2497,7 @@ if (typeof window !== 'undefined') {
                             rp.isDead = packet.isDead === true;
                             rp.sleeping = Boolean(packet.sleeping);
                             rp.isClimbing = Boolean(packet.isClimbing);
+                            rp.isGliding = Boolean(packet.isGliding);
                             rp.heldItem = packet.heldItem || null;
                             if (Array.isArray(packet.equippedArmor)) rp.equippedArmor = packet.equippedArmor;
                             rp.lastNetworkTimestamp = Date.now();
@@ -2982,7 +2991,8 @@ if (typeof window !== 'undefined') {
         isSleeping = false; sleepWakeVersion = 0;
         document.getElementById('mp-room-display').innerText = currentMpWorldName || roomName;
         document.getElementById('room-indicator').classList.remove('hidden');
-        document.getElementById('btn-quit-to-menu').innerText = "Disconnect / Quit to Title";
+        const quitLabel = document.getElementById('quit-to-menu-label');
+        if (quitLabel) quitLabel.textContent = "Disconnect";
         
         const { doc, getDoc, setDoc, updateDoc, onSnapshot, collection, getDocs } = window.fbModules;
         const roomRef = doc(window.fbDb, 'artifacts', window.fbAppId, 'public', 'data', 'rooms', roomName);
@@ -3035,7 +3045,12 @@ if (typeof window !== 'undefined') {
                         });
 
                         if (Array.isArray(cwData.nonCollidableTreeWood)) {
-                            nonCollidableTreeWood = new Set(cwData.nonCollidableTreeWood);
+                            nonCollidableTreeWood = (typeof window !== 'undefined' && typeof window.setEngineNonCollidableTreeWood === 'function')
+                                ? window.setEngineNonCollidableTreeWood(cwData.nonCollidableTreeWood)
+                                : new Set(cwData.nonCollidableTreeWood);
+                        }
+                        if (typeof window !== 'undefined' && typeof window.invalidateAllWorldCaches === 'function') {
+                            window.invalidateAllWorldCaches();
                         }
                         if (cwData.saplingGrowthQueue) {
                             saplingGrowthQueue = new Map(Object.entries(cwData.saplingGrowthQueue).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v)));
@@ -3062,7 +3077,12 @@ if (typeof window !== 'undefined') {
                             bgWorld = Array.from({ length: WORLD_WIDTH }, () => Array(WORLD_HEIGHT).fill(IDS.AIR));
                         }
                         if (Array.isArray(cwData.nonCollidableTreeWood)) {
-                            nonCollidableTreeWood = new Set(cwData.nonCollidableTreeWood);
+                            nonCollidableTreeWood = (typeof window !== 'undefined' && typeof window.setEngineNonCollidableTreeWood === 'function')
+                                ? window.setEngineNonCollidableTreeWood(cwData.nonCollidableTreeWood)
+                                : new Set(cwData.nonCollidableTreeWood);
+                        }
+                        if (typeof window !== 'undefined' && typeof window.invalidateAllWorldCaches === 'function') {
+                            window.invalidateAllWorldCaches();
                         }
                         if (cwData.saplingGrowthQueue) {
                             saplingGrowthQueue = new Map(Object.entries(cwData.saplingGrowthQueue).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v)));

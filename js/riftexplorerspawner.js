@@ -1,6 +1,6 @@
 // =============================================================================
-// WEBCRAFT 2D - RIFT EXPLORER SPAWNER (riftexplorerspawner.js)
-// Controls Kael, The Atlas Explorer's planar rift arrivals, anchors, & departure cycles
+// WEBCRAFT 2D - ATLAS SURVEY POD SPAWNER (riftexplorerspawner.js)
+// Controls Kael, Atlas Frontier Surveyor's Drop Pod deployments, anchors & departure cycles
 // =============================================================================
 
 import {
@@ -218,7 +218,9 @@ class RiftExplorerSpawnerManager {
             window.showKaelArrivalBanner();
         } else {
             playSound('portal_warp');
-            showToast('Planar Rift Opened: Kael, The Atlas Explorer has arrived!', 6000);
+            if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+                window.showToast('Atlas Survey Drop Pod Deployed: Kael, Atlas Frontier Surveyor has arrived!', 6000);
+            }
         }
 
         // Multiplayer broadcast
@@ -255,7 +257,9 @@ class RiftExplorerSpawnerManager {
             window.showKaelArrivalBanner();
         } else {
             playSound('portal_warp');
-            showToast('Planar Rift Opened: Kael, The Atlas Explorer has arrived!', 6000);
+            if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+                window.showToast('Atlas Survey Drop Pod Deployed: Kael, Atlas Frontier Surveyor has arrived!', 6000);
+            }
         }
     }
 
@@ -268,7 +272,9 @@ class RiftExplorerSpawnerManager {
                 window.showKaelDepartureBanner();
             } else {
                 playSound('portal_warp');
-                showToast('Planar Rift Closed: Kael steps through a collapsing rift into the Astral Void.', 5000);
+                if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+                    window.showToast('Survey Pod Launched: Kael ascends back to the Atlas Frontier Relay.', 5000);
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 // =============================================================================
 // WEBCRAFT 2D - HOSTILE MOBS (js/entities/mobs.js)
-// Hostile mob classes: Zombie, Creeper, Scorpion, Gloomstalker, and targeting AI
+// Hostile mob classes: Zombie, Creeper, Scorpion, Gloomstalker, MagmaBeetle,
+// ObsidianBrute, BogSlime, CanyonViper, and targeting AI
 // =============================================================================
 
 import {
@@ -9,12 +10,16 @@ import {
 
 import {
     world, player, entities, remotePlayers, particles, floatingTexts, frameCount, timeOfDay,
-    WORLD_WIDTH, WORLD_HEIGHT, isMultiplayer, isMultiplayerAuthority, inventory, selectedHotbarIndex
+    currentDifficulty, WORLD_WIDTH, WORLD_HEIGHT, isMultiplayer, isMultiplayerAuthority, inventory, selectedHotbarIndex
 } from '../core/state.js';
 
 import {
     advancedGraphics
 } from '../core/config.js';
+
+import {
+    invalidateWorldTile
+} from '../world/worldcache.js';
 
 import {
     isSolid, isSolidWorldBlock, getWorldSurfaceY, breakDoorAt, isClimbableBlock, isDoorBlock, isOpenDoorBlock, getDoorBaseY
@@ -747,8 +752,10 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             let cy = Math.floor((this.y + this.height/2) / TILE_SIZE);
             const isNearKael = (gx, gy) => {
                 const entList = (typeof entities !== 'undefined' && Array.isArray(entities)) ? entities : (typeof window !== 'undefined' && Array.isArray(window.entities) ? window.entities : []);
+                const AtlasExplorerClass = (typeof window !== 'undefined' && window.AtlasExplorer) ? window.AtlasExplorer : null;
                 for (const e of entList) {
-                    if (e instanceof AtlasExplorer && !e.isDeparted) {
+                    const isAtlas = AtlasExplorerClass ? (e instanceof AtlasExplorerClass) : (e && e.isAtlasExplorer);
+                    if (isAtlas && !e.isDeparted) {
                         const kGx = Math.floor((e.x + e.width / 2) / TILE_SIZE);
                         const kGy = Math.floor((e.y + e.height / 2) / TILE_SIZE);
                         if (Math.hypot(gx - kGx, gy - kGy) <= 3.5) return true;
@@ -761,12 +768,18 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 if (gx < 0 || gx >= WORLD_WIDTH || gy < 0 || gy >= WORLD_HEIGHT || world[gx][gy] === IDS.AIR) return;
                 if (isNearKael(gx, gy)) return;
                 const blockId = world[gx][gy];
-                for(let i=0; i<2; i++) particles.push(new Particle(gx*TILE_SIZE+TILE_SIZE/2, gy*TILE_SIZE+TILE_SIZE/2, getBlockColor(blockId)));
+                const bColor = (typeof window !== 'undefined' && typeof window.getBlockColor === 'function')
+                    ? window.getBlockColor(blockId)
+                    : '#7d7d7d';
+                for (let i = 0; i < 2; i++) particles.push(new Particle(gx * TILE_SIZE + TILE_SIZE / 2, gy * TILE_SIZE + TILE_SIZE / 2, bColor));
                 removeFluid(gx, gy);
                 world[gx][gy] = IDS.AIR;
+                invalidateWorldTile(gx, gy);
                 wakeFluidsAround(gx, gy);
                 syncBlock(gx, gy, IDS.AIR);
-                checkSandFallAbove(gx, gy);
+                if (typeof window !== 'undefined' && typeof window.checkSandFallAbove === 'function') {
+                    window.checkSandFallAbove(gx, gy);
+                }
                 dirtToGrassQueue.delete(`${gx}_${gy}`);
                 if (blockId === IDS.SNOW) scheduleSnowRegrowth(gx, gy);
                 if (world[gx]?.[gy + 1] === IDS.DIRT) scheduleDirtToGrass(gx, gy + 1);
@@ -1615,7 +1628,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             const cBoneDeep   = '#4c1d95'; // Dark shadow bone
             const cBonePlate  = '#c4b5fd'; // Weathered bone mask
             const cBoneWhite  = '#f5f3ff'; // Stark ivory fangs, claws & spine tips
-            const cVoidHeart  = '#38bdf8'; // Glowing celestial cyan void core
+            const cVoidHeart  = '#38bdf8'; // Glowing subterranean cyan bioluminescent core
             const cSporeBulb  = '#a855f7'; // Bioluminescent purple spore bulb
             const cEyeGlow    = attacking ? '#f43f5e' : '#38bdf8'; // Eyes ignite crimson during attack
 
@@ -1905,6 +1918,601 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
         }
     }
 
+    /**
+     * Helper to trigger standard hostile biome mob drops + codex/quest progression hooks once.
+     */
+    function triggerMobSlayProgress(mobName) {
+        if (typeof window !== 'undefined') {
+            window.onCodexDiscover?.('mob', mobName);
+            window.onQuestEvent?.('slay_monster', mobName, 1);
+        }
+    }
+
+    /**
+     * Volcanic Caldera beetle: heat-armored, fast thermal dash, lava immune.
+     */
+    export class MagmaBeetle extends PhysicsEntity {
+        constructor(x, y) {
+            super(x, y, TILE_SIZE * 0.9, TILE_SIZE * 0.65);
+            this.isHostile = true;
+            this.isFireImmune = true;
+            this.health = 24;
+            this.maxHealth = 24;
+            this.damage = 4.5;
+            this.damageCooldown = 0;
+            this.attackCooldown = 0;
+            this.dashCooldown = 90 + Math.floor(Math.random() * 60);
+            this.dashTimer = 0;
+            this.speed = MOVE_SPEED * 0.54;
+            this.facingRight = Math.random() > 0.5;
+            this.walkAnimTime = 0;
+            this.wanderDir = this.facingRight ? 1 : -1;
+            this.wanderTimer = 80;
+            this._didDropLoot = false;
+        }
+
+        update() {
+            if (this.damageCooldown > 0) this.damageCooldown--;
+            if (this.attackCooldown > 0) this.attackCooldown--;
+            if (this.dashCooldown > 0) this.dashCooldown--;
+            if (this.dashTimer > 0) this.dashTimer--;
+            if (this.health <= 0) return;
+
+            const target = getMobTarget(this);
+            const selfCx = this.x + this.width / 2;
+            const selfCy = this.y + this.height / 2;
+            const diff = currentDifficulty || 'normal';
+
+            if (target) {
+                const dx = (target.x + target.width / 2) - selfCx;
+                const dy = (target.y + target.height / 2) - selfCy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < TILE_SIZE * 16) {
+                    const moveDir = dx >= 0 ? 1 : -1;
+                    this.facingRight = moveDir > 0;
+
+                    if (this.dashCooldown <= 0 && dist < TILE_SIZE * 6.5 && dist > TILE_SIZE * 1.4 && this.isGrounded) {
+                        this.dashTimer = 18;
+                        this.dashCooldown = 140;
+                        this.vx = moveDir * this.speed * 2.2;
+                        this.vy = -2.4;
+                        this.isGrounded = false;
+                        for (let i = 0; i < 6; i++) {
+                            particles.push(new Particle(selfCx, selfCy, i % 2 === 0 ? '#f97316' : '#facc15'));
+                        }
+                    } else if (this.dashTimer <= 0) {
+                        this.vx = Math.abs(dx) > 6 ? moveDir * this.speed : 0;
+                    }
+
+                    // Avoid walking straight into deep water since beetles prefer heat
+                    const aheadGx = Math.floor((selfCx + moveDir * TILE_SIZE * 0.7) / TILE_SIZE);
+                    const footGy = Math.floor((this.y + this.height - 2) / TILE_SIZE);
+                    if (getFluid(aheadGx, footGy)?.type === 1 && this.isGrounded) {
+                        this.vy = -5.5;
+                    }
+                    this.checkObstacleJump();
+
+                    if (dist < TILE_SIZE * 1.35 && Math.abs(dy) < TILE_SIZE * 1.2 && this.attackCooldown <= 0) {
+                        this.attackCooldown = 50;
+                        const hitDmg = (diff === 'hard' || diff === 'hardcore') ? this.damage + 1.5 : (diff === 'easy' ? this.damage - 1 : this.damage);
+                        playSound('hurt');
+                        if (target.isRemote) {
+                            damageRemotePlayer(target.id, hitDmg, false);
+                        } else if (player && typeof player.takeDamage === 'function') {
+                            player.takeDamage(hitDmg);
+                            if (!player.hasBuff?.('fire_resistance') && !player.isFireImmune) {
+                                player.onFire = true;
+                                player.fireTimer = Math.max(player.fireTimer || 0, 90);
+                            }
+                            updateHealthUI();
+                        }
+                    }
+                } else {
+                    this.vx = 0;
+                }
+            } else {
+                this.wanderTimer--;
+                if (this.wanderTimer <= 0) {
+                    this.wanderTimer = 90 + Math.floor(Math.random() * 90);
+                    this.wanderDir = Math.random() < 0.35 ? 0 : (Math.random() < 0.5 ? 1 : -1);
+                }
+                this.vx = this.wanderDir * this.speed * 0.45;
+                if (this.wanderDir !== 0) this.facingRight = this.wanderDir > 0;
+                this.checkObstacleJump();
+            }
+
+            if (Math.abs(this.vx) > 0.1) {
+                this.walkAnimTime += 0.28;
+            }
+            if (Math.random() < (this.dashTimer > 0 ? 0.55 : 0.08)) {
+                particles.push(new Particle(selfCx + (Math.random() - 0.5) * 14, this.y + 4, '#f97316'));
+            }
+            this.applyPhysics();
+        }
+
+        takeDamage(amt, knockbackDir, knockbackForce = 3.6) {
+            if (this.applyMobDamage(amt, knockbackDir || (this.facingRight ? -1 : 1), '#f97316', knockbackForce)) {
+                if (this.health <= 0 && !this._didDropLoot) {
+                    this._didDropLoot = true;
+                    const cx = this.x + this.width / 2;
+                    const cy = this.y + this.height / 2;
+                    dropItemForWorld(IDS.SULFUR, cx, cy, 1 + (Math.random() < 0.5 ? 1 : 0));
+                    if (Math.random() < 0.55) dropItemForWorld(IDS.COAL, cx, cy, 1);
+                    if (Math.random() < 0.35) dropItemForWorld(IDS.MAGMA_BLOCK, cx, cy, 1);
+                    triggerMobSlayProgress('MagmaBeetle');
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            if (this.health <= 0) return;
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            if (advancedGraphics && cachedShadowCanvas) {
+                ctx.drawImage(cachedShadowCanvas, drawX + w / 2 - w / 2.1, drawY + h - 5, w * 0.95, 6);
+            }
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h / 2);
+            if (!this.facingRight) ctx.scale(-1, 1);
+            if (this.damageCooldown > 0) ctx.filter = 'brightness(1.85)';
+
+            const legSwing = Math.sin(this.walkAnimTime) * 2.5;
+            const emberPulse = 0.7 + 0.3 * Math.sin(frameCount * 0.18);
+
+            // Animated chitinous legs (3 pairs)
+            ctx.fillStyle = '#1c1917';
+            for (let i = -1; i <= 1; i++) {
+                const lx = i * 6 + (i % 2 === 0 ? legSwing : -legSwing) * 0.6;
+                ctx.fillRect(lx - 1.5, h * 0.2, 3, h * 0.32);
+            }
+            // Segmented Basalt-Obsidian Carapace
+            ctx.fillStyle = '#1c1917';
+            ctx.fillRect(-w * 0.45, -h * 0.34, w * 0.82, h * 0.6);
+            ctx.fillStyle = '#292524';
+            ctx.fillRect(-w * 0.38, -h * 0.28, w * 0.66, h * 0.42);
+            // Glowing magma fracture seams
+            ctx.fillStyle = `rgba(249, 115, 22, ${emberPulse})`;
+            ctx.fillRect(-w * 0.28, -h * 0.18, w * 0.48, 2);
+            ctx.fillStyle = `rgba(250, 204, 21, ${emberPulse})`;
+            ctx.fillRect(-w * 0.12, -h * 0.28, 3, h * 0.34);
+            // Head, Mandibles & Heated Eyes
+            ctx.fillStyle = '#0c0a09';
+            ctx.fillRect(w * 0.24, -h * 0.16, w * 0.24, h * 0.36);
+            ctx.fillStyle = '#fb923c';
+            ctx.fillRect(w * 0.36, -h * 0.08, 3, 3);
+            ctx.fillStyle = '#f97316';
+            ctx.fillRect(w * 0.44, -h * 0.22, 5, 3);
+            ctx.fillRect(w * 0.44, 0, 5, 2);
+            ctx.restore();
+        }
+    }
+
+    /**
+     * Volcanic Caldera heavy golem: high health, tectonic slam attack, basalt/tectonite drops.
+     */
+    export class ObsidianBrute extends PhysicsEntity {
+        constructor(x, y) {
+            super(x, y, TILE_SIZE * 1.1, TILE_SIZE * 2.1);
+            this.isHostile = true;
+            this.isFireImmune = true;
+            this.health = 52;
+            this.maxHealth = 52;
+            this.damage = 7.5;
+            this.damageCooldown = 0;
+            this.attackCooldown = 0;
+            this.slamWindup = 0;
+            this.speed = MOVE_SPEED * 0.34;
+            this.facingRight = Math.random() > 0.5;
+            this.walkAnimTime = 0;
+            this._didDropLoot = false;
+        }
+
+        update() {
+            if (this.damageCooldown > 0) this.damageCooldown--;
+            if (this.attackCooldown > 0) this.attackCooldown--;
+            if (this.health <= 0) return;
+
+            const target = getMobTarget(this);
+            const selfCx = this.x + this.width / 2;
+            const selfCy = this.y + this.height / 2;
+            const diff = currentDifficulty || 'normal';
+
+            if (this.slamWindup > 0) {
+                this.slamWindup--;
+                this.vx = 0;
+                if (this.slamWindup % 4 === 0) {
+                    particles.push(new Particle(selfCx + (Math.random() - 0.5) * 18, selfCy, Math.random() < 0.5 ? '#22d3ee' : '#f59e0b'));
+                }
+                if (this.slamWindup === 0) {
+                    this.attackCooldown = 85;
+                    playSound('break');
+                    if (typeof window !== 'undefined' && typeof window.triggerScreenShake === 'function') {
+                        window.triggerScreenShake(5);
+                    }
+                    for (let i = 0; i < 14; i++) {
+                        particles.push(new Particle(selfCx + (Math.random() - 0.5) * 44, this.y + this.height - 2, i % 3 === 0 ? '#22d3ee' : '#f59e0b'));
+                    }
+                    if (target) {
+                        const dx = (target.x + target.width / 2) - selfCx;
+                        const dy = (target.y + target.height / 2) - selfCy;
+                        if (Math.hypot(dx, dy) < TILE_SIZE * 3.1 && Math.abs(dy) < TILE_SIZE * 2.2) {
+                            const hitDmg = (diff === 'hard' || diff === 'hardcore') ? this.damage + 2 : (diff === 'easy' ? this.damage - 2 : this.damage);
+                            if (target.isRemote) {
+                                damageRemotePlayer(target.id, hitDmg, false);
+                            } else if (player && typeof player.takeDamage === 'function') {
+                                player.takeDamage(hitDmg);
+                                player.vx = (dx >= 0 ? 1 : -1) * 5.2;
+                                player.vy = -3.6;
+                                updateHealthUI();
+                            }
+                        }
+                    }
+                }
+                this.applyPhysics();
+                return;
+            }
+
+            if (target) {
+                const dx = (target.x + target.width / 2) - selfCx;
+                const dy = (target.y + target.height / 2) - selfCy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < TILE_SIZE * 14) {
+                    const moveDir = dx >= 0 ? 1 : -1;
+                    this.facingRight = moveDir > 0;
+                    if (dist < TILE_SIZE * 2.4 && Math.abs(dy) < TILE_SIZE * 1.8 && this.attackCooldown <= 0 && this.isGrounded) {
+                        this.slamWindup = 22;
+                    } else if (Math.abs(dx) > 8) {
+                        this.vx = moveDir * this.speed;
+                        this.checkObstacleJump();
+                    } else {
+                        this.vx = 0;
+                    }
+                } else {
+                    this.vx = 0;
+                }
+            } else {
+                this.vx = 0;
+            }
+
+            if (Math.abs(this.vx) > 0.05) this.walkAnimTime += 0.14;
+            this.applyPhysics();
+        }
+
+        takeDamage(amt, knockbackDir, knockbackForce = 2.0) {
+            if (this.applyMobDamage(amt, knockbackDir || (this.facingRight ? -1 : 1), '#f59e0b', knockbackForce * 0.5)) {
+                if (this.health <= 0 && !this._didDropLoot) {
+                    this._didDropLoot = true;
+                    const cx = this.x + this.width / 2;
+                    const cy = this.y + this.height / 2;
+                    dropItemForWorld(IDS.OBSIDIAN, cx, cy, 1 + (Math.random() < 0.45 ? 1 : 0));
+                    dropItemForWorld(IDS.BASALT, cx, cy, 2);
+                    if (Math.random() < 0.6) dropItemForWorld(IDS.TECTONITE_SHARD, cx, cy, 1);
+                    if (Math.random() < 0.7) dropItemForWorld(IDS.SULFUR, cx, cy, 1);
+                    triggerMobSlayProgress('ObsidianBrute');
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            if (this.health <= 0) return;
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            if (advancedGraphics && cachedShadowCanvas) {
+                ctx.drawImage(cachedShadowCanvas, drawX + w / 2 - w / 2, drawY + h - 6, w, 8);
+            }
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h / 2);
+            if (!this.facingRight) ctx.scale(-1, 1);
+            if (this.damageCooldown > 0) ctx.filter = 'brightness(1.7)';
+
+            const legSwing = Math.sin(this.walkAnimTime) * 3;
+            const slamLift = this.slamWindup > 0 ? -(22 - this.slamWindup) * 0.45 : 0;
+
+            // Pillar Legs
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-w * 0.3, h * 0.15 + legSwing * 0.4, w * 0.24, h * 0.35);
+            ctx.fillRect(w * 0.06, h * 0.15 - legSwing * 0.4, w * 0.24, h * 0.35);
+            // Massive Obsidian Torso & Shoulders
+            ctx.fillStyle = '#1e1b4b';
+            ctx.fillRect(-w * 0.44, -h * 0.32, w * 0.88, h * 0.52);
+            ctx.fillStyle = '#312e81';
+            ctx.fillRect(-w * 0.48, -h * 0.34, w * 0.96, h * 0.16);
+            // Thermal Core & Tectonite Seams
+            ctx.fillStyle = this.slamWindup > 0 ? '#22d3ee' : '#f59e0b';
+            ctx.fillRect(-w * 0.14, -h * 0.14, w * 0.28, h * 0.18);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-w * 0.07, -h * 0.1, w * 0.14, h * 0.1);
+            // Armored Helm & Visor Eye
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-w * 0.22, -h * 0.48, w * 0.48, h * 0.18);
+            ctx.fillStyle = this.slamWindup > 0 ? '#22d3ee' : '#f97316';
+            ctx.fillRect(w * 0.04, -h * 0.42, w * 0.18, 3);
+            // Heavy Gauntlet Arms
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(w * 0.28, -h * 0.2 + slamLift, w * 0.24, h * 0.42);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(w * 0.34, h * 0.08 + slamLift, w * 0.12, 4);
+            ctx.restore();
+        }
+    }
+
+    /**
+     * Mangrove Marsh hopping slime: amphibious swimmer/jumper dropping Slimeballs & Mud.
+     */
+    export class BogSlime extends PhysicsEntity {
+        constructor(x, y) {
+            super(x, y, TILE_SIZE * 0.85, TILE_SIZE * 0.78);
+            this.isHostile = true;
+            this.isAmphibious = true;
+            this.health = 18;
+            this.maxHealth = 18;
+            this.damage = 3;
+            this.damageCooldown = 0;
+            this.attackCooldown = 0;
+            this.hopTimer = 30 + Math.floor(Math.random() * 40);
+            this.squashTimer = 0;
+            this.speed = MOVE_SPEED * 0.48;
+            this.facingRight = Math.random() > 0.5;
+            this._didDropLoot = false;
+        }
+
+        update() {
+            if (this.damageCooldown > 0) this.damageCooldown--;
+            if (this.attackCooldown > 0) this.attackCooldown--;
+            if (this.squashTimer > 0) this.squashTimer--;
+            if (this.health <= 0) return;
+
+            const wasGrounded = this.isGrounded;
+            const target = getMobTarget(this);
+            const selfCx = this.x + this.width / 2;
+            const selfCy = this.y + this.height / 2;
+            const diff = currentDifficulty || 'normal';
+
+            this.hopTimer--;
+            if (this.isGrounded || this.isInWater) {
+                this.vx *= 0.82;
+            }
+
+            if (target) {
+                const dx = (target.x + target.width / 2) - selfCx;
+                const dy = (target.y + target.height / 2) - selfCy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < TILE_SIZE * 14) {
+                    const dir = dx >= 0 ? 1 : -1;
+                    this.facingRight = dir > 0;
+                    if (this.hopTimer <= 0 && (this.isGrounded || this.isInWater)) {
+                        this.hopTimer = 36 + Math.floor(Math.random() * 24);
+                        this.vy = -5.9;
+                        this.vx = dir * this.speed * 1.45;
+                        this.isGrounded = false;
+                        playSound('jump');
+                    }
+                    if (dist < TILE_SIZE * 1.25 && Math.abs(dy) < TILE_SIZE * 1.2 && this.attackCooldown <= 0) {
+                        this.attackCooldown = 48;
+                        const hitDmg = (diff === 'hard' || diff === 'hardcore') ? this.damage + 1.5 : (diff === 'easy' ? this.damage - 1 : this.damage);
+                        playSound('hurt');
+                        if (target.isRemote) {
+                            damageRemotePlayer(target.id, hitDmg, false);
+                        } else if (player && typeof player.takeDamage === 'function') {
+                            player.takeDamage(hitDmg);
+                            player.vx = dir * 3.0;
+                            updateHealthUI();
+                        }
+                    }
+                }
+            } else if (this.hopTimer <= 0 && (this.isGrounded || this.isInWater)) {
+                this.hopTimer = 60 + Math.floor(Math.random() * 50);
+                const dir = Math.random() < 0.5 ? -1 : 1;
+                this.facingRight = dir > 0;
+                this.vy = -4.6;
+                this.vx = dir * this.speed * 0.9;
+            }
+
+            this.applyPhysics();
+            if (!wasGrounded && this.isGrounded) {
+                this.squashTimer = 10;
+                for (let i = 0; i < 4; i++) {
+                    particles.push(new Particle(selfCx, this.y + this.height - 2, '#4ade80'));
+                }
+            }
+        }
+
+        takeDamage(amt, knockbackDir, knockbackForce = 4.2) {
+            if (this.applyMobDamage(amt, knockbackDir || (this.facingRight ? -1 : 1), '#4ade80', knockbackForce)) {
+                if (this.health <= 0 && !this._didDropLoot) {
+                    this._didDropLoot = true;
+                    const cx = this.x + this.width / 2;
+                    const cy = this.y + this.height / 2;
+                    dropItemForWorld(IDS.SLIMEBALL, cx, cy, 1 + (Math.random() < 0.5 ? 1 : 0));
+                    if (Math.random() < 0.35) dropItemForWorld(IDS.MUD, cx, cy, 1);
+                    if (Math.random() < 0.2) dropItemForWorld(IDS.LILY_PAD, cx, cy, 1);
+                    triggerMobSlayProgress('BogSlime');
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            if (this.health <= 0) return;
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            if (advancedGraphics && cachedShadowCanvas) {
+                ctx.drawImage(cachedShadowCanvas, drawX + w / 2 - w / 2.2, drawY + h - 5, w * 0.9, 6);
+            }
+            const stretchY = this.squashTimer > 0 ? 0.78 : (this.vy < -1.5 ? 1.16 : 1.0);
+            const stretchX = 1 / stretchY;
+
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h);
+            ctx.scale((this.facingRight ? 1 : -1) * stretchX, stretchY);
+            if (this.damageCooldown > 0) ctx.filter = 'brightness(1.75)';
+
+            // Translucent emerald gel outer body
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.78)';
+            ctx.fillRect(-w * 0.48, -h * 0.96, w * 0.96, h * 0.96);
+            ctx.strokeStyle = '#166534';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-w * 0.48, -h * 0.96, w * 0.96, h * 0.96);
+            // Darker moss core nucleus
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(-w * 0.26, -h * 0.68, w * 0.52, h * 0.46);
+            // Floating swamp bubbles & specular highlight
+            ctx.fillStyle = 'rgba(220, 252, 231, 0.75)';
+            ctx.fillRect(-w * 0.34, -h * 0.84, 5, 4);
+            // Eyes & mouth
+            ctx.fillStyle = '#052e16';
+            ctx.fillRect(w * 0.04, -h * 0.64, 4, 5);
+            ctx.fillRect(w * 0.24, -h * 0.64, 4, 5);
+            ctx.fillRect(w * 0.14, -h * 0.42, 4, 3);
+            ctx.restore();
+        }
+    }
+
+    /**
+     * Red Rock Canyon predator: agile lunging viper inflicts brief venom.
+     */
+    export class CanyonViper extends PhysicsEntity {
+        constructor(x, y) {
+            super(x, y, TILE_SIZE * 0.98, TILE_SIZE * 0.54);
+            this.isHostile = true;
+            this.health = 22;
+            this.maxHealth = 22;
+            this.damage = 4;
+            this.damageCooldown = 0;
+            this.attackCooldown = 0;
+            this.lungeTimer = 0;
+            this.coilTimer = 0;
+            this.speed = MOVE_SPEED * 0.64;
+            this.facingRight = Math.random() > 0.5;
+            this.walkAnimTime = 0;
+            this._didDropLoot = false;
+        }
+
+        update() {
+            if (this.damageCooldown > 0) this.damageCooldown--;
+            if (this.attackCooldown > 0) this.attackCooldown--;
+            if (this.lungeTimer > 0) this.lungeTimer--;
+            if (this.health <= 0) return;
+
+            const target = getMobTarget(this);
+            const selfCx = this.x + this.width / 2;
+            const selfCy = this.y + this.height / 2;
+            const diff = currentDifficulty || 'normal';
+
+            if (target) {
+                const dx = (target.x + target.width / 2) - selfCx;
+                const dy = (target.y + target.height / 2) - selfCy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < TILE_SIZE * 15) {
+                    const dir = dx >= 0 ? 1 : -1;
+                    this.facingRight = dir > 0;
+                    if (dist < TILE_SIZE * 4.2 && dist > TILE_SIZE * 1.4 && this.attackCooldown <= 0 && this.isGrounded && this.coilTimer === 0) {
+                        this.coilTimer = 14;
+                    }
+                    if (this.coilTimer > 0) {
+                        this.coilTimer--;
+                        this.vx = 0;
+                        if (this.coilTimer === 0) {
+                            this.lungeTimer = 14;
+                            this.vx = dir * this.speed * 1.95;
+                            this.vy = -3.4;
+                            this.isGrounded = false;
+                            playSound('scorpion_hiss');
+                        }
+                    } else if (this.lungeTimer <= 0) {
+                        this.vx = Math.abs(dx) > 6 ? dir * this.speed : 0;
+                    }
+                    this.checkObstacleJump();
+
+                    if (dist < TILE_SIZE * 1.35 && Math.abs(dy) < TILE_SIZE * 1.2 && this.attackCooldown <= 0) {
+                        this.attackCooldown = 52;
+                        const hitDmg = (diff === 'hard' || diff === 'hardcore') ? this.damage + 1.5 : (diff === 'easy' ? this.damage - 1 : this.damage);
+                        playSound('hurt');
+                        playSound('scorpion_hiss');
+                        for (let i = 0; i < 5; i++) {
+                            particles.push(new Particle(selfCx, selfCy, '#4ade80'));
+                        }
+                        if (target.isRemote) {
+                            damageRemotePlayer(target.id, hitDmg, true);
+                        } else if (player && typeof player.takeDamage === 'function') {
+                            player.takeDamage(hitDmg);
+                            player.poisonTimer = Math.max(player.poisonTimer || 0, 180);
+                            updateHealthUI();
+                        }
+                    }
+                } else {
+                    this.vx = 0;
+                }
+            } else {
+                this.vx = 0;
+            }
+
+            if (Math.abs(this.vx) > 0.1) this.walkAnimTime += 0.35;
+            this.applyPhysics();
+        }
+
+        takeDamage(amt, knockbackDir, knockbackForce = 4.0) {
+            if (this.applyMobDamage(amt, knockbackDir || (this.facingRight ? -1 : 1), '#d97706', knockbackForce)) {
+                if (this.health <= 0 && !this._didDropLoot) {
+                    this._didDropLoot = true;
+                    const cx = this.x + this.width / 2;
+                    const cy = this.y + this.height / 2;
+                    dropItemForWorld(IDS.BONE, cx, cy, 1);
+                    if (Math.random() < 0.5) dropItemForWorld(IDS.LEATHER, cx, cy, 1);
+                    if (Math.random() < 0.35) dropItemForWorld(IDS.GOLD_ORE, cx, cy, 1);
+                    triggerMobSlayProgress('CanyonViper');
+                }
+            }
+        }
+
+        draw(ctx, camX, camY) {
+            if (this.health <= 0) return;
+            const drawX = Math.round(this.x - camX);
+            const drawY = Math.round(this.y - camY);
+            const w = this.width;
+            const h = this.height;
+            if (advancedGraphics && cachedShadowCanvas) {
+                ctx.drawImage(cachedShadowCanvas, drawX + w / 2 - w / 2, drawY + h - 4, w, 5);
+            }
+            ctx.save();
+            ctx.translate(drawX + w / 2, drawY + h / 2);
+            if (!this.facingRight) ctx.scale(-1, 1);
+            if (this.damageCooldown > 0) ctx.filter = 'brightness(1.75)';
+
+            const wave = Math.sin(this.walkAnimTime) * 2.4;
+            // Articulated banded body segments (ochre, terracotta, amber)
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(-w * 0.48, wave * 0.8, w * 0.25, h * 0.36);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-w * 0.26, -wave * 0.6 + 1, w * 0.26, h * 0.42);
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(-w * 0.02, wave * 0.3, w * 0.26, h * 0.44);
+            // Diamond dorsal scales
+            ctx.fillStyle = '#fcd34d';
+            ctx.fillRect(-w * 0.2, 2, 4, 3);
+            ctx.fillRect(0, 2, 4, 3);
+            // Raised hood & head
+            const headLift = this.coilTimer > 0 || this.lungeTimer > 0 ? -4 : 0;
+            ctx.fillStyle = '#9a3412';
+            ctx.fillRect(w * 0.16, -h * 0.38 + headLift, w * 0.32, h * 0.52);
+            // Amber eye & forked tongue / bared fangs
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(w * 0.32, -h * 0.28 + headLift, 4, 3);
+            if (this.lungeTimer > 0 || (frameCount % 50) < 14) {
+                ctx.fillStyle = '#f43f5e';
+                ctx.fillRect(w * 0.48, -h * 0.12 + headLift, 7, 2);
+            }
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(w * 0.42, -h * 0.04 + headLift, 2, 4);
+            ctx.restore();
+        }
+    }
+
 // Global Window Registration for cross-module compatibility
 if (typeof window !== 'undefined') {
     window.getMobTarget = getMobTarget;
@@ -1913,4 +2521,8 @@ if (typeof window !== 'undefined') {
     window.Creeper = Creeper;
     window.Scorpion = Scorpion;
     window.Gloomstalker = Gloomstalker;
+    window.MagmaBeetle = MagmaBeetle;
+    window.ObsidianBrute = ObsidianBrute;
+    window.BogSlime = BogSlime;
+    window.CanyonViper = CanyonViper;
 }

@@ -391,42 +391,49 @@ export const PIXEL_ICON_DEFS = {
     `,
 
     // -------------------------------------------------------------------------
-    // Astral Emerald (Purple Prestige Currency)
+    // Tectonite Gem (Faceted Cobalt-Cyan & Amber Pressure Crystal)
     // -------------------------------------------------------------------------
-    astral_emerald: `
+    tectonite_gem: `
         <svg class="{CLASS}" viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
-            <rect x="5" y="1" width="6" height="1" fill="#1e0836"/>
-            <rect x="4" y="2" width="1" height="1" fill="#1e0836"/>
-            <rect x="11" y="2" width="1" height="1" fill="#1e0836"/>
-            <rect x="3" y="3" width="1" height="1" fill="#1e0836"/>
-            <rect x="12" y="3" width="1" height="1" fill="#1e0836"/>
-            <rect x="2" y="4" width="1" height="1" fill="#1e0836"/>
-            <rect x="13" y="4" width="1" height="1" fill="#1e0836"/>
-            <rect x="1" y="5" width="1" height="6" fill="#1e0836"/>
-            <rect x="14" y="5" width="1" height="6" fill="#1e0836"/>
-            <rect x="2" y="11" width="1" height="1" fill="#1e0836"/>
-            <rect x="13" y="11" width="1" height="1" fill="#1e0836"/>
-            <rect x="3" y="12" width="1" height="1" fill="#1e0836"/>
-            <rect x="12" y="12" width="1" height="1" fill="#1e0836"/>
-            <rect x="4" y="13" width="1" height="1" fill="#1e0836"/>
-            <rect x="11" y="13" width="1" height="1" fill="#1e0836"/>
-            <rect x="5" y="14" width="6" height="1" fill="#1e0836"/>
-            <rect x="11" y="5" width="3" height="6" fill="#4c1d95"/>
-            <rect x="5" y="13" width="6" height="1" fill="#4c1d95"/>
-            <rect x="10" y="11" width="3" height="2" fill="#4c1d95"/>
-            <rect x="8" y="12" width="3" height="1" fill="#3b0764"/>
-            <rect x="5" y="2" width="6" height="1" fill="#6d28d9"/>
-            <rect x="4" y="4" width="8" height="1" fill="#c084fc"/>
-            <rect x="3" y="5" width="8" height="6" fill="#9333ea"/>
-            <rect x="3" y="11" width="7" height="1" fill="#9333ea"/>
-            <rect x="4" y="12" width="4" height="1" fill="#4c1d95"/>
-            <rect x="5" y="2" width="5" height="1" fill="#e9d5ff"/>
-            <rect x="4" y="3" width="3" height="1" fill="#e9d5ff"/>
-            <rect x="3" y="4" width="2" height="1" fill="#e9d5ff"/>
-            <rect x="2" y="5" width="1" height="3" fill="#e9d5ff"/>
+            <!-- Dark Obsidian-Cobalt Outline -->
+            <rect x="5" y="1" width="6" height="1" fill="#0c192c"/>
+            <rect x="4" y="2" width="1" height="1" fill="#0c192c"/>
+            <rect x="11" y="2" width="1" height="1" fill="#0c192c"/>
+            <rect x="3" y="3" width="1" height="1" fill="#0c192c"/>
+            <rect x="12" y="3" width="1" height="1" fill="#0c192c"/>
+            <rect x="2" y="4" width="1" height="1" fill="#0c192c"/>
+            <rect x="13" y="4" width="1" height="1" fill="#0c192c"/>
+            <rect x="1" y="5" width="1" height="6" fill="#0c192c"/>
+            <rect x="14" y="5" width="1" height="6" fill="#0c192c"/>
+            <rect x="2" y="11" width="1" height="1" fill="#0c192c"/>
+            <rect x="13" y="11" width="1" height="1" fill="#0c192c"/>
+            <rect x="3" y="12" width="1" height="1" fill="#0c192c"/>
+            <rect x="12" y="12" width="1" height="1" fill="#0c192c"/>
+            <rect x="4" y="13" width="1" height="1" fill="#0c192c"/>
+            <rect x="11" y="13" width="1" height="1" fill="#0c192c"/>
+            <rect x="5" y="14" width="6" height="1" fill="#0c192c"/>
+            <!-- Cobalt Shadow Facets -->
+            <rect x="11" y="5" width="3" height="6" fill="#075985"/>
+            <rect x="5" y="13" width="6" height="1" fill="#075985"/>
+            <rect x="10" y="11" width="3" height="2" fill="#075985"/>
+            <rect x="8" y="12" width="3" height="1" fill="#0c4a6e"/>
+            <!-- Cyan Body Facets -->
+            <rect x="5" y="2" width="6" height="1" fill="#0284c7"/>
+            <rect x="4" y="4" width="8" height="1" fill="#22d3ee"/>
+            <rect x="3" y="5" width="8" height="6" fill="#06b6d4"/>
+            <rect x="3" y="11" width="7" height="1" fill="#0891b2"/>
+            <rect x="4" y="12" width="4" height="1" fill="#075985"/>
+            <!-- Bright Specular Highlights -->
+            <rect x="5" y="2" width="5" height="1" fill="#a5f3fc"/>
+            <rect x="4" y="3" width="3" height="1" fill="#a5f3fc"/>
+            <rect x="3" y="4" width="2" height="1" fill="#a5f3fc"/>
+            <rect x="2" y="5" width="1" height="3" fill="#67e8f9"/>
             <rect x="5" y="3" width="3" height="2" fill="#ffffff"/>
             <rect x="4" y="4" width="2" height="1" fill="#ffffff"/>
-            <rect x="6" y="5" width="2" height="1" fill="#e9d5ff"/>
+            <!-- Amber Thermal Pressure Seam -->
+            <rect x="7" y="6" width="2" height="3" fill="#f59e0b"/>
+            <rect x="6" y="7" width="4" height="1" fill="#fbbf24"/>
+            <rect x="7" y="7" width="1" height="1" fill="#fef08a"/>
         </svg>
     `,
 
@@ -752,19 +759,52 @@ export const PIXEL_ICON_DEFS = {
     `,
 
     // -------------------------------------------------------------------------
-    // Crown (Master Tier)
+    // -------------------------------------------------------------------------
+    // Crown (Master / VIP Tier - Authentic Webcraft Crown with 3 Jewels)
     // -------------------------------------------------------------------------
     crown: `
         <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
-            <rect x="2" y="11" width="12" height="3" fill="#d97706"/>
-            <rect x="2" y="6" width="2" height="6" fill="#f59e0b"/>
-            <rect x="7" y="4" width="2" height="8" fill="#f59e0b"/>
-            <rect x="12" y="6" width="2" height="6" fill="#f59e0b"/>
-            <rect x="2" y="4" width="2" height="2" fill="#fef08a"/>
-            <rect x="7" y="2" width="2" height="2" fill="#fef08a"/>
-            <rect x="12" y="4" width="2" height="2" fill="#fef08a"/>
-            <rect x="5" y="8" width="2" height="4" fill="#b45309"/>
-            <rect x="9" y="8" width="2" height="4" fill="#b45309"/>
+            <rect x="2" y="5" width="12" height="9" fill="#fbbf24"/>
+            <rect x="2" y="2" width="2" height="3" fill="#f59e0b"/>
+            <rect x="7" y="1" width="2" height="4" fill="#f59e0b"/>
+            <rect x="12" y="2" width="2" height="3" fill="#f59e0b"/>
+            <rect x="4" y="8" width="2" height="2" fill="#ef4444"/>
+            <rect x="7" y="6" width="2" height="2" fill="#3b82f6"/>
+            <rect x="10" y="8" width="2" height="2" fill="#10b981"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Shirt / Wardrobe Armor (Diamond Chestplate Pixel Art)
+    // -------------------------------------------------------------------------
+    shirt: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="2" width="8" height="2" fill="#0369a1"/>
+            <rect x="6" y="2" width="4" height="2" fill="#1e293b"/>
+            <rect x="1" y="4" width="3" height="6" fill="#0284c7"/>
+            <rect x="2" y="5" width="2" height="4" fill="#38bdf8"/>
+            <rect x="12" y="4" width="3" height="6" fill="#0284c7"/>
+            <rect x="12" y="5" width="2" height="4" fill="#38bdf8"/>
+            <rect x="4" y="4" width="8" height="9" fill="#0284c7"/>
+            <rect x="5" y="4" width="6" height="8" fill="#38bdf8"/>
+            <rect x="5" y="5" width="2" height="4" fill="#bae6fd"/>
+            <rect x="6" y="11" width="4" height="2" fill="#0369a1"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Backpack / Wardrobe Locker (Leather Explorer Satchel)
+    // -------------------------------------------------------------------------
+    backpack: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="10" height="11" fill="#78350f"/>
+            <rect x="4" y="4" width="8" height="9" fill="#92400e"/>
+            <rect x="5" y="2" width="6" height="2" fill="#451a03"/>
+            <rect x="2" y="6" width="2" height="6" fill="#451a03"/>
+            <rect x="12" y="6" width="2" height="6" fill="#451a03"/>
+            <rect x="5" y="8" width="6" height="4" fill="#78350f"/>
+            <rect x="7" y="7" width="2" height="3" fill="#fbbf24"/>
+            <rect x="7" y="8" width="2" height="1" fill="#451a03"/>
         </svg>
     `,
 
@@ -823,19 +863,484 @@ export const PIXEL_ICON_DEFS = {
             <rect x="5" y="8" width="6" height="1" fill="#78350f"/>
             <rect x="5" y="10" width="4" height="1" fill="#78350f"/>
         </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Codex / Field Guide Book
+    // -------------------------------------------------------------------------
+    codex: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="1" width="12" height="14" fill="#1e293b"/>
+            <rect x="3" y="2" width="2" height="12" fill="#78350f"/>
+            <rect x="5" y="2" width="8" height="11" fill="#0f766e"/>
+            <rect x="6" y="3" width="6" height="9" fill="#14b8a6"/>
+            <rect x="4" y="13" width="9" height="1" fill="#fef3c7"/>
+            <rect x="12" y="6" width="2" height="4" fill="#fbbf24"/>
+            <rect x="7" y="5" width="4" height="4" fill="#0f172a"/>
+            <rect x="8" y="6" width="2" height="2" fill="#22d3ee"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Bounties / Frontier Contracts Board
+    // -------------------------------------------------------------------------
+    bounties: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="2" width="14" height="12" fill="#78350f"/>
+            <rect x="2" y="3" width="12" height="10" fill="#92400e"/>
+            <rect x="4" y="4" width="8" height="8" fill="#fef3c7"/>
+            <rect x="7" y="2" width="2" height="3" fill="#dc2626"/>
+            <rect x="5" y="6" width="6" height="1" fill="#451a03"/>
+            <rect x="5" y="8" width="5" height="1" fill="#451a03"/>
+            <rect x="5" y="10" width="3" height="1" fill="#451a03"/>
+            <rect x="9" y="9" width="2" height="2" fill="#ef4444"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Waypoints / Survey Beacon Marker
+    // -------------------------------------------------------------------------
+    waypoints: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="7" y="1" width="2" height="2" fill="#a5f3fc"/>
+            <rect x="5" y="3" width="6" height="4" fill="#06b6d4"/>
+            <rect x="6" y="4" width="4" height="2" fill="#67e8f9"/>
+            <rect x="7" y="4" width="2" height="2" fill="#ffffff"/>
+            <rect x="6" y="7" width="4" height="4" fill="#475569"/>
+            <rect x="7" y="8" width="2" height="3" fill="#22d3ee"/>
+            <rect x="3" y="11" width="10" height="2" fill="#334155"/>
+            <rect x="2" y="13" width="12" height="2" fill="#1e293b"/>
+            <rect x="5" y="12" width="6" height="1" fill="#f59e0b"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Telemetry / Diagnostics Oscilloscope
+    // -------------------------------------------------------------------------
+    telemetry: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="2" width="14" height="11" fill="#334155"/>
+            <rect x="2" y="3" width="12" height="9" fill="#090d16"/>
+            <rect x="3" y="8" width="2" height="3" fill="#22d3ee"/>
+            <rect x="6" y="6" width="2" height="5" fill="#4ade80"/>
+            <rect x="9" y="4" width="2" height="7" fill="#fbbf24"/>
+            <rect x="12" y="7" width="1" height="4" fill="#38bdf8"/>
+            <rect x="5" y="13" width="6" height="2" fill="#475569"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Weather / Atmospheric Systems
+    // -------------------------------------------------------------------------
+    weather: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <!-- Sun peek -->
+            <rect x="9" y="1" width="4" height="4" fill="#fbbf24"/>
+            <rect x="10" y="2" width="2" height="2" fill="#fef08a"/>
+            <!-- Cloud -->
+            <rect x="4" y="4" width="6" height="2" fill="#f8fafc"/>
+            <rect x="2" y="6" width="11" height="4" fill="#e2e8f0"/>
+            <rect x="3" y="9" width="9" height="1" fill="#cbd5e1"/>
+            <!-- Rain & Lightning -->
+            <rect x="3" y="11" width="2" height="3" fill="#38bdf8"/>
+            <rect x="7" y="11" width="2" height="2" fill="#fde047"/>
+            <rect x="8" y="13" width="2" height="2" fill="#facc15"/>
+            <rect x="11" y="11" width="2" height="3" fill="#38bdf8"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Gadgets / Grapple & Glider Engineering
+    // -------------------------------------------------------------------------
+    gadgets: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <!-- Grapple Claw -->
+            <rect x="9" y="1" width="5" height="2" fill="#cbd5e1"/>
+            <rect x="12" y="3" width="2" height="4" fill="#94a3b8"/>
+            <rect x="10" y="3" width="2" height="2" fill="#22d3ee"/>
+            <!-- Tether & Brass Winch -->
+            <rect x="8" y="5" width="2" height="2" fill="#64748b"/>
+            <rect x="6" y="7" width="2" height="2" fill="#94a3b8"/>
+            <rect x="3" y="9" width="4" height="5" fill="#d97706"/>
+            <rect x="4" y="10" width="2" height="3" fill="#fbbf24"/>
+            <rect x="2" y="12" width="3" height="3" fill="#475569"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Sound Mixer / Audio Channels
+    // -------------------------------------------------------------------------
+    sound_mixer: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="6" width="3" height="4" fill="#cbd5e1"/>
+            <rect x="5" y="4" width="2" height="8" fill="#94a3b8"/>
+            <rect x="7" y="2" width="2" height="12" fill="#e2e8f0"/>
+            <rect x="10" y="5" width="1" height="6" fill="#22d3ee"/>
+            <rect x="12" y="3" width="1" height="10" fill="#38bdf8"/>
+            <rect x="14" y="6" width="1" height="4" fill="#67e8f9"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Tectonic Forge / Hydraulic Pressure Anvil
+    // -------------------------------------------------------------------------
+    tectonic_forge: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <!-- Hydraulic Cyan Core -->
+            <rect x="6" y="1" width="4" height="3" fill="#22d3ee"/>
+            <rect x="7" y="2" width="2" height="2" fill="#ffffff"/>
+            <!-- Heavy Forge Anvil Top -->
+            <rect x="2" y="4" width="12" height="3" fill="#334155"/>
+            <rect x="1" y="5" width="14" height="2" fill="#475569"/>
+            <rect x="5" y="5" width="6" height="1" fill="#f59e0b"/>
+            <!-- Pillar & Pressure Base -->
+            <rect x="5" y="7" width="6" height="4" fill="#1e293b"/>
+            <rect x="7" y="8" width="2" height="2" fill="#06b6d4"/>
+            <rect x="2" y="11" width="12" height="4" fill="#0f172a"/>
+            <rect x="3" y="12" width="2" height="2" fill="#f59e0b"/>
+            <rect x="11" y="12" width="2" height="2" fill="#f59e0b"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Star / Wishlist / Featured
+    // -------------------------------------------------------------------------
+    star: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="7" y="1" width="2" height="3" fill="#fde047"/>
+            <rect x="6" y="4" width="4" height="2" fill="#facc15"/>
+            <rect x="1" y="6" width="14" height="2" fill="#fbbf24"/>
+            <rect x="3" y="8" width="10" height="2" fill="#f59e0b"/>
+            <rect x="4" y="10" width="3" height="2" fill="#f59e0b"/>
+            <rect x="9" y="10" width="3" height="2" fill="#f59e0b"/>
+            <rect x="3" y="12" width="2" height="2" fill="#d97706"/>
+            <rect x="11" y="12" width="2" height="2" fill="#d97706"/>
+            <rect x="7" y="6" width="2" height="2" fill="#ffffff"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Flame / Hot Deals & Volcano
+    // -------------------------------------------------------------------------
+    flame: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="7" y="1" width="2" height="2" fill="#fbbf24"/>
+            <rect x="6" y="3" width="4" height="2" fill="#f97316"/>
+            <rect x="4" y="5" width="8" height="4" fill="#ef4444"/>
+            <rect x="3" y="8" width="10" height="4" fill="#dc2626"/>
+            <rect x="5" y="12" width="6" height="2" fill="#991b1b"/>
+            <rect x="6" y="6" width="4" height="5" fill="#fbbf24"/>
+            <rect x="7" y="8" width="2" height="3" fill="#fef08a"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Crate / Supply Airdrop
+    // -------------------------------------------------------------------------
+    crate: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="12" height="12" fill="#78350f"/>
+            <rect x="3" y="3" width="10" height="10" fill="#b45309"/>
+            <rect x="2" y="2" width="12" height="2" fill="#475569"/>
+            <rect x="2" y="12" width="12" height="2" fill="#475569"/>
+            <rect x="7" y="2" width="2" height="12" fill="#64748b"/>
+            <rect x="6" y="6" width="4" height="4" fill="#06b6d4"/>
+            <rect x="7" y="7" width="2" height="2" fill="#fef08a"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Refinery / Mineral Conversion Crucible
+    // -------------------------------------------------------------------------
+    refinery: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="2" width="10" height="2" fill="#64748b"/>
+            <rect x="4" y="4" width="8" height="6" fill="#334155"/>
+            <rect x="5" y="5" width="6" height="4" fill="#1e293b"/>
+            <rect x="6" y="6" width="2" height="2" fill="#22c55e"/>
+            <rect x="8" y="6" width="2" height="2" fill="#22d3ee"/>
+            <rect x="3" y="10" width="10" height="3" fill="#475569"/>
+            <rect x="5" y="13" width="6" height="2" fill="#f59e0b"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Tag / Promo Code & Discounts
+    // -------------------------------------------------------------------------
+    tag: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="6" height="6" fill="#f59e0b"/>
+            <rect x="4" y="4" width="2" height="2" fill="#1e293b"/>
+            <rect x="6" y="4" width="4" height="4" fill="#f59e0b"/>
+            <rect x="8" y="6" width="4" height="4" fill="#d97706"/>
+            <rect x="10" y="8" width="4" height="4" fill="#d97706"/>
+            <rect x="8" y="10" width="4" height="4" fill="#b45309"/>
+            <rect x="6" y="8" width="4" height="4" fill="#f59e0b"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Receipt / Purchase Ledger
+    // -------------------------------------------------------------------------
+    receipt: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="1" width="10" height="13" fill="#f1f5f9"/>
+            <rect x="3" y="14" width="2" height="1" fill="#cbd5e1"/>
+            <rect x="7" y="14" width="2" height="1" fill="#cbd5e1"/>
+            <rect x="11" y="14" width="2" height="1" fill="#cbd5e1"/>
+            <rect x="5" y="3" width="6" height="1" fill="#334155"/>
+            <rect x="5" y="6" width="4" height="1" fill="#64748b"/>
+            <rect x="10" y="6" width="2" height="1" fill="#0ea5e9"/>
+            <rect x="5" y="8" width="4" height="1" fill="#64748b"/>
+            <rect x="10" y="8" width="2" height="1" fill="#0ea5e9"/>
+            <rect x="5" y="11" width="6" height="1" fill="#16a34a"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Layers / Outfit Presets
+    // -------------------------------------------------------------------------
+    layers: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="2" width="10" height="3" fill="#22d3ee"/>
+            <rect x="4" y="3" width="8" height="1" fill="#a5f3fc"/>
+            <rect x="2" y="6" width="12" height="3" fill="#0284c7"/>
+            <rect x="3" y="7" width="10" height="1" fill="#38bdf8"/>
+            <rect x="1" y="10" width="14" height="4" fill="#f59e0b"/>
+            <rect x="2" y="11" width="12" height="2" fill="#fbbf24"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Outpost / Atlas Frontier Depot
+    // -------------------------------------------------------------------------
+    outpost: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="7" y="1" width="2" height="3" fill="#22d3ee"/>
+            <rect x="4" y="4" width="8" height="3" fill="#d97706"/>
+            <rect x="2" y="7" width="12" height="3" fill="#f59e0b"/>
+            <rect x="3" y="10" width="10" height="5" fill="#78350f"/>
+            <rect x="6" y="11" width="4" height="4" fill="#0f172a"/>
+            <rect x="7" y="8" width="2" height="2" fill="#fef08a"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Vault / Tectonite Gem Vault Door
+    // -------------------------------------------------------------------------
+    vault: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="12" height="12" fill="#334155"/>
+            <rect x="3" y="3" width="10" height="10" fill="#475569"/>
+            <rect x="4" y="4" width="8" height="8" fill="#1e293b"/>
+            <rect x="6" y="6" width="4" height="4" fill="#06b6d4"/>
+            <rect x="7" y="7" width="2" height="2" fill="#fef08a"/>
+            <rect x="1" y="5" width="2" height="2" fill="#94a3b8"/>
+            <rect x="1" y="9" width="2" height="2" fill="#94a3b8"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Shield / Defense
+    // -------------------------------------------------------------------------
+    shield: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="12" height="6" fill="#0284c7"/>
+            <rect x="3" y="8" width="10" height="3" fill="#0369a1"/>
+            <rect x="5" y="11" width="6" height="2" fill="#075985"/>
+            <rect x="7" y="13" width="2" height="2" fill="#0c4a6e"/>
+            <rect x="4" y="3" width="8" height="2" fill="#38bdf8"/>
+            <rect x="7" y="5" width="2" height="6" fill="#fbbf24"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Heart / Vitality
+    // -------------------------------------------------------------------------
+    heart: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="3" width="4" height="3" fill="#ef4444"/>
+            <rect x="10" y="3" width="4" height="3" fill="#ef4444"/>
+            <rect x="1" y="4" width="14" height="4" fill="#dc2626"/>
+            <rect x="3" y="8" width="10" height="3" fill="#dc2626"/>
+            <rect x="5" y="11" width="6" height="2" fill="#b91c1c"/>
+            <rect x="7" y="13" width="2" height="2" fill="#991b1b"/>
+            <rect x="3" y="4" width="2" height="2" fill="#fecaca"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Potion / Brew Flask
+    // -------------------------------------------------------------------------
+    potion: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="1" width="4" height="2" fill="#92400e"/>
+            <rect x="6" y="3" width="4" height="3" fill="#bae6fd"/>
+            <rect x="4" y="6" width="8" height="8" fill="#e0f2fe"/>
+            <rect x="5" y="8" width="6" height="5" fill="#06b6d4"/>
+            <rect x="6" y="9" width="2" height="2" fill="#67e8f9"/>
+            <rect x="9" y="10" width="1" height="1" fill="#ffffff"/>
+        </svg>
+    `,
+
+    // -------------------------------------------------------------------------
+    // Biome / Region Emblem
+    // -------------------------------------------------------------------------
+    biome: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="10" width="12" height="3" fill="#22c55e"/>
+            <rect x="3" y="13" width="10" height="2" fill="#78350f"/>
+            <rect x="4" y="5" width="4" height="5" fill="#f472b6"/>
+            <rect x="5" y="9" width="2" height="1" fill="#78350f"/>
+            <rect x="9" y="6" width="4" height="4" fill="#ef4444"/>
+            <rect x="10" y="4" width="2" height="2" fill="#fbbf24"/>
+        </svg>
+    `,
+    singleplayer: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="5" y="2" width="6" height="5" fill="#fcd34d"/>
+            <rect x="5" y="2" width="6" height="2" fill="#78350f"/>
+            <rect x="6" y="4" width="1" height="1" fill="#0f172a"/>
+            <rect x="9" y="4" width="1" height="1" fill="#0f172a"/>
+            <rect x="4" y="7" width="8" height="5" fill="#22c55e"/>
+            <rect x="2" y="8" width="2" height="4" fill="#16a34a"/>
+            <rect x="12" y="8" width="2" height="4" fill="#16a34a"/>
+            <rect x="5" y="12" width="2" height="3" fill="#334155"/>
+            <rect x="9" y="12" width="2" height="3" fill="#334155"/>
+        </svg>
+    `,
+    multiplayer: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="3" width="4" height="4" fill="#38bdf8"/>
+            <rect x="1" y="7" width="6" height="6" fill="#0284c7"/>
+            <rect x="3" y="4" width="1" height="1" fill="#ffffff"/>
+            <rect x="10" y="3" width="4" height="4" fill="#a855f7"/>
+            <rect x="9" y="7" width="6" height="6" fill="#7c3aed"/>
+            <rect x="11" y="4" width="1" height="1" fill="#ffffff"/>
+            <rect x="6" y="9" width="4" height="2" fill="#22d3ee"/>
+            <rect x="7" y="8" width="2" height="4" fill="#facc15"/>
+        </svg>
+    `,
+    door: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="1" width="10" height="14" fill="#78350f"/>
+            <rect x="4" y="2" width="8" height="12" fill="#b45309"/>
+            <rect x="5" y="3" width="6" height="4" fill="#451a03"/>
+            <rect x="6" y="4" width="4" height="2" fill="#92400e"/>
+            <rect x="10" y="8" width="2" height="2" fill="#fbbf24"/>
+            <rect x="5" y="9" width="4" height="5" fill="#92400e"/>
+        </svg>
+    `,
+    pause: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="2" width="4" height="12" fill="#f8fafc"/>
+            <rect x="9" y="2" width="4" height="12" fill="#f8fafc"/>
+            <rect x="3" y="2" width="4" height="2" fill="#94a3b8"/>
+            <rect x="9" y="2" width="4" height="2" fill="#94a3b8"/>
+        </svg>
+    `,
+    book: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="3" width="6" height="10" fill="#e2e8f0"/>
+            <rect x="8" y="3" width="6" height="10" fill="#cbd5e1"/>
+            <rect x="1" y="4" width="1" height="9" fill="#38bdf8"/>
+            <rect x="14" y="4" width="1" height="9" fill="#0284c7"/>
+            <rect x="2" y="13" width="12" height="1" fill="#0369a1"/>
+            <rect x="7" y="3" width="2" height="11" fill="#475569"/>
+            <rect x="3" y="5" width="3" height="1" fill="#64748b"/>
+            <rect x="3" y="7" width="3" height="1" fill="#64748b"/>
+            <rect x="10" y="5" width="3" height="1" fill="#64748b"/>
+            <rect x="10" y="7" width="3" height="1" fill="#64748b"/>
+            <rect x="9" y="11" width="2" height="4" fill="#f59e0b"/>
+        </svg>
+    `,
+    map: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="3" width="4" height="10" fill="#fef3c7"/>
+            <rect x="6" y="2" width="4" height="10" fill="#fde68a"/>
+            <rect x="10" y="3" width="4" height="10" fill="#fef3c7"/>
+            <rect x="3" y="5" width="2" height="4" fill="#22c55e"/>
+            <rect x="7" y="4" width="2" height="5" fill="#38bdf8"/>
+            <rect x="11" y="6" width="2" height="4" fill="#ef4444"/>
+            <rect x="11" y="5" width="1" height="1" fill="#0f172a"/>
+        </svg>
+    `,
+    arrow_left: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="8" y="2" width="2" height="2" fill="currentColor"/>
+            <rect x="6" y="4" width="2" height="2" fill="currentColor"/>
+            <rect x="4" y="6" width="9" height="4" fill="currentColor"/>
+            <rect x="6" y="10" width="2" height="2" fill="currentColor"/>
+            <rect x="8" y="12" width="2" height="2" fill="currentColor"/>
+        </svg>
+    `,
+    arrow_up: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="3" width="4" height="10" fill="currentColor"/>
+            <rect x="4" y="5" width="8" height="2" fill="currentColor"/>
+            <rect x="2" y="7" width="12" height="2" fill="currentColor"/>
+        </svg>
+    `,
+    arrow_down: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="3" width="4" height="10" fill="currentColor"/>
+            <rect x="2" y="7" width="12" height="2" fill="currentColor"/>
+            <rect x="4" y="9" width="8" height="2" fill="currentColor"/>
+        </svg>
+    `,
+    block_place: `
+        <svg viewBox="0 0 16 16" width="{SIZE}" height="{SIZE}" class="{CLASS}" style="{STYLE}image-rendering:pixelated;shape-rendering:crispEdges;" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="3" width="10" height="10" fill="#78350f"/>
+            <rect x="3" y="3" width="10" height="3" fill="#22c55e"/>
+            <rect x="4" y="4" width="8" height="1" fill="#4ade80"/>
+            <rect x="7" y="7" width="2" height="4" fill="#fbbf24"/>
+            <rect x="6" y="8" width="4" height="2" fill="#fbbf24"/>
+        </svg>
     `
+};
+
+const PIXEL_ICON_ALIASES = {
+    forge: 'tectonic_forge',
+    tectonite: 'tectonite_gem',
+    gems: 'tectonite_gem',
+    gem: 'tectonite_gem',
+    audio: 'sound_mixer',
+    speaker: 'sound_mixer',
+    mixer: 'sound_mixer',
+    preset: 'layers',
+    presets: 'layers',
+    hammer: 'refinery',
+    store: 'crate',
+    brew: 'potion',
+    codex_book: 'codex',
+    bounty: 'bounties',
+    waypoint: 'waypoints',
+    stats: 'telemetry',
+    gadget: 'gadgets',
+    exit: 'door',
+    quit: 'door',
+    guide: 'book',
+    skins: 'shirt',
+    settings: 'gear',
+    resume: 'play',
+    bag: 'backpack',
+    inventory: 'backpack',
+    mine: 'pickaxe',
+    place: 'block_place',
+    jump: 'arrow_up'
 };
 
 /**
  * Get an SVG pixel icon by key.
- * @param {string} name - The icon name (e.g. 'wrench', 'sun', 'moon', 'chest', etc.)
+ * @param {string} name - The icon name (e.g. 'wrench', 'sun', 'moon', 'chest', 'tectonite_gem', etc.)
  * @param {number} [size=16] - Size in pixels (width & height)
  * @param {string} [className=''] - Optional CSS class names
  * @param {string} [extraStyle=''] - Optional inline style string
  * @returns {string} The formatted SVG markup
  */
 export function getPixelIconSvg(name, size = 16, className = '', extraStyle = '') {
-    const key = (name || '').toLowerCase().trim();
+    const rawKey = (name || '').toLowerCase().trim();
+    const key = PIXEL_ICON_ALIASES[rawKey] || rawKey;
     const template = PIXEL_ICON_DEFS[key] || PIXEL_ICON_DEFS.wrench;
 
     const stylePrefix = extraStyle ? (extraStyle.endsWith(';') ? extraStyle : `${extraStyle};`) : '';
@@ -848,7 +1353,7 @@ export function getPixelIconSvg(name, size = 16, className = '', extraStyle = ''
 // Aliases for convenience & backward compatibility
 export const getPixelIcon = getPixelIconSvg;
 export const getPixelEmeraldSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('emerald', size, cls, style);
-export const getPixelAstralEmeraldSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('astral_emerald', size, cls, style);
+export const getPixelTectoniteGemSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('tectonite_gem', size, cls, style);
 export const getPixelPadlockSvg = (size = 12, cls = '', style = '') => getPixelIconSvg('padlock', size, cls, style);
 export const getPixelWarningSvg = (size = 18, cls = '', style = '') => getPixelIconSvg('warning', size, cls, style);
 export const getPixelSearchSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('search', size, cls, style);
@@ -864,6 +1369,60 @@ export const getPixelCrownSvg = (size = 14, cls = '', style = '') => getPixelIco
 export const getPixelArrowRightSvg = (size = 12, cls = '', style = '') => getPixelIconSvg('arrow_right', size, cls, style);
 export const getPixelSparkleSvg = (size = 12, cls = '', style = '') => getPixelIconSvg('sparkle', size, cls, style);
 export const getPixelClipboardSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('clipboard', size, cls, style);
+export const getPixelShirtSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('shirt', size, cls, style);
+export const getPixelBackpackSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('backpack', size, cls, style);
+export const getPixelCodexSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('codex', size, cls, style);
+export const getPixelBountiesSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('bounties', size, cls, style);
+export const getPixelWaypointsSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('waypoints', size, cls, style);
+export const getPixelTelemetrySvg = (size = 16, cls = '', style = '') => getPixelIconSvg('telemetry', size, cls, style);
+export const getPixelWeatherSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('weather', size, cls, style);
+export const getPixelGadgetsSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('gadgets', size, cls, style);
+export const getPixelAudioSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('sound_mixer', size, cls, style);
+export const getPixelForgeSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('tectonic_forge', size, cls, style);
+export const getPixelStarSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('star', size, cls, style);
+export const getPixelFlameSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('flame', size, cls, style);
+export const getPixelCrateSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('crate', size, cls, style);
+export const getPixelRefinerySvg = (size = 14, cls = '', style = '') => getPixelIconSvg('refinery', size, cls, style);
+export const getPixelTagSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('tag', size, cls, style);
+export const getPixelReceiptSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('receipt', size, cls, style);
+export const getPixelLayersSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('layers', size, cls, style);
+export const getPixelOutpostSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('outpost', size, cls, style);
+export const getPixelVaultSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('vault', size, cls, style);
+export const getPixelShieldSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('shield', size, cls, style);
+export const getPixelHeartSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('heart', size, cls, style);
+export const getPixelPotionSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('potion', size, cls, style);
+export const getPixelBiomeSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('biome', size, cls, style);
+export const getPixelSingleplayerSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('singleplayer', size, cls, style);
+export const getPixelMultiplayerSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('multiplayer', size, cls, style);
+export const getPixelDoorSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('door', size, cls, style);
+export const getPixelPauseSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('pause', size, cls, style);
+export const getPixelBookSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('book', size, cls, style);
+export const getPixelMapSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('map', size, cls, style);
+export const getPixelArrowLeftSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('arrow_left', size, cls, style);
+export const getPixelArrowUpSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('arrow_up', size, cls, style);
+export const getPixelArrowDownSvg = (size = 14, cls = '', style = '') => getPixelIconSvg('arrow_down', size, cls, style);
+export const getPixelBlockPlaceSvg = (size = 16, cls = '', style = '') => getPixelIconSvg('block_place', size, cls, style);
+
+export function hydratePixelIcons(root = (typeof document !== 'undefined' ? document : null)) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    const targets = root.querySelectorAll('[data-pixel-icon]');
+    for (let i = 0; i < targets.length; i++) {
+        const el = targets[i];
+        const name = el.getAttribute('data-pixel-icon');
+        const size = parseInt(el.getAttribute('data-size') || '16', 10) || 16;
+        const extraClass = el.getAttribute('data-icon-class') || '';
+        const extraStyle = el.getAttribute('data-icon-style') || '';
+        if (name) el.innerHTML = getPixelIconSvg(name, size, extraClass, extraStyle);
+    }
+}
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => hydratePixelIcons(document), { once: true });
+    } else {
+        hydratePixelIcons(document);
+    }
+}
 
 // Attach globally for window scripts
 if (typeof window !== 'undefined') {
@@ -872,7 +1431,7 @@ if (typeof window !== 'undefined') {
         get: getPixelIconSvg,
         getPixelIconSvg,
         getPixelEmeraldSvg,
-        getPixelAstralEmeraldSvg,
+        getPixelTectoniteGemSvg,
         getPixelPadlockSvg,
         getPixelWarningSvg,
         getPixelSearchSvg,
@@ -887,9 +1446,48 @@ if (typeof window !== 'undefined') {
         getPixelCrownSvg,
         getPixelArrowRightSvg,
         getPixelSparkleSvg,
-        getPixelClipboardSvg
+        getPixelClipboardSvg,
+        getPixelShirtSvg,
+        getPixelBackpackSvg,
+        getPixelCodexSvg,
+        getPixelBountiesSvg,
+        getPixelWaypointsSvg,
+        getPixelTelemetrySvg,
+        getPixelWeatherSvg,
+        getPixelGadgetsSvg,
+        getPixelAudioSvg,
+        getPixelForgeSvg,
+        getPixelStarSvg,
+        getPixelFlameSvg,
+        getPixelCrateSvg,
+        getPixelRefinerySvg,
+        getPixelTagSvg,
+        getPixelReceiptSvg,
+        getPixelLayersSvg,
+        getPixelOutpostSvg,
+        getPixelVaultSvg,
+        getPixelShieldSvg,
+        getPixelHeartSvg,
+        getPixelPotionSvg,
+        getPixelBiomeSvg,
+        getPixelSingleplayerSvg,
+        getPixelMultiplayerSvg,
+        getPixelDoorSvg,
+        getPixelPauseSvg,
+        getPixelBookSvg,
+        getPixelMapSvg,
+        getPixelArrowLeftSvg,
+        getPixelArrowUpSvg,
+        getPixelArrowDownSvg,
+        getPixelBlockPlaceSvg,
+        hydrate: hydratePixelIcons
     };
+    window.hydratePixelIcons = hydratePixelIcons;
     window.getPixelIconSvg = getPixelIconSvg;
+    window.getPixelEmeraldSvg = getPixelEmeraldSvg;
+    window.getPixelTectoniteGemSvg = getPixelTectoniteGemSvg;
+    window.getPixelPadlockSvg = getPixelPadlockSvg;
+    window.getPixelWarningSvg = getPixelWarningSvg;
     window.getPixelSearchSvg = getPixelSearchSvg;
     window.getPixelCheckSvg = getPixelCheckSvg;
     window.getPixelPinSvg = getPixelPinSvg;
@@ -903,4 +1501,37 @@ if (typeof window !== 'undefined') {
     window.getPixelArrowRightSvg = getPixelArrowRightSvg;
     window.getPixelSparkleSvg = getPixelSparkleSvg;
     window.getPixelClipboardSvg = getPixelClipboardSvg;
+    window.getPixelShirtSvg = getPixelShirtSvg;
+    window.getPixelBackpackSvg = getPixelBackpackSvg;
+    window.getPixelCodexSvg = getPixelCodexSvg;
+    window.getPixelBountiesSvg = getPixelBountiesSvg;
+    window.getPixelWaypointsSvg = getPixelWaypointsSvg;
+    window.getPixelTelemetrySvg = getPixelTelemetrySvg;
+    window.getPixelWeatherSvg = getPixelWeatherSvg;
+    window.getPixelGadgetsSvg = getPixelGadgetsSvg;
+    window.getPixelAudioSvg = getPixelAudioSvg;
+    window.getPixelForgeSvg = getPixelForgeSvg;
+    window.getPixelStarSvg = getPixelStarSvg;
+    window.getPixelFlameSvg = getPixelFlameSvg;
+    window.getPixelCrateSvg = getPixelCrateSvg;
+    window.getPixelRefinerySvg = getPixelRefinerySvg;
+    window.getPixelTagSvg = getPixelTagSvg;
+    window.getPixelReceiptSvg = getPixelReceiptSvg;
+    window.getPixelLayersSvg = getPixelLayersSvg;
+    window.getPixelOutpostSvg = getPixelOutpostSvg;
+    window.getPixelVaultSvg = getPixelVaultSvg;
+    window.getPixelShieldSvg = getPixelShieldSvg;
+    window.getPixelHeartSvg = getPixelHeartSvg;
+    window.getPixelPotionSvg = getPixelPotionSvg;
+    window.getPixelBiomeSvg = getPixelBiomeSvg;
+    window.getPixelSingleplayerSvg = getPixelSingleplayerSvg;
+    window.getPixelMultiplayerSvg = getPixelMultiplayerSvg;
+    window.getPixelDoorSvg = getPixelDoorSvg;
+    window.getPixelPauseSvg = getPixelPauseSvg;
+    window.getPixelBookSvg = getPixelBookSvg;
+    window.getPixelMapSvg = getPixelMapSvg;
+    window.getPixelArrowLeftSvg = getPixelArrowLeftSvg;
+    window.getPixelArrowUpSvg = getPixelArrowUpSvg;
+    window.getPixelArrowDownSvg = getPixelArrowDownSvg;
+    window.getPixelBlockPlaceSvg = getPixelBlockPlaceSvg;
 }

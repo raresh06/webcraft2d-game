@@ -1,6 +1,6 @@
 // =============================================================================
 // WEBCRAFT 2D - PROJECTILES (js/entities/projectile.js)
-// Snowball physics, trajectory trails, and Gloom Tether projectile mechanics
+// Snowball physics, trajectory trails, Gloom Tether, and Grappling Hook tether mechanics
 // =============================================================================
 
 import {
@@ -294,11 +294,217 @@ export class GloomTetherProjectile {
     }
 }
 
+/**
+ * High-tech kinetic grappling hook projectile with cable tether and solid-block latching.
+ */
+export class GrapplingHookProjectile {
+    constructor(x, y, vx, vy, owner) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.owner = owner || (typeof player !== 'undefined' ? player : (typeof window !== 'undefined' ? window.player : null));
+        this.alive = true;
+        this.latched = false;
+        this.retracting = false;
+        this.age = 0;
+        this.maxAge = 420;
+        this.maxLength = TILE_SIZE * 14.5;
+        this.anchorGx = -1;
+        this.anchorGy = -1;
+        this.anchorX = x;
+        this.anchorY = y;
+        this.angle = Math.atan2(vy, vx);
+        if (this.owner) {
+            if (this.owner.grappleState?.projectile && this.owner.grappleState.projectile !== this && typeof this.owner.grappleState.projectile.release === 'function') {
+                this.owner.grappleState.projectile.release();
+            }
+            this.owner.grappleState = {
+                active: true,
+                latched: false,
+                anchorX: x,
+                anchorY: y,
+                projectile: this,
+                timer: 0
+            };
+        }
+    }
+
+    release() {
+        this.alive = false;
+        this.latched = false;
+        if (this.owner && this.owner.grappleState && this.owner.grappleState.projectile === this) {
+            this.owner.grappleState.active = false;
+            this.owner.grappleState.latched = false;
+            this.owner.grappleState.projectile = null;
+        }
+    }
+
+    update() {
+        if (!this.alive) return;
+        this.age++;
+        const owner = this.owner;
+        if (!owner || owner.isDead || owner.health <= 0 || this.age > this.maxAge) {
+            this.release();
+            return;
+        }
+        if (owner.grappleState && owner.grappleState.projectile === this && !owner.grappleState.active) {
+            this.release();
+            return;
+        }
+
+        const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
+        if (!curWorld) { this.release(); return; }
+
+        const ownerCx = owner.x + owner.width / 2;
+        const ownerCy = owner.y + owner.height * 0.4;
+        const PClass = getParticleClass();
+        const sndFn = getPlaySoundFn();
+
+        if (this.latched) {
+            const anchorBlk = curWorld[this.anchorGx]?.[this.anchorGy];
+            if (anchorBlk === undefined || anchorBlk === IDS.AIR || !isSolidWorldBlock(this.anchorGx, this.anchorGy, anchorBlk)) {
+                this.release();
+                return;
+            }
+            this.x = this.anchorX;
+            this.y = this.anchorY;
+            if (owner.grappleState) {
+                owner.grappleState.active = true;
+                owner.grappleState.latched = true;
+                owner.grappleState.anchorX = this.anchorX;
+                owner.grappleState.anchorY = this.anchorY;
+                owner.grappleState.timer = (owner.grappleState.timer || 0) + 1;
+            }
+            if (Math.hypot(this.x - ownerCx, this.y - ownerCy) > this.maxLength * 1.45) {
+                this.release();
+                return;
+            }
+            if (this.age % 8 === 0 && PClass && Array.isArray(particles)) {
+                particles.push(new PClass(this.x, this.y, Math.random() < 0.6 ? '#22d3ee' : '#f59e0b'));
+            }
+            return;
+        }
+
+        if (this.retracting) {
+            const dx = ownerCx - this.x;
+            const dy = ownerCy - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist <= 20) {
+                this.release();
+                return;
+            }
+            const step = 22;
+            this.x += (dx / dist) * step;
+            this.y += (dy / dist) * step;
+            this.angle = Math.atan2(-dy, -dx);
+            if (owner.grappleState) {
+                owner.grappleState.anchorX = this.x;
+                owner.grappleState.anchorY = this.y;
+            }
+            return;
+        }
+
+        // Sub-step flight so fast tethers latch onto thin 1-tile walls accurately
+        this.vy += 0.14;
+        const steps = 3;
+        for (let s = 0; s < steps; s++) {
+            const nextX = this.x + this.vx / steps;
+            const nextY = this.y + this.vy / steps;
+            const gx = Math.floor(nextX / TILE_SIZE);
+            const gy = Math.floor(nextY / TILE_SIZE);
+
+            if (gx < 0 || gx >= WORLD_WIDTH || gy < 0 || gy >= WORLD_HEIGHT ||
+                Math.hypot(nextX - ownerCx, nextY - ownerCy) > this.maxLength) {
+                this.retracting = true;
+                return;
+            }
+
+            const blk = curWorld[gx]?.[gy];
+            if (blk !== undefined && blk !== IDS.AIR && isSolidWorldBlock(gx, gy, blk)) {
+                this.latched = true;
+                this.anchorGx = gx;
+                this.anchorGy = gy;
+                this.anchorX = this.x;
+                this.anchorY = this.y;
+                this.vx = 0;
+                this.vy = 0;
+                if (owner.grappleState) {
+                    owner.grappleState.active = true;
+                    owner.grappleState.latched = true;
+                    owner.grappleState.anchorX = this.anchorX;
+                    owner.grappleState.anchorY = this.anchorY;
+                }
+                if (sndFn) sndFn('place');
+                if (PClass && Array.isArray(particles)) {
+                    for (let i = 0; i < 8; i++) {
+                        particles.push(new PClass(this.x, this.y, i % 2 === 0 ? '#22d3ee' : '#f59e0b'));
+                    }
+                }
+                if (typeof window !== 'undefined') {
+                    window.unlockAchievement?.('grappling_pioneer');
+                    window.onCodexDiscover?.('gadget', 'grappling_hook');
+                    window.onQuestEvent?.('use_gadget', 'grappling_hook', 1);
+                }
+                return;
+            }
+
+            this.x = nextX;
+            this.y = nextY;
+        }
+        this.angle = Math.atan2(this.vy, this.vx);
+        if (owner.grappleState) {
+            owner.grappleState.anchorX = this.x;
+            owner.grappleState.anchorY = this.y;
+        }
+    }
+
+    draw(ctx, camX, camY) {
+        if (!this.alive || !this.owner) return;
+        const startX = Math.round(this.owner.x + this.owner.width / 2 - camX);
+        const startY = Math.round(this.owner.y + this.owner.height * 0.4 - camY);
+        const tipX = Math.round(this.x - camX);
+        const tipY = Math.round(this.y - camY);
+
+        ctx.save();
+        // Outer titanium cable sheath
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+
+        // Inner energized cyan Tectonite tether filament
+        ctx.strokeStyle = this.latched ? '#22d3ee' : '#38bdf8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+
+        // Mechanical 3-prong claw head
+        ctx.translate(tipX, tipY);
+        ctx.rotate(this.angle);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-5, -2, 8, 4);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(1, -6, 4, 2);
+        ctx.fillRect(1, 4, 4, 2);
+        ctx.fillRect(3, -1, 5, 2);
+        // Amber core pin / cyan anchor glow
+        ctx.fillStyle = this.latched ? '#22d3ee' : '#f59e0b';
+        ctx.fillRect(-2, -1, 3, 2);
+        ctx.restore();
+    }
+}
+
 // Window self-registration for backward compatibility
 try {
     if (typeof window !== 'undefined') {
         window.SnowballProjectile = SnowballProjectile;
         window.GloomTetherProjectile = GloomTetherProjectile;
+        window.GrapplingHookProjectile = GrapplingHookProjectile;
     }
 } catch (e) {}
 

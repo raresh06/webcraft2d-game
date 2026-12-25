@@ -4,6 +4,10 @@
 // references, collections, input maps, and authoritative mutator functions.
 // =============================================================================
 
+import {
+    ensureWorldCaches, invalidateAllWorldCaches, rebuildFluidGridFromState, wrapTreeWoodSet, SyncedTreeWoodSet
+} from '../world/worldcache.js';
+
 export let STATE = 'MENU';
 export let timeOfDay = 0;
 export let dayCount = 1;
@@ -87,6 +91,7 @@ export function setWorldDimensions(size, explicitWidth, explicitHeight) {
         window.WORLD_HEIGHT = WORLD_HEIGHT;
         if (typeof window.isOffscreenMapDirty !== 'undefined') window.isOffscreenMapDirty = true;
     }
+    ensureWorldCaches(WORLD_WIDTH, WORLD_HEIGHT);
 }
 
 export function getMaxAnimals() {
@@ -112,9 +117,10 @@ export let underwaterScreenAlpha = 0;
 export let underwaterDeepFactor = 0;
 
 export let surfaceHeights = [];
-export let nonCollidableTreeWood = new Set();
+export let nonCollidableTreeWood = new SyncedTreeWoodSet();
 export function setEngineNonCollidableTreeWood(newSet) {
-    nonCollidableTreeWood = (newSet instanceof Set) ? newSet : new Set(newSet || []);
+    ensureWorldCaches(WORLD_WIDTH, WORLD_HEIGHT);
+    nonCollidableTreeWood = wrapTreeWoodSet(newSet);
     if (typeof window !== 'undefined') {
         window.nonCollidableTreeWood = nonCollidableTreeWood;
     }
@@ -133,6 +139,44 @@ export let fluidTick = 0;
 export let fluidWakeQueue = new Set();
 export let attackAnimationTimer = 0;
 export let furnaces = [];
+export let activeWeather = 'clear';
+export let weatherIntensity = 0;
+export let weatherTimer = 0;
+export function setEngineWeather(weather, intensity = 1.0, timer = 0) {
+    activeWeather = weather || 'clear';
+    weatherIntensity = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1.0));
+    if (Number.isFinite(timer)) weatherTimer = timer;
+    if (typeof window !== 'undefined') {
+        window.activeWeather = activeWeather;
+        window.weatherIntensity = weatherIntensity;
+        window.weatherTimer = weatherTimer;
+    }
+}
+
+export let waypoints = [];
+export function setEngineWaypoints(list) {
+    waypoints = Array.isArray(list) ? list : [];
+    if (typeof window !== 'undefined') window.waypoints = waypoints;
+}
+
+export let worldGenerationOptions = { startingBiome: 'plains', terrainPreset: 'standard', caveDensity: 'normal', weatherPreset: 'dynamic' };
+export function setEngineWorldGenerationOptions(opts) {
+    worldGenerationOptions = { ...worldGenerationOptions, ...(opts || {}) };
+    if (typeof window !== 'undefined') window.worldGenerationOptions = worldGenerationOptions;
+}
+
+export let playerBuffs = {};
+export function setEnginePlayerBuffs(buffs) {
+    playerBuffs = (buffs && typeof buffs === 'object') ? buffs : {};
+    if (typeof window !== 'undefined') window.playerBuffs = playerBuffs;
+}
+
+export let activeTectonicForgeCoord = null;
+export function setEngineActiveTectonicForgeCoord(coord) {
+    activeTectonicForgeCoord = coord || null;
+    if (typeof window !== 'undefined') window.activeTectonicForgeCoord = activeTectonicForgeCoord;
+}
+
 export let openedFurnace = null;
 export let chests = new Map();
 export let openedChest = null;
@@ -145,14 +189,32 @@ export function setEngineSigns(m) {
 }
 
 // Authoritative State Mutator Functions
-export function setEngineWorld(newWorld) { world = newWorld; if (typeof window !== 'undefined') window.world = newWorld; }
-export function setEngineBgWorld(newBgWorld) { bgWorld = newBgWorld; if (typeof window !== 'undefined') window.bgWorld = newBgWorld; }
+export function setEngineWorld(newWorld) {
+    world = newWorld;
+    if (typeof window !== 'undefined') window.world = newWorld;
+    const w = Array.isArray(newWorld) && newWorld.length > 0 ? newWorld.length : WORLD_WIDTH;
+    const h = (Array.isArray(newWorld) && newWorld[0] && newWorld[0].length > 0) ? newWorld[0].length : WORLD_HEIGHT;
+    ensureWorldCaches(w, h);
+    rebuildFluidGridFromState(fluids, newWorld, w, h);
+    invalidateAllWorldCaches();
+}
+export function setEngineBgWorld(newBgWorld) {
+    bgWorld = newBgWorld;
+    if (typeof window !== 'undefined') window.bgWorld = newBgWorld;
+    invalidateAllWorldCaches();
+}
 export function setEnginePlayer(newPlayer) { player = newPlayer; if (typeof window !== 'undefined') window.player = newPlayer; }
 export function setEngineSurfaceHeights(newHeights) { surfaceHeights = newHeights; if (typeof window !== 'undefined') window.surfaceHeights = newHeights; }
 export function setEngineInventory(newInv) { inventory = newInv; if (typeof window !== 'undefined') window.inventory = newInv; }
 export function setEngineEquippedArmor(newArmor) { equippedArmor = newArmor; if (typeof window !== 'undefined') window.equippedArmor = newArmor; }
 export function setEngineEntities(newEntities) { entities = newEntities; if (typeof window !== 'undefined') window.entities = newEntities; }
-export function setEngineFluids(newFluids) { fluids = newFluids; if (typeof window !== 'undefined') window.fluids = newFluids; }
+export function setEngineFluids(newFluids) {
+    fluids = newFluids;
+    if (typeof window !== 'undefined') window.fluids = newFluids;
+    ensureWorldCaches(WORLD_WIDTH, WORLD_HEIGHT);
+    rebuildFluidGridFromState(newFluids, world, WORLD_WIDTH, WORLD_HEIGHT);
+    invalidateAllWorldCaches();
+}
 export function setEngineFurnaces(newFurnaces) { furnaces = newFurnaces; if (typeof window !== 'undefined') window.furnaces = newFurnaces; }
 export function setEngineJukeboxes(newJukeboxes) { jukeboxes = newJukeboxes; if (typeof window !== 'undefined') window.jukeboxes = newJukeboxes; }
 export function setEngineChests(newChests) { chests = newChests; if (typeof window !== 'undefined') window.chests = newChests; }
@@ -247,6 +309,17 @@ if (typeof window !== 'undefined') {
     window.setEngineEntities = setEngineEntities;
     window.setWorldDimensions = setWorldDimensions;
     window.setSelectedHotbarIndex = setSelectedHotbarIndex;
+    window.activeWeather = activeWeather;
+    window.weatherIntensity = weatherIntensity;
+    window.setEngineWeather = setEngineWeather;
+    window.waypoints = waypoints;
+    window.setEngineWaypoints = setEngineWaypoints;
+    window.worldGenerationOptions = worldGenerationOptions;
+    window.setEngineWorldGenerationOptions = setEngineWorldGenerationOptions;
+    window.playerBuffs = playerBuffs;
+    window.setEnginePlayerBuffs = setEnginePlayerBuffs;
+    window.activeTectonicForgeCoord = activeTectonicForgeCoord;
+    window.setEngineActiveTectonicForgeCoord = setEngineActiveTectonicForgeCoord;
 }
 
 

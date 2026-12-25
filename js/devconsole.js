@@ -5,10 +5,11 @@
 // =============================================================================
 
 import {
-    IDS, ID_NAMES, textures, player, inventory, entities, droppedItems,
+    IDS, ID_NAMES, BIOMES, WEATHER_TYPES, isGadget, isPotion,
+    textures, player, inventory, entities, droppedItems,
     timeOfDay, dayCount, currentDifficulty, setEngineTimeOfDay, setEngineDayCount,
-    setEngineCurrentDifficulty, setEngineEntities, setEngineInventory, getWorldSurfaceY,
-    TILE_SIZE, WORLD_WIDTH, WORLD_HEIGHT, Particle, particles,
+    setEngineCurrentDifficulty, setEngineEntities, setEngineInventory, setEngineWeather,
+    getWorldSurfaceY, TILE_SIZE, WORLD_WIDTH, WORLD_HEIGHT, Particle, particles,
     Zombie, Creeper, Scorpion, Gloomstalker, Pig, Chicken, Sheep, Cow, Pigeon, Parrot, AtlasExplorer
 } from './engine.js';
 import { getPixelIconSvg } from './icons/pixelicons.js';
@@ -468,12 +469,19 @@ class DevConsoleManager {
         const isToolOrWeapon = (id) => {
             const name = (namesSource[id] || '').toLowerCase();
             return name.includes('pickaxe') || name.includes('sword') || name.includes('axe') || 
-                   name.includes('shovel') || name.includes('hoe') || name.includes('shears');
+                   name.includes('shovel') || name.includes('hoe') || name.includes('shears') ||
+                   name.includes('dagger');
         };
         const isArmor = (id) => {
             const name = (namesSource[id] || '').toLowerCase();
             return name.includes('helmet') || name.includes('chestplate') || name.includes('leggings') || 
                    name.includes('boots') || (id >= 135 && id <= 146) || (id >= 179 && id <= 182);
+        };
+        const isGadgetOrBrew = (id) => {
+            return (typeof isGadget === 'function' && isGadget(id)) ||
+                   (typeof isPotion === 'function' && isPotion(id)) ||
+                   id === idSource.WAYPOINT_BEACON || id === idSource.LANTERN ||
+                   id === idSource.GLOOM_LANTERN || id === idSource.TECTONIC_FORGE;
         };
         const isFood = (id) => {
             const name = (namesSource[id] || '').toLowerCase();
@@ -490,7 +498,8 @@ class DevConsoleManager {
             const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
 
             let category = 'materials';
-            if (isToolOrWeapon(id)) category = 'tools';
+            if (isGadgetOrBrew(id)) category = 'gadgets';
+            else if (isToolOrWeapon(id)) category = 'tools';
             else if (isArmor(id)) category = 'armor';
             else if (isFood(id)) category = 'food';
             else if (isBlock(id)) category = 'blocks';
@@ -512,19 +521,35 @@ class DevConsoleManager {
     // DYNAMIC MOB REGISTRY
     // -------------------------------------------------------------------------
     getRegisteredMobs() {
-        return [
-            { name: 'Zombie', category: 'Hostile', color: '#4ade80', cls: Zombie || window.Zombie },
-            { name: 'Creeper', category: 'Hostile', color: '#22c55e', cls: Creeper || window.Creeper },
-            { name: 'Scorpion', category: 'Hostile', color: '#f59e0b', cls: Scorpion || window.Scorpion },
-            { name: 'Gloomstalker', category: 'Boss', color: '#c084fc', cls: Gloomstalker || window.Gloomstalker },
-            { name: 'Pig', category: 'Passive', color: '#f472b6', cls: Pig || window.Pig },
-            { name: 'Chicken', category: 'Passive', color: '#fef08a', cls: Chicken || window.Chicken },
-            { name: 'Sheep', category: 'Passive', color: '#e2e8f0', cls: Sheep || window.Sheep },
-            { name: 'Cow', category: 'Passive', color: '#a16207', cls: Cow || window.Cow },
-            { name: 'Pigeon', category: 'Passive', color: '#94a3b8', cls: Pigeon || window.Pigeon },
-            { name: 'Parrot', category: 'Passive', color: '#ef4444', cls: Parrot || window.Parrot },
-            { name: 'Atlas Explorer (Kael)', category: 'NPC', color: '#38bdf8', cls: AtlasExplorer || window.AtlasExplorer }
+        const w = typeof window !== 'undefined' ? window : {};
+        const list = [
+            { name: 'Zombie', category: 'Hostile', color: '#4ade80', cls: Zombie || w.Zombie },
+            { name: 'Creeper', category: 'Hostile', color: '#22c55e', cls: Creeper || w.Creeper },
+            { name: 'Scorpion', category: 'Hostile', color: '#f59e0b', cls: Scorpion || w.Scorpion },
+            { name: 'Gloomstalker', category: 'Boss', color: '#a855f7', cls: Gloomstalker || w.Gloomstalker },
+            { name: 'Pig', category: 'Passive', color: '#f472b6', cls: Pig || w.Pig },
+            { name: 'Chicken', category: 'Passive', color: '#fef08a', cls: Chicken || w.Chicken },
+            { name: 'Sheep', category: 'Passive', color: '#e2e8f0', cls: Sheep || w.Sheep },
+            { name: 'Cow', category: 'Passive', color: '#a16207', cls: Cow || w.Cow },
+            { name: 'Pigeon', category: 'Passive', color: '#94a3b8', cls: Pigeon || w.Pigeon },
+            { name: 'Parrot', category: 'Passive', color: '#ef4444', cls: Parrot || w.Parrot },
+            { name: 'Atlas Surveyor (Kael)', category: 'NPC', color: '#38bdf8', cls: AtlasExplorer || w.AtlasExplorer }
         ];
+        const optionalBiomeMobs = [
+            { name: 'SakuraFox', category: 'Passive', color: '#f472b6' },
+            { name: 'SwampFrog', category: 'Passive', color: '#4ade80' },
+            { name: 'Mooshroom', category: 'Passive', color: '#ef4444' },
+            { name: 'MagmaBeetle', category: 'Hostile', color: '#f97316' },
+            { name: 'ObsidianBrute', category: 'Hostile', color: '#334155' },
+            { name: 'BogSlime', category: 'Hostile', color: '#65a30d' },
+            { name: 'CanyonViper', category: 'Hostile', color: '#ea580c' }
+        ];
+        optionalBiomeMobs.forEach(entry => {
+            if (typeof w[entry.name] === 'function') {
+                list.push({ ...entry, cls: w[entry.name] });
+            }
+        });
+        return list;
     }
 
     // -------------------------------------------------------------------------
@@ -640,6 +665,9 @@ class DevConsoleManager {
                         <button type="button" class="dev-grid-btn" id="dev-btn-diff">
                             <span>Difficulty</span><span class="dev-badge-off">NORMAL</span>
                         </button>
+                        <button type="button" class="dev-grid-btn" id="dev-btn-weather" title="Cycle active weather">
+                            <span style="display:inline-flex;align-items:center;gap:4px;">${getPixelIconSvg('weather', 14)} Weather</span><span class="dev-badge-off">CLEAR</span>
+                        </button>
                         <button type="button" class="dev-grid-btn" id="dev-btn-tp-surface">
                             <span>TP Surface</span><span class="dev-badge-off" style="display:inline-flex;align-items:center;">${getPixelIconSvg('surface', 13)}</span>
                         </button>
@@ -701,8 +729,11 @@ class DevConsoleManager {
                         <button type="button" class="dev-grid-btn dev-btn-warn" id="dev-btn-kit-diamond">
                             <span>+ Diamond Kit</span><span class="dev-badge-off">Gear</span>
                         </button>
-                        <button type="button" class="dev-grid-btn dev-btn-purple" id="dev-btn-kit-astral">
-                            <span>+ Astral Kit</span><span class="dev-badge-off">Gear</span>
+                        <button type="button" class="dev-grid-btn" id="dev-btn-kit-tectonite" style="background: rgba(8, 51, 68, 0.78); border-color: #06b6d4; color: #a5f3fc;">
+                            <span>+ Tectonite Kit</span><span class="dev-badge-off">Gear</span>
+                        </button>
+                        <button type="button" class="dev-grid-btn" id="dev-btn-kit-gadgets" style="background: rgba(6, 78, 59, 0.72); border-color: #10b981; color: #a7f3d0;">
+                            <span>+ Gadgets Kit</span><span class="dev-badge-off">Brews</span>
                         </button>
                         <button type="button" class="dev-grid-btn dev-btn-green" id="dev-btn-kit-food">
                             <span>+ Food Pack</span><span class="dev-badge-off">32x</span>
@@ -720,7 +751,7 @@ class DevConsoleManager {
                 <!-- Bottom Command Prompt Row -->
                 <div class="dev-cmd-row">
                     <span class="dev-cmd-prompt">></span>
-                    <input type="text" id="dev-cmd-input" class="dev-cmd-input" placeholder="/give diamond 64, /time set noon, /god, /fly, /tp..." autocomplete="off" spellcheck="false">
+                    <input type="text" id="dev-cmd-input" class="dev-cmd-input" placeholder="/give tectonite_sword 1, /weather ashfall, /tpbiome volcano, /god..." autocomplete="off" spellcheck="false">
                     <button type="button" class="dev-cmd-btn" id="dev-cmd-send">Run</button>
                 </div>
             </section>
@@ -743,7 +774,7 @@ class DevConsoleManager {
 
                 <!-- Search Input & Count Selector -->
                 <div style="display: flex; gap: 6px; align-items: center;">
-                    <input type="text" id="dev-item-search" placeholder="Search 149+ items or ID..." style="flex: 1; background: #101418; border: 1px solid #333a41; color: #fff; padding: 2px 6px; font-family: 'VT323', monospace; font-size: 16px; outline: none;">
+                    <input type="text" id="dev-item-search" placeholder="Search 185+ items or ID..." style="flex: 1; background: #101418; border: 1px solid #333a41; color: #fff; padding: 2px 6px; font-family: 'VT323', monospace; font-size: 16px; outline: none;">
                     <div style="display: flex; gap: 2px; align-items: center;" id="dev-qty-group">
                         <button type="button" class="dev-qty-chip active" data-qty="1">x1</button>
                         <button type="button" class="dev-qty-chip" data-qty="16">x16</button>
@@ -758,6 +789,7 @@ class DevConsoleManager {
                     <button type="button" class="dev-cat-chip" data-cat="blocks">Blocks</button>
                     <button type="button" class="dev-cat-chip" data-cat="tools">Tools</button>
                     <button type="button" class="dev-cat-chip" data-cat="armor">Armor</button>
+                    <button type="button" class="dev-cat-chip" data-cat="gadgets">Gadgets</button>
                     <button type="button" class="dev-cat-chip" data-cat="food">Food</button>
                     <button type="button" class="dev-cat-chip" data-cat="materials">Minerals</button>
                 </div>
@@ -1204,6 +1236,9 @@ class DevConsoleManager {
         const btnDiff = document.getElementById('dev-btn-diff');
         if (btnDiff) btnDiff.addEventListener('click', () => this.cycleDifficulty());
 
+        const btnWeather = document.getElementById('dev-btn-weather');
+        if (btnWeather) btnWeather.addEventListener('click', () => this.cycleWeather());
+
         const btnTpSurface = document.getElementById('dev-btn-tp-surface');
         if (btnTpSurface) btnTpSurface.addEventListener('click', () => this.teleportPlayer('surface'));
 
@@ -1239,7 +1274,7 @@ class DevConsoleManager {
         if (btnSpPassive) btnSpPassive.addEventListener('click', () => this.spawnRandomPassive());
 
         const btnSpKael = document.getElementById('dev-btn-sp-kael');
-        if (btnSpKael) btnSpKael.addEventListener('click', () => this.spawnMob('Atlas Explorer (Kael)'));
+        if (btnSpKael) btnSpKael.addEventListener('click', () => this.spawnMob('Atlas Surveyor (Kael)'));
 
         const btnKillHostiles = document.getElementById('dev-btn-kill-hostiles');
         if (btnKillHostiles) btnKillHostiles.addEventListener('click', () => this.killMobs('hostiles'));
@@ -1256,8 +1291,11 @@ class DevConsoleManager {
         const btnKitDiamond = document.getElementById('dev-btn-kit-diamond');
         if (btnKitDiamond) btnKitDiamond.addEventListener('click', () => this.giveKit('diamond'));
 
-        const btnKitAstral = document.getElementById('dev-btn-kit-astral');
-        if (btnKitAstral) btnKitAstral.addEventListener('click', () => this.giveKit('astral'));
+        const btnKitTectonite = document.getElementById('dev-btn-kit-tectonite');
+        if (btnKitTectonite) btnKitTectonite.addEventListener('click', () => this.giveKit('tectonite'));
+
+        const btnKitGadgets = document.getElementById('dev-btn-kit-gadgets');
+        if (btnKitGadgets) btnKitGadgets.addEventListener('click', () => this.giveKit('gadgets'));
 
         const btnKitFood = document.getElementById('dev-btn-kit-food');
         if (btnKitFood) btnKitFood.addEventListener('click', () => this.giveKit('food'));
@@ -1379,21 +1417,40 @@ class DevConsoleManager {
             kit.forEach(item => this.givePlayerItem(item.id, item.count));
             showToast('Diamond Gear Kit equipped!');
             this.log('Equipped player with Diamond Gear Kit');
-        } else if (type === 'astral') {
+        } else if (type === 'tectonite') {
             const kit = [
-                { id: idMap.ASTRAL_SWORD, count: 1 },
-                { id: idMap.ASTRAL_PICKAXE, count: 1 },
-                { id: idMap.ASTRAL_AXE, count: 1 },
-                { id: idMap.ASTRAL_SHOVEL, count: 1 },
-                { id: idMap.ASTRAL_HELMET, count: 1 },
-                { id: idMap.ASTRAL_CHESTPLATE, count: 1 },
-                { id: idMap.ASTRAL_LEGGINGS, count: 1 },
-                { id: idMap.ASTRAL_BOOTS, count: 1 },
-                { id: idMap.ASTRAL_EMERALD, count: 16 }
+                { id: idMap.TECTONITE_SWORD, count: 1 },
+                { id: idMap.TECTONITE_PICKAXE, count: 1 },
+                { id: idMap.TECTONITE_AXE, count: 1 },
+                { id: idMap.TECTONITE_SHOVEL, count: 1 },
+                { id: idMap.TECTONITE_HELMET, count: 1 },
+                { id: idMap.TECTONITE_CHESTPLATE, count: 1 },
+                { id: idMap.TECTONITE_LEGGINGS, count: 1 },
+                { id: idMap.TECTONITE_BOOTS, count: 1 },
+                { id: idMap.TECTONITE_CRYSTAL, count: 16 },
+                { id: idMap.TECTONITE_SHARD, count: 8 },
+                { id: idMap.TECTONIC_PICK_CHARGE, count: 8 }
             ];
             kit.forEach(item => this.givePlayerItem(item.id, item.count));
-            showToast('Astral Gear Kit equipped!');
-            this.log('Equipped player with Astral Gear Kit');
+            showToast('Tectonite Gear Kit equipped!');
+            this.log('Equipped player with Tectonite Gear Kit');
+        } else if (type === 'gadgets') {
+            const kit = [
+                { id: idMap.GRAPPLING_HOOK, count: 1 },
+                { id: idMap.GLIDER_WING, count: 1 },
+                { id: idMap.WAYPOINT_BEACON, count: 4 },
+                { id: idMap.LANTERN, count: 4 },
+                { id: idMap.SLIME_BLOCK, count: 16 },
+                { id: idMap.TECTONIC_PICK_CHARGE, count: 8 },
+                { id: idMap.POTION_SPEED, count: 4 },
+                { id: idMap.POTION_HASTE, count: 4 },
+                { id: idMap.POTION_FIRERES, count: 4 },
+                { id: idMap.POTION_NIGHTVISION, count: 4 },
+                { id: idMap.POTION_REGEN, count: 4 }
+            ];
+            kit.forEach(item => this.givePlayerItem(item.id, item.count));
+            showToast('Gadgets & Brews Kit equipped!');
+            this.log('Equipped player with Gadgets & Brews Kit');
         } else if (type === 'food') {
             const idSource = (typeof IDS !== 'undefined') ? IDS : (window.IDS || {});
             const beefId = idSource.COOKED_BEEF || 103;
@@ -1562,7 +1619,11 @@ class DevConsoleManager {
     }
 
     spawnRandomPassive() {
+        const w = typeof window !== 'undefined' ? window : {};
         const passives = ['Pig', 'Cow', 'Sheep', 'Chicken'];
+        ['SakuraFox', 'SwampFrog', 'Mooshroom'].forEach(name => {
+            if (typeof w[name] === 'function') passives.push(name);
+        });
         const chosen = passives[Math.floor(Math.random() * passives.length)];
         this.spawnMob(chosen, 'near');
     }
@@ -1572,11 +1633,18 @@ class DevConsoleManager {
         if (!Array.isArray(liveEntities)) return;
 
         const beforeCount = liveEntities.length;
+        const isHostile = (e) => {
+            if (!e) return false;
+            if (e instanceof Zombie || e instanceof Creeper || e instanceof Scorpion || e instanceof Gloomstalker) return true;
+            if (e.isHostile === true) return true;
+            const cname = e.constructor?.name;
+            return cname === 'MagmaBeetle' || cname === 'ObsidianBrute' || cname === 'BogSlime' || cname === 'CanyonViper';
+        };
 
         if (filter === 'hostiles') {
-            liveEntities = liveEntities.filter(e => !(e instanceof Zombie || e instanceof Creeper || e instanceof Scorpion || e instanceof Gloomstalker));
+            liveEntities = liveEntities.filter(e => !isHostile(e));
         } else if (filter === 'passives') {
-            liveEntities = liveEntities.filter(e => (e instanceof Zombie || e instanceof Creeper || e instanceof Scorpion || e instanceof Gloomstalker || e instanceof AtlasExplorer));
+            liveEntities = liveEntities.filter(e => isHostile(e) || e instanceof AtlasExplorer);
         } else if (filter === 'all') {
             liveEntities = [];
         }
@@ -1647,6 +1715,76 @@ class DevConsoleManager {
         this.updateCheatsButtons();
         showToast(`Difficulty: ${nextDiff.toUpperCase()}`);
         this.log(`Difficulty changed to ${nextDiff}`);
+    }
+
+    setWeather(weatherId) {
+        const list = (typeof WEATHER_TYPES !== 'undefined' && Array.isArray(WEATHER_TYPES))
+            ? WEATHER_TYPES.map(w => w.id)
+            : ['clear', 'rain', 'thunderstorm', 'blizzard', 'sandstorm', 'ashfall', 'petals', 'swamp_mist', 'spores'];
+        const normalized = String(weatherId || 'clear').toLowerCase().trim();
+        const match = list.find(w => w === normalized || w.startsWith(normalized));
+        if (!match) {
+            showToast(`Unknown weather "${weatherId}"`);
+            this.log(`Available weather types: ${list.join(', ')}`, '#ef4444');
+            return false;
+        }
+        const intensity = match === 'clear' ? 0 : 1.0;
+        if (typeof setEngineWeather === 'function') setEngineWeather(match, intensity, 18000);
+        if (typeof window !== 'undefined') {
+            window.activeWeather = match;
+            window.weatherIntensity = intensity;
+            if (window.weatherSystem && typeof window.weatherSystem.setWeather === 'function') {
+                window.weatherSystem.setWeather(match, intensity);
+            }
+        }
+        this.updateCheatsButtons();
+        showToast(`Weather: ${match.toUpperCase()}`);
+        this.log(`Weather set to ${match}`);
+        return true;
+    }
+
+    cycleWeather() {
+        const list = (typeof WEATHER_TYPES !== 'undefined' && Array.isArray(WEATHER_TYPES))
+            ? WEATHER_TYPES.map(w => w.id)
+            : ['clear', 'rain', 'thunderstorm', 'blizzard', 'sandstorm', 'ashfall', 'petals', 'swamp_mist', 'spores'];
+        const cur = (typeof window !== 'undefined' && window.activeWeather) ? window.activeWeather : 'clear';
+        let idx = list.indexOf(cur);
+        idx = (idx === -1 || idx >= list.length - 1) ? 0 : idx + 1;
+        this.setWeather(list[idx]);
+    }
+
+    teleportToBiome(biomeQuery) {
+        const p = this.getPlayer();
+        if (!p) return false;
+        const biomesArr = (typeof window !== 'undefined' && Array.isArray(window.worldBiomes)) ? window.worldBiomes : null;
+        if (!biomesArr || biomesArr.length === 0) {
+            showToast('World biome map unavailable');
+            return false;
+        }
+        const q = String(biomeQuery || '').toLowerCase().trim();
+        const matches = [];
+        for (let x = 2; x < biomesArr.length - 2; x++) {
+            const b = String(biomesArr[x] || '').toLowerCase();
+            if (b === q || (q.length >= 3 && b.includes(q))) {
+                matches.push(x);
+            }
+        }
+        if (matches.length === 0) {
+            const known = (typeof BIOMES !== 'undefined' ? BIOMES.map(b => b.id) : []).join(', ');
+            showToast(`Biome "${biomeQuery}" not found in current world`);
+            this.log(`Biome "${biomeQuery}" not found. Known biomes: ${known}`, '#ef4444');
+            return false;
+        }
+        const targetTileX = matches[Math.floor(matches.length / 2)];
+        const surfY = typeof getWorldSurfaceY === 'function' ? getWorldSurfaceY(targetTileX) : 45;
+        p.x = targetTileX * TILE_SIZE;
+        p.y = Math.max(2, surfY - 3) * TILE_SIZE;
+        p.vx = 0;
+        p.vy = 0;
+        const actualBiome = biomesArr[targetTileX];
+        showToast(`Teleported to ${String(actualBiome).toUpperCase()} biome`);
+        this.log(`Teleported to biome ${actualBiome} at tile X=${targetTileX}, Y=${surfY - 3}`);
+        return true;
     }
 
     cycleWalkSpeed() {
@@ -1752,7 +1890,7 @@ class DevConsoleManager {
                 p.x = kael.x;
                 p.y = kael.y;
                 p.vx = 0; p.vy = 0;
-                showToast('Teleported to Kael (Atlas Explorer)');
+                showToast('Teleported to Kael (Atlas Surveyor)');
                 this.log(`Teleported to Kael at (${Math.round(kael.x)}, ${Math.round(kael.y)})`);
             } else {
                 const spawner = (typeof window !== 'undefined') ? window.RiftExplorerSpawner : null;
@@ -1819,6 +1957,12 @@ class DevConsoleManager {
             diffBtn.innerHTML = `<span>Difficulty</span><span class="dev-badge-off">${String(d).toUpperCase()}</span>`;
         }
 
+        const weatherBtn = document.getElementById('dev-btn-weather');
+        if (weatherBtn) {
+            const w = (typeof window !== 'undefined' && window.activeWeather) ? window.activeWeather : 'clear';
+            weatherBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;">${getPixelIconSvg('weather', 14)} Weather</span><span class="dev-badge-off">${String(w).toUpperCase()}</span>`;
+        }
+
         const curSpd = cheats.timeSpeed !== undefined ? cheats.timeSpeed : 1.0;
         ['0', '1', '5', '20'].forEach(s => {
             const b = document.getElementById(`dev-btn-tspd-${s}`);
@@ -1845,18 +1989,81 @@ class DevConsoleManager {
                     showToast('Usage: /give <itemId|itemName> [count]');
                     return;
                 }
-                const query = parts[1];
-                const count = parseInt(parts[2], 10) || 1;
+                let count = 1;
+                let queryTokens = parts.slice(1);
+                const lastAsNum = Number(queryTokens[queryTokens.length - 1]);
+                if (queryTokens.length > 1 && Number.isInteger(lastAsNum) && lastAsNum > 0) {
+                    count = lastAsNum;
+                    queryTokens = queryTokens.slice(0, -1);
+                }
+                const query = queryTokens.join(' ').trim();
+                const normQuery = query.toLowerCase().replace(/[\s_-]+/g, '');
                 const items = this.getAllRegisteredItems();
                 let found = items.find(i => String(i.id) === query);
                 if (!found) {
-                    found = items.find(i => i.name.toLowerCase() === query.toLowerCase() || i.key.toLowerCase() === query.toLowerCase());
+                    found = items.find(i =>
+                        i.name.toLowerCase() === query.toLowerCase() ||
+                        i.key.toLowerCase() === query.toLowerCase() ||
+                        i.name.toLowerCase().replace(/[\s_-]+/g, '') === normQuery ||
+                        i.key.toLowerCase().replace(/[\s_-]+/g, '') === normQuery
+                    );
+                }
+                if (!found && normQuery.length >= 3) {
+                    found = items.find(i =>
+                        i.name.toLowerCase().replace(/[\s_-]+/g, '').includes(normQuery) ||
+                        i.key.toLowerCase().replace(/[\s_-]+/g, '').includes(normQuery)
+                    );
                 }
                 if (found) {
                     this.givePlayerItem(found.id, count, found.name);
                 } else {
                     this.log(`Item "${query}" not found.`, '#ef4444');
                     showToast(`Item "${query}" not found`);
+                }
+                break;
+            }
+
+            case '/kit': {
+                const kitType = (parts[1] || 'tectonite').toLowerCase();
+                if (['diamond', 'tectonite', 'gadgets', 'food'].includes(kitType)) {
+                    this.giveKit(kitType);
+                } else {
+                    this.log('Usage: /kit <diamond|tectonite|gadgets|food>', '#ef4444');
+                    showToast('Usage: /kit <diamond|tectonite|gadgets|food>');
+                }
+                break;
+            }
+
+            case '/weather': {
+                if (!parts[1]) {
+                    this.cycleWeather();
+                } else {
+                    this.setWeather(parts[1]);
+                }
+                break;
+            }
+
+            case '/biome': {
+                const p = this.getPlayer();
+                const biomesArr = (typeof window !== 'undefined' && Array.isArray(window.worldBiomes)) ? window.worldBiomes : null;
+                if (parts[1]) {
+                    this.teleportToBiome(parts[1]);
+                } else if (p && biomesArr) {
+                    const gx = Math.max(0, Math.min(biomesArr.length - 1, Math.floor(p.x / TILE_SIZE)));
+                    const cur = biomesArr[gx] || 'plains';
+                    const allList = (typeof BIOMES !== 'undefined' ? BIOMES.map(b => b.id) : []).join(', ');
+                    showToast(`Current Biome: ${String(cur).toUpperCase()}`);
+                    this.log(`Current biome at X=${gx}: ${cur}. All biomes: ${allList}`);
+                }
+                break;
+            }
+
+            case '/tpbiome': {
+                if (!parts[1]) {
+                    const allList = (typeof BIOMES !== 'undefined' ? BIOMES.map(b => b.id) : []).join(', ');
+                    this.log(`Usage: /tpbiome <${allList}>`, '#ef4444');
+                } else {
+                    this.teleportToBiome(parts[1]);
                 }
                 break;
             }
@@ -1949,6 +2156,9 @@ class DevConsoleManager {
             case '/help': {
                 this.log('Available Commands:');
                 this.log('  /give <item> [count] - Give item to inventory');
+                this.log('  /kit <diamond|tectonite|gadgets|food> - Grant gear kit');
+                this.log('  /weather [clear|rain|thunderstorm|blizzard|sandstorm|ashfall|petals|swamp_mist|spores]');
+                this.log('  /biome [name] | /tpbiome <biome> - Inspect or teleport to biome');
                 this.log('  /god - Toggle god mode');
                 this.log('  /fly - Toggle noclip fly mode');
                 this.log('  /time set <noon|dawn|sunset|midnight|0-1>');

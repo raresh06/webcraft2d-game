@@ -4,13 +4,18 @@
 // =============================================================================
 
 import {
-    IDS, TILE_SIZE
+    IDS, TILE_SIZE, BIOMES
 } from '../core/constants.js';
 
 import {
-    world, backgroundWorld, player, remotePlayers, entities, signs, timeOfDay,
+    world, bgWorld, player, remotePlayers, entities, signs, timeOfDay,
+    worldBiomes, waypoints, currentWorldId,
     WORLD_WIDTH, WORLD_HEIGHT, isMultiplayer
 } from '../core/state.js';
+
+import {
+    minimapShape
+} from '../core/config.js';
 
 import {
     getActiveBiomeAt
@@ -19,6 +24,10 @@ import {
 import {
     isSolidWorldBlock
 } from '../world/blockhelper.js';
+
+import {
+    getFluid
+} from '../world/fluids.js';
 
     export const minimapOffscreenCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     if (minimapOffscreenCanvas) {
@@ -85,13 +94,57 @@ import {
     MINIMAP_COLOR_32[IDS.EMERALD_ORE] = 0xFF50D050;
     MINIMAP_COLOR_32[IDS.PRISM_GLASS] = 0xFFF0E0D0;
     MINIMAP_COLOR_32[IDS.VOID_STONE_BRICK] = 0xFF4A1838;
-    MINIMAP_COLOR_32[IDS.ASTRAL_INFUSER] = 0xFF8A3070;
+    MINIMAP_COLOR_32[IDS.TECTONIC_FORGE] = 0xFFF8BD38;
     MINIMAP_COLOR_32[IDS.VOID_BERRY_BUSH] = 0xFFB04090;
     MINIMAP_COLOR_32[IDS.SUNBURST_MELON] = 0xFF20A0F0;
     MINIMAP_COLOR_32[IDS.SIGN] = 0xFF3A5579;
     MINIMAP_COLOR_32[IDS.OBSIDIAN] = 0xFF281420;
+    MINIMAP_COLOR_32[IDS.BASALT] = 0xFF382E2C;
+    MINIMAP_COLOR_32[IDS.MAGMA_BLOCK] = 0xFF0F48D9;
+    MINIMAP_COLOR_32[IDS.SULFUR_ORE] = 0xFF08B3EA;
+    MINIMAP_COLOR_32[IDS.ASH_BLOCK] = 0xFF5B5252;
+    MINIMAP_COLOR_32[IDS.SAKURA_LOG] = 0xFF3B324A;
+    MINIMAP_COLOR_32[IDS.SAKURA_LEAVES] = 0xFFB672F4;
+    MINIMAP_COLOR_32[IDS.SAKURA_SAPLING] = 0xFFD4A8F9;
+    MINIMAP_COLOR_32[IDS.SAKURA_PLANKS] = 0xFFB096D8;
+    MINIMAP_COLOR_32[IDS.PETAL_CARPET] = 0xFFE8CFFB;
+    MINIMAP_COLOR_32[IDS.MUD] = 0xFF293242;
+    MINIMAP_COLOR_32[IDS.MANGROVE_LOG] = 0xFF283D4F;
+    MINIMAP_COLOR_32[IDS.MANGROVE_LEAVES] = 0xFF12623F;
+    MINIMAP_COLOR_32[IDS.MANGROVE_PLANKS] = 0xFF36587C;
+    MINIMAP_COLOR_32[IDS.LILY_PAD] = 0xFF0F7C4D;
+    MINIMAP_COLOR_32[IDS.CATTAIL] = 0xFF2E4C6B;
+    MINIMAP_COLOR_32[IDS.MANGROVE_SAPLING] = 0xFF0DA365;
+    MINIMAP_COLOR_32[IDS.TERRACOTTA] = 0xFF0953B4;
+    MINIMAP_COLOR_32[IDS.RED_SAND] = 0xFF0C58EA;
+    MINIMAP_COLOR_32[IDS.MESA_CACTUS] = 0xFF0DA365;
+    MINIMAP_COLOR_32[IDS.MYCELIUM] = 0xFF8F697E;
+    MINIMAP_COLOR_32[IDS.GIANT_MUSHROOM_RED] = 0xFF2626DC;
+    MINIMAP_COLOR_32[IDS.GIANT_MUSHROOM_BROWN] = 0xFF0E4D85;
+    MINIMAP_COLOR_32[IDS.GLOW_SPORE_CAP] = 0xFFFC84C0;
+    MINIMAP_COLOR_32[IDS.MUSHROOM_STEM] = 0xFFE4E5E7;
+    MINIMAP_COLOR_32[IDS.PRISM_CRYSTAL] = 0xFFF8BD38;
+    MINIMAP_COLOR_32[IDS.GLOW_MOSS] = 0xFFBFD42D;
+    MINIMAP_COLOR_32[IDS.WAYPOINT_BEACON] = 0xFF24BFFB;
+    MINIMAP_COLOR_32[IDS.LANTERN] = 0xFF47E0FD;
+    MINIMAP_COLOR_32[IDS.SLIME_BLOCK] = 0xFF80DE4A;
+    MINIMAP_COLOR_32[IDS.GLOOM_LANTERN] = 0xFFF755A8;
     MINIMAP_COLOR_32[IDS.WATER] = 0xFFD4781C;
     MINIMAP_COLOR_32[IDS.LAVA] = 0xFF1F4BD9;
+
+    const BIOME_META_MAP = new Map(BIOMES.map(b => [b.id, b]));
+
+    function getActiveWaypointsList() {
+        const wid = (typeof window !== 'undefined' && window.currentWorldId) ? window.currentWorldId : (currentWorldId || 'default');
+        if (typeof window !== 'undefined' && typeof window.getWaypointsForWorld === 'function') {
+            return window.getWaypointsForWorld(wid) || [];
+        }
+        if (Array.isArray(waypoints) && waypoints.length > 0) return waypoints;
+        if (typeof window !== 'undefined' && window.WebcraftStorage?.getWaypoints) {
+            return window.WebcraftStorage.getWaypoints(wid) || [];
+        }
+        return [];
+    }
 
 
     export function drawMinimap() {
@@ -99,12 +152,18 @@ import {
         if (!mmCanvas) return;
         const mmCtx = mmCanvas.getContext('2d');
         
-        let pGridX = Math.floor(player.x / TILE_SIZE);
-        let pGridY = Math.floor(player.y / TILE_SIZE);
+        const curBgWorld = bgWorld || (typeof window !== 'undefined' ? window.bgWorld : null);
+        const curWorld = world || (typeof window !== 'undefined' ? window.world : null);
+        const curPlayer = player || (typeof window !== 'undefined' ? window.player : null);
+        if (!curWorld || !curPlayer || !minimapOffscreenCtx) return;
+
+        let pGridX = Math.floor(curPlayer.x / TILE_SIZE);
+        let pGridY = Math.floor(curPlayer.y / TILE_SIZE);
         
         let tilesAcross = 64; 
         let startX = pGridX - Math.floor(tilesAcross / 2);
         let startY = pGridY - Math.floor(tilesAcross / 2);
+        const halfHeight = Math.floor(WORLD_HEIGHT / 2);
         const curShape = (typeof window !== 'undefined' && window.minimapShape) ? window.minimapShape : minimapShape;
         const isCircle = curShape === 'circle';
         const circleLimitSq = 27.5 * 27.5;
@@ -124,11 +183,11 @@ import {
                 }
                 let gx = startX + x;
                 if (gx >= 0 && gx < WORLD_WIDTH && gy >= 0 && gy < WORLD_HEIGHT) {
-                    let block = world[gx][gy];
-                    if (block !== IDS.AIR && block !== IDS.TORCH) {
+                    let block = curWorld[gx]?.[gy];
+                    if (block !== undefined && block !== IDS.AIR && block !== IDS.TORCH) {
                         minimapBuf32[idx++] = MINIMAP_COLOR_32[block] || 0xFF7D7D7D;
-                    } else if (bgWorld && bgWorld[gx]?.[gy] !== IDS.AIR && bgWorld[gx]?.[gy] !== undefined) {
-                        let bgB = bgWorld[gx][gy];
+                    } else if (curBgWorld && curBgWorld[gx]?.[gy] !== IDS.AIR && curBgWorld[gx]?.[gy] !== undefined) {
+                        let bgB = curBgWorld[gx][gy];
                         let baseColor = MINIMAP_COLOR_32[bgB] || 0xFF7D7D7D;
                         let a = (baseColor >>> 24) & 0xFF;
                         let b = ((baseColor >> 16) & 0xFF) >> 1;
@@ -180,8 +239,42 @@ import {
         mmCtx.imageSmoothingEnabled = false;
         mmCtx.clearRect(0, 0, mmCanvas.width, mmCanvas.height);
         mmCtx.drawImage(minimapOffscreenCanvas, 0, 0, mmCanvas.width, mmCanvas.height);
-        if (isCircle && cachedMinimapCircleBezelCanvas) {
-            mmCtx.drawImage(cachedMinimapCircleBezelCanvas, 0, 0);
+
+        // Draw Waypoint directional pips on Minimap (clamped inside bezel)
+        const activeWaypoints = getActiveWaypointsList();
+        if (activeWaypoints.length > 0) {
+            const mw = mmCanvas.width;
+            const mh = mmCanvas.height;
+            const scaleX = mw / 64;
+            const scaleY = mh / 64;
+            const radiusLimit = (mw * 0.42);
+            for (let i = 0; i < activeWaypoints.length; i++) {
+                const wp = activeWaypoints[i];
+                if (!wp || wp.pinned === false) continue;
+                let wx = (Number(wp.x) - startX) * scaleX;
+                let wy = (Number(wp.y) - startY) * scaleY;
+                if (isCircle) {
+                    const dx = wx - mw * 0.5;
+                    const dy = wy - mh * 0.5;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > radiusLimit && dist > 0.001) {
+                        wx = mw * 0.5 + (dx / dist) * radiusLimit;
+                        wy = mh * 0.5 + (dy / dist) * radiusLimit;
+                    }
+                } else {
+                    wx = Math.max(5, Math.min(mw - 5, wx));
+                    wy = Math.max(5, Math.min(mh - 5, wy));
+                }
+                mmCtx.fillStyle = '#0f172a';
+                mmCtx.fillRect(Math.round(wx) - 3, Math.round(wy) - 3, 6, 6);
+                mmCtx.fillStyle = wp.color || '#fbbf24';
+                mmCtx.fillRect(Math.round(wx) - 2, Math.round(wy) - 2, 4, 4);
+            }
+        }
+
+        const bezel = (typeof window !== 'undefined' && window.cachedMinimapCircleBezelCanvas) ? window.cachedMinimapCircleBezelCanvas : null;
+        if (isCircle && bezel) {
+            mmCtx.drawImage(bezel, 0, 0);
         }
     }
 
@@ -327,20 +420,72 @@ import {
         ctx.strokeRect(drawStartX, drawStartY, drawWidth, drawHeight);
 
         const curWorld = world || (typeof window !== 'undefined' && window.world);
-        // Draw torches as glowing yellow pixel squares
+        // Draw torches, Tectonic Forges, Waypoint Beacons & Lanterns as glowing squares
         const startTileX = Math.max(0, Math.floor(curPanX - cx / tileSize) - 1);
         const endTileX = Math.min(WORLD_WIDTH - 1, Math.ceil(curPanX + cx / tileSize) + 1);
         const startTileY = Math.max(0, Math.floor(curPanY - cy / tileSize) - 1);
         const endTileY = Math.min(WORLD_HEIGHT - 1, Math.ceil(curPanY + cy / tileSize) + 1);
 
+        // Biome Strip Banner along top of World Map
+        const curBiomes = worldBiomes || (typeof window !== 'undefined' ? window.worldBiomes : null);
+        if (curBiomes) {
+            let spanStart = startTileX;
+            let spanId = (typeof curBiomes[spanStart] === 'string' ? curBiomes[spanStart] : getActiveBiomeAt(spanStart)) || 'plains';
+            const barY = Math.max(4, Math.min(ch - 22, drawStartY - 22));
+            for (let x = startTileX + 1; x <= endTileX + 1; x++) {
+                const nextId = x <= endTileX ? ((typeof curBiomes[x] === 'string' ? curBiomes[x] : getActiveBiomeAt(x)) || 'plains') : null;
+                if (nextId !== spanId) {
+                    const meta = BIOME_META_MAP.get(spanId);
+                    const bColor = meta ? meta.color : '#64748b';
+                    const bLabel = meta ? meta.name : spanId;
+                    const sx0 = Math.max(0, Math.floor(cx + (spanStart - curPanX) * tileSize));
+                    const sx1 = Math.min(cw, Math.floor(cx + (x - curPanX) * tileSize));
+                    const segW = sx1 - sx0;
+                    if (segW > 4) {
+                        ctx.fillStyle = bColor + '16';
+                        ctx.fillRect(sx0, Math.max(0, drawStartY), segW, Math.min(ch, drawHeight));
+                        ctx.fillStyle = 'rgba(12, 16, 24, 0.85)';
+                        ctx.fillRect(sx0, barY, segW - 1, 18);
+                        ctx.fillStyle = bColor;
+                        ctx.fillRect(sx0, barY, segW - 1, 3);
+                        if (segW >= 54) {
+                            ctx.save();
+                            ctx.beginPath();
+                            ctx.rect(sx0 + 2, barY, segW - 5, 18);
+                            ctx.clip();
+                            ctx.font = 'bold 13px VT323, monospace';
+                            ctx.textAlign = 'center';
+                            ctx.fillStyle = '#f8fafc';
+                            ctx.fillText(bLabel, sx0 + segW * 0.5, barY + 14);
+                            ctx.restore();
+                        }
+                    }
+                    spanStart = x;
+                    spanId = nextId;
+                }
+            }
+        }
+
         if (curWorld) {
+            const dotSize = Math.max(2, tileSize * 0.8);
             for (let x = startTileX; x <= endTileX; x++) {
+                const col = curWorld[x];
+                if (!col) continue;
                 const screenX = Math.floor(cx + (x - curPanX) * tileSize);
                 for (let y = startTileY; y <= endTileY; y++) {
-                    if (curWorld[x]?.[y] === IDS.TORCH) {
-                        const screenY = Math.floor(cy + (y - curPanY) * tileSize);
+                    const b = col[y];
+                    if (b === IDS.TORCH || b === IDS.LANTERN) {
                         ctx.fillStyle = '#ffea6c';
-                        ctx.fillRect(screenX, screenY, Math.max(2, tileSize * 0.75), Math.max(2, tileSize * 0.75));
+                        ctx.fillRect(screenX, Math.floor(cy + (y - curPanY) * tileSize), dotSize, dotSize);
+                    } else if (b === IDS.TECTONIC_FORGE) {
+                        ctx.fillStyle = '#22d3ee';
+                        ctx.fillRect(screenX - 1, Math.floor(cy + (y - curPanY) * tileSize) - 1, dotSize + 2, dotSize + 2);
+                    } else if (b === IDS.WAYPOINT_BEACON) {
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fillRect(screenX - 1, Math.floor(cy + (y - curPanY) * tileSize) - 1, dotSize + 2, dotSize + 2);
+                    } else if (b === IDS.GLOOM_LANTERN) {
+                        ctx.fillStyle = '#c084fc';
+                        ctx.fillRect(screenX, Math.floor(cy + (y - curPanY) * tileSize), dotSize, dotSize);
                     }
                 }
             }
@@ -388,8 +533,57 @@ import {
             }
         }
 
-        // Render Local Player Marker & Pixel-Art Beacon
+        // Render Saved Waypoints with color-coded diamond pins + distance
         const curPlayer = player || (typeof window !== 'undefined' && window.player);
+        const mapWaypoints = getActiveWaypointsList();
+        if (mapWaypoints.length > 0) {
+            const pTileX = curPlayer ? curPlayer.x / TILE_SIZE : 0;
+            const pTileY = curPlayer ? curPlayer.y / TILE_SIZE : 0;
+            for (let i = 0; i < mapWaypoints.length; i++) {
+                const wp = mapWaypoints[i];
+                if (!wp) continue;
+                const wx = Math.round(cx + (Number(wp.x) - curPanX) * tileSize);
+                const wy = Math.round(cy + (Number(wp.y) - curPanY) * tileSize);
+                if (wx < -60 || wx > cw + 60 || wy < -60 || wy > ch + 60) continue;
+
+                const wpColor = wp.color || '#fbbf24';
+                ctx.fillStyle = '#0b0f17';
+                ctx.beginPath();
+                ctx.moveTo(wx, wy - 8);
+                ctx.lineTo(wx + 7, wy);
+                ctx.lineTo(wx, wy + 8);
+                ctx.lineTo(wx - 7, wy);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = wpColor;
+                ctx.beginPath();
+                ctx.moveTo(wx, wy - 6);
+                ctx.lineTo(wx + 5, wy);
+                ctx.lineTo(wx, wy + 6);
+                ctx.lineTo(wx - 5, wy);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(wx - 1, wy - 1, 2, 2);
+
+                const dist = curPlayer ? Math.round(Math.hypot(Number(wp.x) - pTileX, Number(wp.y) - pTileY)) : 0;
+                const label = `${wp.name || 'Waypoint'}${curPlayer ? ` (${dist}m)` : ''}`;
+                ctx.font = 'bold 14px VT323, monospace';
+                ctx.textAlign = 'center';
+                const lw = ctx.measureText(label).width + 10;
+                ctx.fillStyle = 'rgba(13, 18, 28, 0.9)';
+                ctx.fillRect(wx - lw / 2, wy - 27, lw, 16);
+                ctx.strokeStyle = wpColor;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(wx - lw / 2, wy - 27, lw, 16);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillText(label, wx, wy - 14);
+            }
+        }
+
+        // Render Local Player Marker & Pixel-Art Beacon
         if (curPlayer) {
             const px = curPlayer.x / TILE_SIZE;
             const py = (curPlayer.y + (curPlayer.height || 48) / 2) / TILE_SIZE;
@@ -503,6 +697,43 @@ import {
             case IDS.JUKEBOX: return '#5c3a21';
             case IDS.CACTUS: return '#367c2a';
             case IDS.DOOR: case IDS.DOOR_TOP: case IDS.DOOR_OPEN: case IDS.DOOR_OPEN_TOP: return '#935e2e';
+            case IDS.TECTONIC_FORGE: return '#38bdf8';
+            case IDS.OBSIDIAN: return '#201428';
+            case IDS.BASALT: return '#2c2e38';
+            case IDS.MAGMA_BLOCK: return '#d9480f';
+            case IDS.SULFUR_ORE: return '#eab308';
+            case IDS.ASH_BLOCK: return '#52525b';
+            case IDS.SAKURA_LOG: return '#4a323b';
+            case IDS.SAKURA_LEAVES: return '#f472b6';
+            case IDS.SAKURA_SAPLING: return '#f9a8d4';
+            case IDS.SAKURA_PLANKS: return '#d896b0';
+            case IDS.PETAL_CARPET: return '#fbcfe8';
+            case IDS.MUD: return '#423229';
+            case IDS.MANGROVE_LOG: return '#4f3d28';
+            case IDS.MANGROVE_LEAVES: return '#3f6212';
+            case IDS.MANGROVE_PLANKS: return '#7c5836';
+            case IDS.LILY_PAD: return '#4d7c0f';
+            case IDS.CATTAIL: return '#6b4c2e';
+            case IDS.MANGROVE_SAPLING: return '#65a30d';
+            case IDS.TERRACOTTA: return '#b45309';
+            case IDS.RED_SAND: return '#ea580c';
+            case IDS.MESA_CACTUS: return '#65a30d';
+            case IDS.MYCELIUM: return '#7e698f';
+            case IDS.GIANT_MUSHROOM_RED: return '#dc2626';
+            case IDS.GIANT_MUSHROOM_BROWN: return '#854d0e';
+            case IDS.GLOW_SPORE_CAP: return '#c084fc';
+            case IDS.MUSHROOM_STEM: return '#e7e5e4';
+            case IDS.PRISM_CRYSTAL: return '#38bdf8';
+            case IDS.GLOW_MOSS: return '#2dd4bf';
+            case IDS.WAYPOINT_BEACON: return '#fbbf24';
+            case IDS.LANTERN: return '#fde047';
+            case IDS.SLIME_BLOCK: return '#4ade80';
+            case IDS.GLOOM_LANTERN: return '#a855f7';
+            case IDS.VOID_STONE_BRICK: return '#38184a';
+            case IDS.VOID_BERRY_BUSH: return '#9040b0';
+            case IDS.SUNBURST_MELON: return '#f0a020';
+            case IDS.PRISM_GLASS: return '#d0e0f0';
+            case IDS.EMERALD_ORE: return '#50d050';
             default: return '#777777';
         }
     }

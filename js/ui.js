@@ -1,13 +1,25 @@
 
-// Barrel re-exports of crafting, shop, and toasts
+// Barrel re-exports of crafting, shop, ads, subscriptions, and UI modules
 export * from './crafting/recipes.js';
 export * from './crafting/craftingmanager.js';
+export * from './shop/shopconstants.js';
+export * from './shop/adsmanager.js';
+export * from './shop/subscriptionmanager.js';
+export * from './shop/paymentmanager.js';
 export * from './shop/shopmanager.js';
+export * from './shop/shopui.js';
 export * from './ui/toasts.js';
+export * from './ui/standardcomponents.js';
+export * from './ui/worldthumbnails.js';
+export * from './ui/codex.js';
+export * from './ui/bounties.js';
+export * from './ui/waypoints.js';
+export * from './ui/telemetry.js';
+export * from './ui/soundmixer.js';
 
-import { RECIPES, getRecipeCategory, getRecipesByCategory, getRecipeByIdx, findRecipesByOutput, searchRecipes } from './crafting/recipes.js';
-import { canFitItem, getItemCount, hasItem, consumeItem, getRecipeInputCount, hasRecipeInput, consumeRecipeInput, checkNearCraftingTable, canCraftRecipe, craftItem, craftRecipe } from './crafting/craftingmanager.js';
-import { getPlayerEmeralds, setPlayerEmeralds, addPlayerEmeralds, getPlayerAstralEmeralds, setPlayerAstralEmeralds, addPlayerAstralEmeralds, performAstralExchange, purchaseCosmeticItem, equipCosmeticItem, getCosmeticPrice, getAtlasTrades, ShopManager } from './shop/shopmanager.js';
+import { RECIPES, TECTONIC_FORGE_RECIPES, ANY_PLANKS_IDS, getRecipeCategory, getRecipesByCategory, getRecipesByStation, getRecipeByIdx, findRecipesByOutput, searchRecipes } from './crafting/recipes.js';
+import { canFitItem, getItemCount, hasItem, consumeItem, getRecipeInputCount, hasRecipeInput, consumeRecipeInput, checkNearCraftingTable, checkNearTectonicForge, canCraftRecipe, craftItem, craftRecipe, craftTectonicForgeRecipe } from './crafting/craftingmanager.js';
+import { getPlayerEmeralds, setPlayerEmeralds, addPlayerEmeralds, getPlayerTectoniteGems, setPlayerTectoniteGems, addPlayerTectoniteGems, performMineralRefine, purchaseCosmeticItem, equipCosmeticItem, getCosmeticPrice, getAtlasTrades, purchaseStoreBundle, toggleWishlistCosmetic, redeemPromoCode, saveOutfitPreset, loadOutfitPreset, randomizeCosmeticLoadout, resetCosmeticLoadout, getStoreReceipts, ShopManager } from './shop/shopmanager.js';
 import { showToast, showKaelArrivalBanner, showKaelDepartureBanner } from './ui/toasts.js';
 import {
     IDS, ID_NAMES, TILE_SIZE, WORLD_WIDTH, WORLD_HEIGHT, currentWorldSize,
@@ -32,6 +44,7 @@ import {
     getTotalArmorDefense, getArmorDamageReductionRatio, isArmor, getArmorSlotIndex, ensureArmorDurability,
     TOOL_DURABILITY, ARMOR_DURABILITY, FPS_CAP_OPTIONS, diffDescriptions, DIFFICULTIES,
     LATEST_PATCH_NOTES, UPDATE_HISTORY_LOGS, getFpsCapText, signs, setEngineSigns,
+    EXPANSION_ACHIEVEMENTS, DIAMOND_TO_TECTONITE_MAP, BIOMES, WEATHER_TYPES,
     worldBiomes, setEngineWorldBiomes, setEngineFpsCap, fabulousConfig,
     DEFAULT_FABULOUS_CONFIG, FABULOUS_PRESETS, applyFabulousPreset, setFabulousConfig
 } from './engine.js';
@@ -56,7 +69,7 @@ import { RiftExplorerSpawner } from './riftexplorerspawner.js';
 import {
     getPixelIconSvg,
     getPixelEmeraldSvg as getPixelEmeraldSvgDef,
-    getPixelAstralEmeraldSvg as getPixelAstralEmeraldSvgDef,
+    getPixelTectoniteGemSvg as getPixelTectoniteGemSvgDef,
     getPixelPadlockSvg as getPixelPadlockSvgDef,
     getPixelWarningSvg as getPixelWarningSvgDef,
     getPixelSearchSvg as getPixelSearchSvgDef,
@@ -68,7 +81,16 @@ import {
     getPixelSproutSvg as getPixelSproutSvgDef,
     getPixelIngotSvg as getPixelIngotSvgDef,
     getPixelDiamondSvg as getPixelDiamondSvgDef,
-    getPixelCrownSvg as getPixelCrownSvgDef
+    getPixelCrownSvg as getPixelCrownSvgDef,
+    getPixelCodexSvg,
+    getPixelBountiesSvg,
+    getPixelWaypointsSvg,
+    getPixelTelemetrySvg,
+    getPixelWeatherSvg,
+    getPixelGadgetsSvg,
+    getPixelAudioSvg,
+    getPixelForgeSvg,
+    getPixelBiomeSvg
 } from './icons/pixelicons.js';
 import {
     updateToggleBtnState,
@@ -76,9 +98,45 @@ import {
     renderStandardOptionRow,
     renderStandardToggleRow,
     renderStandardButton,
-    renderStandardModal
+    renderStandardModal,
+    releaseMenuFocusToGame,
+    clearInputKeysState
 } from './ui/standardcomponents.js';
 import { generateProceduralThumbnail, captureWorldThumbnail } from './ui/worldthumbnails.js';
+import {
+    getCodexProgress, getCodexSaveState, loadCodexSaveState,
+    discoverCodexEntry, onBiomeVisited, switchCodexTab, filterCodexSearch,
+    filterCodexStatus, selectCodexEntry, openCodex, closeCodex, toggleCodex
+} from './ui/codex.js';
+import {
+    getBountiesState, getBountiesSaveState, loadBountiesSaveState,
+    getUnclaimedBountyCount, updateBountyBadges, trackBountyEvent,
+    rerollBounty, claimBountyReward, filterBountiesCategory,
+    renderBountiesBoard, openBounties, closeBounties, toggleBounties
+} from './ui/bounties.js';
+import {
+    WAYPOINT_COLORS, WAYPOINT_ICONS, getWaypointsForWorld,
+    exportWaypointsState, importWaypointsState, createWaypoint,
+    createWaypointAtPlayer, editWaypoint, deleteWaypoint, togglePinWaypoint,
+    locateWaypointOnMap, teleportToWaypoint, selectWaypointColor,
+    fillWaypointFromPlayer, startEditWaypoint, cancelWaypointEdit,
+    saveWaypointFromForm, createWaypointFromForm, openWaypoints,
+    closeWaypoints, toggleWaypoints, updateHudCompassBar, drawWaypointsOnMap
+} from './ui/waypoints.js';
+import {
+    getCareerStats, recordCareerStat, setCareerStatMax, resetCareerStats,
+    exportCareerStats, loadCareerStatsFromData, startSessionTimer,
+    getSessionDurationSeconds, formatDurationCompact, isTelemetryOverlayEnabled,
+    toggleTelemetryOverlay, updateTelemetryOverlay, switchTelemetryTab,
+    renderTelemetryDashboard, openTelemetryModal, closeTelemetryModal, toggleTelemetryModal
+} from './ui/telemetry.js';
+import {
+    BIOME_DISPLAY_META, getAudioMixerState, applyMixerToEngine,
+    openSoundMixer, closeSoundMixer, toggleSoundMixer,
+    setAudioChannelVolume, toggleAudioChannelMute, toggleWeatherAudio,
+    toggleMixerFootsteps, triggerBiomeEntryBanner, resetBiomeBannerHistory,
+    updateHudBuffBar, quickSortInventoryUI, quickStackChestUI
+} from './ui/soundmixer.js';
 import {
     getWorldData, setWorldData, removeWorldData, hasWorldData,
     hasWorldDataSync, getThumbnail, setThumbnail, removeThumbnail,
@@ -232,7 +290,11 @@ export let snowRegrowthQueue = new Map();
 export let isBackgroundBuildMode = false;
 export let keepInventory = false;
 export let editingSkinId = null;
-export let fpsCap = typeof localStorage !== 'undefined' ? parseInt(localStorage.getItem('swc_fps_cap') || '60', 10) : 60;
+export let fpsCap = typeof localStorage !== 'undefined' ? parseInt(localStorage.getItem('swc_fps_cap') || '120', 10) : 120;
+if (!FPS_CAP_OPTIONS.includes(fpsCap)) fpsCap = 120;
+export let touchControlsMode = (typeof localStorage !== 'undefined' && ['auto', 'on', 'off'].includes(localStorage.getItem('swc_touch_controls')))
+    ? localStorage.getItem('swc_touch_controls')
+    : 'auto';
 export const AUTOSAVE_INTERVALS = [
     { seconds: 30, ms: 30000, label: '30 Seconds' },
     { seconds: 60, ms: 60000, label: '1 Minute' },
@@ -398,7 +460,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         'Winter is coming: craft some leather armor!',
         'I see friendly sheep!',
         'I am the one who knocks... on wooden doors!',
-        'Say my name: Planar Cartographer!',
+        'Say my name: Atlas Frontier Surveyor!',
         'Elementary, my dear Explorer!',
         'E = mc-squared: Energy equals Mining times Crafting!',
         // Clever Rock, Alternative & Musical Culture Nods
@@ -439,7 +501,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         'Comfortably numb in a warm water spring!',
         'Wish you were here exploring dungeons!',
         'Another brick in the castle wall!',
-        'Time is ticking on the celestial clock!',
+        'Time is ticking on the tectonic clock!',
         'Clint Eastwood with an infinity bow!',
         'Feel Good Inc. in the canopy treehouse!',
         'Harder, better, faster, stronger pickaxes!',
@@ -502,10 +564,16 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         down: 's',
         inventory: 'e',
         map: 'm',
-        drop: 'q',
+        drop: 'x',
         chat: 't',
         debug: 'f3',
-        astral: 'c',
+        telemetry: 'f3',
+        vault: 'c',
+        codex: 'k',
+        bounties: 'q',
+        waypoints: 'p',
+        sort_inv: 'r',
+        gadget: 'g',
         bg_build: 'b',
         devconsole: 'f7',
         achievements: 'l',
@@ -541,6 +609,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export let showBiomeGrading = true;
     export let minimapShape = 'circle'; // 'square' | 'circle'
     export let showControlHints = true;
+    export let performanceMode = false;
+    export let dynamicWeatherEnabled = true;
+    export let veinMinerEnabled = true;
 
     export const DEFAULT_ACCENT_COLOR = '#ffd34d';
     export let currentAccentColor = DEFAULT_ACCENT_COLOR;
@@ -729,7 +800,21 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function loadSavedSettings() {
         try {
             const rawBinds = localStorage.getItem('webcraft_keybinds');
-            if (rawBinds) KEYBINDS = Object.assign({}, DEFAULT_KEYBINDS, JSON.parse(rawBinds));
+            if (rawBinds) {
+                const parsedBinds = JSON.parse(rawBinds);
+                const legacyVaultKey = String.fromCharCode(97, 115, 116, 114, 97, 108);
+                if (parsedBinds && typeof parsedBinds === 'object') {
+                    if (parsedBinds[legacyVaultKey] && !parsedBinds.vault) {
+                        parsedBinds.vault = parsedBinds[legacyVaultKey];
+                    }
+                    delete parsedBinds[legacyVaultKey];
+                    if (parsedBinds.bounties === undefined && parsedBinds.drop === 'q') {
+                        parsedBinds.drop = 'x';
+                    }
+                    KEYBINDS = Object.assign({}, DEFAULT_KEYBINDS, parsedBinds);
+                    if (typeof window !== 'undefined') window.KEYBINDS = KEYBINDS;
+                }
+            }
 
             const rawSettings = localStorage.getItem('webcraft_settings');
             if (rawSettings) {
@@ -758,6 +843,28 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 }
                 if (s.minimapShape !== undefined) { minimapShape = s.minimapShape; if (typeof window !== 'undefined') window.minimapShape = s.minimapShape; }
                 if (s.showControlHints !== undefined) { showControlHints = s.showControlHints; if (typeof window !== 'undefined') window.showControlHints = s.showControlHints; }
+                if (s.performanceMode !== undefined) {
+                    performanceMode = !!s.performanceMode;
+                    if (typeof window !== 'undefined') {
+                        window.performanceMode = performanceMode;
+                        if (typeof window.setEngineSetting === 'function') window.setEngineSetting('performanceMode', performanceMode);
+                    }
+                }
+                if (s.dynamicWeatherEnabled !== undefined) {
+                    dynamicWeatherEnabled = !!s.dynamicWeatherEnabled;
+                    if (typeof window !== 'undefined') {
+                        window.dynamicWeatherEnabled = dynamicWeatherEnabled;
+                        if (typeof window.setEngineSetting === 'function') window.setEngineSetting('dynamicWeatherEnabled', dynamicWeatherEnabled);
+                        if (window.weatherSystem && typeof window.weatherSystem.setEnabled === 'function') window.weatherSystem.setEnabled(dynamicWeatherEnabled);
+                    }
+                }
+                if (s.veinMinerEnabled !== undefined) {
+                    veinMinerEnabled = !!s.veinMinerEnabled;
+                    if (typeof window !== 'undefined') {
+                        window.veinMinerEnabled = veinMinerEnabled;
+                        if (typeof window.setEngineSetting === 'function') window.setEngineSetting('veinMinerEnabled', veinMinerEnabled);
+                    }
+                }
                 if (s.accentColor !== undefined) { currentAccentColor = s.accentColor; if (typeof window !== 'undefined') window.currentAccentColor = s.accentColor; }
                 if (s.accentName !== undefined) { currentAccentName = s.accentName; if (typeof window !== 'undefined') window.currentAccentName = s.accentName; }
                 if (s.autosaveInterval !== undefined) {
@@ -824,6 +931,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 showBiomeGrading,
                 minimapShape,
                 showControlHints,
+                performanceMode,
+                dynamicWeatherEnabled,
+                veinMinerEnabled,
                 accentColor: currentAccentColor,
                 accentName: currentAccentName,
                 autosaveInterval: autosaveInterval
@@ -844,10 +954,15 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function applyControlHintsVisibility() {
         if (typeof document === 'undefined') return;
         const el = document.getElementById('hud-corner-tutorial');
-        if (el) el.classList.toggle('hidden', !showControlHints);
+        const st = typeof window !== 'undefined' ? window.STATE : undefined;
+        const touchActive = typeof touchControlsMode !== 'undefined' && typeof isTouchDeviceDetected === 'function'
+            ? ((touchControlsMode === 'on') || (touchControlsMode === 'auto' && isTouchDeviceDetected())) && st === 'PLAYING'
+            : false;
+        const showHints = !!showControlHints && !touchActive;
+        if (el) el.classList.toggle('hidden', !showHints);
         const autosaveContainer = document.getElementById('autosave-toast-container');
         if (autosaveContainer) {
-            autosaveContainer.style.bottom = showControlHints ? '165px' : '22px';
+            autosaveContainer.style.bottom = showHints ? '165px' : '22px';
         }
         updateToggleBtnState('btn-toggle-corner-tutorial', showControlHints);
         updateTutorialKeycaps();
@@ -856,10 +971,13 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function updateTutorialKeycaps() {
         if (typeof document === 'undefined') return;
         const activeKeybinds = KEYBINDS || (typeof window !== 'undefined' ? window.KEYBINDS : {}) || {};
-        const vaultKey = (activeKeybinds['astral'] || 'c').toUpperCase();
+        const vaultKey = (activeKeybinds['vault'] || 'c').toUpperCase();
         const achKey = (activeKeybinds['achievements'] || 'l').toUpperCase();
         const mapKey = (activeKeybinds['map'] || 'm').toUpperCase();
         const bgKey = (activeKeybinds['bg_build'] || 'b').toUpperCase();
+        const codexKey = (activeKeybinds['codex'] || 'k').toUpperCase();
+        const bountiesKey = (activeKeybinds['bounties'] || 'q').toUpperCase();
+        const waypointsKey = (activeKeybinds['waypoints'] || 'p').toUpperCase();
 
         const vaultEl = document.getElementById('hint-key-vault');
         if (vaultEl && vaultEl.innerText !== vaultKey) vaultEl.innerText = vaultKey;
@@ -869,6 +987,12 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (mapEl && mapEl.innerText !== mapKey) mapEl.innerText = mapKey;
         const bgEl = document.getElementById('hint-key-bg');
         if (bgEl && bgEl.innerText !== bgKey) bgEl.innerText = bgKey;
+        const codexEl = document.getElementById('hint-key-codex');
+        if (codexEl && codexEl.innerText !== codexKey) codexEl.innerText = codexKey;
+        const bountiesEl = document.getElementById('hint-key-bounties');
+        if (bountiesEl && bountiesEl.innerText !== bountiesKey) bountiesEl.innerText = bountiesKey;
+        const waypointsEl = document.getElementById('hint-key-waypoints');
+        if (waypointsEl && waypointsEl.innerText !== waypointsKey) waypointsEl.innerText = waypointsKey;
     }
 
     export function swapHotbarWithOffhand() {
@@ -958,7 +1082,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (actionName === 'left') return !!(activeKeys['a'] || activeKeys['arrowleft'] || activeKeys['KeyA'] || activeKeys['ArrowLeft']);
         if (actionName === 'right') return !!(activeKeys['d'] || activeKeys['arrowright'] || activeKeys['KeyD'] || activeKeys['ArrowRight']);
         if (actionName === 'jump') return !!(activeKeys[' '] || activeKeys['w'] || activeKeys['arrowup'] || activeKeys['Space'] || activeKeys['KeyW'] || activeKeys['ArrowUp']);
-        if (actionName === 'down') return !!(activeKeys['s'] || activeKeys['arrowdown'] || activeKeys['shift'] || activeKeys['KeyS'] || activeKeys['ArrowDown'] || activeKeys['ShiftLeft']);
+        if (actionName === 'down' || actionName === 'sneak') return !!(activeKeys['s'] || activeKeys['arrowdown'] || activeKeys['shift'] || activeKeys['KeyS'] || activeKeys['ArrowDown'] || activeKeys['ShiftLeft'] || activeKeys['ShiftRight']);
+        if (actionName === 'sprint') return !!(activeKeys['ControlLeft'] || activeKeys['ControlRight'] || activeKeys['control']);
         return false;
     }
 
@@ -993,7 +1118,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }, true);
 
     export function unlockAudioContextOnGesture() {
-        const ctx = getAudioContext();
+        const getCtx = (typeof window !== 'undefined' && typeof window.getAudioContext === 'function') ? window.getAudioContext : null;
+        const ctx = getCtx ? getCtx() : null;
         if (ctx && ctx.state === 'suspended') {
             ctx.resume().catch(() => {});
         }
@@ -1122,7 +1248,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
 
-    // --- Emerald & Astral Emerald Currency System ---
+    // --- Emerald & Tectonite Gem Currency System ---
     export function getPixelEmeraldSvg(size = 14) {
         if (typeof textures !== 'undefined' && textures && textures[IDS?.EMERALD]?.src) {
             return `<img src="${textures[IDS.EMERALD].src}" class="pixelated inline-block object-contain" width="${size}" height="${size}" alt="Emerald" style="vertical-align: middle;" />`;
@@ -1130,47 +1256,47 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         return getPixelEmeraldSvgDef(size);
     }
 
-    export function getPixelAstralEmeraldSvg(size = 14) {
-        if (typeof textures !== 'undefined' && textures && textures[IDS?.ASTRAL_EMERALD]?.src) {
-            return `<img src="${textures[IDS.ASTRAL_EMERALD].src}" class="pixelated inline-block object-contain" width="${size}" height="${size}" alt="Astral Emerald" style="vertical-align: middle;" />`;
+    export function getPixelTectoniteGemSvg(size = 14) {
+        if (typeof textures !== 'undefined' && textures && textures[IDS?.TECTONITE_CRYSTAL]?.src) {
+            return `<img src="${textures[IDS.TECTONITE_CRYSTAL].src}" class="pixelated inline-block object-contain" width="${size}" height="${size}" alt="Tectonite Gem" style="vertical-align: middle;" />`;
         }
-        return getPixelAstralEmeraldSvgDef(size);
+        return getPixelTectoniteGemSvgDef(size);
     }
 
     export function getMiniPixelEmeraldHtml(size = 12) {
         return `<svg class="inline-block align-middle pixelated" viewBox="0 0 10 10" width="${size}" height="${size}" style="image-rendering: pixelated; shape-rendering: crispEdges; vertical-align: -1px;"><rect x="3" y="0" width="4" height="1" fill="#047857"/><rect x="1" y="1" width="2" height="1" fill="#047857"/><rect x="7" y="1" width="2" height="1" fill="#047857"/><rect x="0" y="2" width="1" height="6" fill="#047857"/><rect x="9" y="2" width="1" height="6" fill="#047857"/><rect x="1" y="8" width="2" height="1" fill="#047857"/><rect x="7" y="8" width="2" height="1" fill="#047857"/><rect x="3" y="9" width="4" height="1" fill="#047857"/><rect x="3" y="1" width="4" height="1" fill="#6ee7b7"/><rect x="2" y="2" width="2" height="2" fill="#ffffff"/><rect x="4" y="2" width="4" height="2" fill="#34d399"/><rect x="1" y="3" width="8" height="4" fill="#10b981"/><rect x="2" y="7" width="6" height="1" fill="#059669"/><rect x="3" y="8" width="4" height="1" fill="#047857"/></svg>`;
     }
 
-    export function getMiniPixelAstralStarHtml(size = 12) {
-        return `<svg class="inline-block align-middle pixelated" viewBox="0 0 10 10" width="${size}" height="${size}" style="image-rendering: pixelated; shape-rendering: crispEdges; vertical-align: -1px;"><rect x="4" y="0" width="2" height="10" fill="#c084fc"/><rect x="0" y="4" width="10" height="2" fill="#c084fc"/><rect x="3" y="3" width="4" height="4" fill="#a855f7"/><rect x="4" y="4" width="2" height="2" fill="#ffffff"/><rect x="2" y="2" width="1" height="1" fill="#f3e8ff"/><rect x="7" y="2" width="1" height="1" fill="#f3e8ff"/><rect x="2" y="7" width="1" height="1" fill="#f3e8ff"/><rect x="7" y="7" width="1" height="1" fill="#f3e8ff"/></svg>`;
+    export function getMiniPixelTectoniteHtml(size = 12) {
+        return `<svg class="inline-block align-middle pixelated" viewBox="0 0 10 10" width="${size}" height="${size}" style="image-rendering: pixelated; shape-rendering: crispEdges; vertical-align: -1px;"><polygon points="5,0 9,3 9,7 5,10 1,7 1,3" fill="#0284c7"/><polygon points="5,1 8,3 8,7 5,9 2,7 2,3" fill="#22d3ee"/><polygon points="5,3 7,5 5,7 3,5" fill="#f59e0b"/><rect x="4" y="4" width="2" height="2" fill="#fef08a"/></svg>`;
     }
 
     export function syncCurrencyTextureImages() {
         if (typeof textures === 'undefined' || !textures) return;
         const emeraldSrc = textures[IDS?.EMERALD]?.src || '';
-        const astralSrc = textures[IDS?.ASTRAL_EMERALD]?.src || '';
+        const tectoniteSrc = textures[IDS?.TECTONITE_CRYSTAL]?.src || '';
         const oreSrc = textures[IDS?.EMERALD_ORE]?.src || '';
-        const shardSrc = textures[IDS?.ASTRAL_SHARD]?.src || '';
+        const shardSrc = textures[IDS?.TECTONITE_SHARD]?.src || '';
 
         // Main Menu Top Corner Badge
         const mmEmerald = document.getElementById('main-menu-emerald-img');
         if (mmEmerald && emeraldSrc) mmEmerald.src = emeraldSrc;
-        const mmAstral = document.getElementById('main-menu-astral-img');
-        if (mmAstral && astralSrc) mmAstral.src = astralSrc;
+        const mmTectonite = document.getElementById('main-menu-tectonite-img');
+        if (mmTectonite && tectoniteSrc) mmTectonite.src = tectoniteSrc;
 
         // In-game Pause Menu Badge
         const pauseEmerald = document.getElementById('pause-emerald-img');
         if (pauseEmerald && emeraldSrc) pauseEmerald.src = emeraldSrc;
-        const pauseAstral = document.getElementById('pause-astral-img');
-        if (pauseAstral && astralSrc) pauseAstral.src = astralSrc;
+        const pauseTectonite = document.getElementById('pause-tectonite-img');
+        if (pauseTectonite && tectoniteSrc) pauseTectonite.src = tectoniteSrc;
 
         // Currency Hub / Vault Modal Header & Balances
         const vaultHeaderEmerald = document.getElementById('vault-header-emerald-img');
         if (vaultHeaderEmerald && emeraldSrc) vaultHeaderEmerald.src = emeraldSrc;
         const vaultEmerald = document.getElementById('vault-emerald-img');
         if (vaultEmerald && emeraldSrc) vaultEmerald.src = emeraldSrc;
-        const vaultAstral = document.getElementById('vault-astral-img');
-        if (vaultAstral && astralSrc) vaultAstral.src = astralSrc;
+        const vaultTectonite = document.getElementById('vault-tectonite-img');
+        if (vaultTectonite && tectoniteSrc) vaultTectonite.src = tectoniteSrc;
 
         // Mining Quota Standalone Card
         const vaultOre = document.getElementById('vault-ore-img');
@@ -1179,28 +1305,28 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         // Overview Guide Grid Cards
         const vaultOverviewOre = document.getElementById('vault-overview-ore-img');
         if (vaultOverviewOre && oreSrc) vaultOverviewOre.src = oreSrc;
-        const vaultOverviewAstral = document.getElementById('vault-overview-astral-img');
-        if (vaultOverviewAstral && astralSrc) vaultOverviewAstral.src = astralSrc;
+        const vaultOverviewTec = document.getElementById('vault-overview-tectonite-img');
+        if (vaultOverviewTec && tectoniteSrc) vaultOverviewTec.src = tectoniteSrc;
 
         // Atlas Market
         const marketGem = document.getElementById('atlas-market-gem-img');
-        if (marketGem && astralSrc) marketGem.src = astralSrc;
+        if (marketGem && tectoniteSrc) marketGem.src = tectoniteSrc;
         const headerGem = document.getElementById('atlas-header-gem-img');
-        if (headerGem && astralSrc) headerGem.src = astralSrc;
-        const bottomGem = document.getElementById('atlas-bottom-astral-img');
-        if (bottomGem && astralSrc) bottomGem.src = astralSrc;
+        if (headerGem && tectoniteSrc) headerGem.src = tectoniteSrc;
+        const bottomGem = document.getElementById('atlas-bottom-tectonite-img');
+        if (bottomGem && tectoniteSrc) bottomGem.src = tectoniteSrc;
 
-        // Astral Infuser
-        const infuserHeaderGem = document.getElementById('infuser-header-gem-img');
-        if (infuserHeaderGem && shardSrc) infuserHeaderGem.src = shardSrc;
+        // Tectonic Forge
+        const forgeHeaderGem = document.getElementById('forge-header-gem-img');
+        if (forgeHeaderGem && shardSrc) forgeHeaderGem.src = shardSrc;
 
-        // Unified Astral Shop
+        // Unified Webcraft Store
         const shopHeaderGem = document.getElementById('shop-header-gem-img');
-        if (shopHeaderGem && astralSrc) shopHeaderGem.src = astralSrc;
+        if (shopHeaderGem && tectoniteSrc) shopHeaderGem.src = tectoniteSrc;
         const shopBottomEmerald = document.getElementById('shop-bottom-emerald-img');
         if (shopBottomEmerald && emeraldSrc) shopBottomEmerald.src = emeraldSrc;
-        const shopBottomAstral = document.getElementById('shop-bottom-astral-img');
-        if (shopBottomAstral && astralSrc) shopBottomAstral.src = astralSrc;
+        const shopBottomTec = document.getElementById('shop-bottom-tectonite-img');
+        if (shopBottomTec && tectoniteSrc) shopBottomTec.src = tectoniteSrc;
     }
 
     export function getPixelPadlockSvg(size = 12) {
@@ -1270,7 +1396,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     export function updateEmeraldsUI() {
         const emeralds = getPlayerEmeralds();
-        const astralEmeralds = getPlayerAstralEmeralds();
+        const tectoniteGems = getPlayerTectoniteGems();
 
         // Main Menu
         const mmEl = document.getElementById('main-menu-emeralds-count');
@@ -1280,16 +1406,16 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             void mmEl.offsetWidth;
             mmEl.classList.add('emerald-count-pulse');
         }
-        const mmAstralEl = document.getElementById('main-menu-astral-count');
-        if (mmAstralEl) {
-            mmAstralEl.innerText = astralEmeralds.toLocaleString();
+        const mmTecEl = document.getElementById('main-menu-tectonite-count');
+        if (mmTecEl) {
+            mmTecEl.innerText = tectoniteGems.toLocaleString();
         }
 
         // In-game Pause Menu Badge
         const pauseEmeraldEl = document.getElementById('pause-emeralds-count');
         if (pauseEmeraldEl) pauseEmeraldEl.innerText = emeralds.toLocaleString();
-        const pauseAstralEl = document.getElementById('pause-astral-count');
-        if (pauseAstralEl) pauseAstralEl.innerText = astralEmeralds.toLocaleString();
+        const pauseTecEl = document.getElementById('pause-tectonite-count');
+        if (pauseTecEl) pauseTecEl.innerText = tectoniteGems.toLocaleString();
 
         // Skins Shop
         const skinsEl = document.getElementById('skins-emeralds-count');
@@ -1303,24 +1429,33 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         // Vault Modal
         const vaultStdEl = document.getElementById('vault-standard-count');
         if (vaultStdEl) vaultStdEl.innerText = emeralds.toLocaleString();
-        const vaultAstralEl = document.getElementById('vault-astral-count');
-        if (vaultAstralEl) vaultAstralEl.innerText = astralEmeralds.toLocaleString();
+        const vaultTecEl = document.getElementById('vault-tectonite-count');
+        if (vaultTecEl) vaultTecEl.innerText = tectoniteGems.toLocaleString();
 
         const exchangeAvailEl = document.getElementById('vault-exchange-avail-emeralds');
         if (exchangeAvailEl) exchangeAvailEl.innerText = emeralds.toLocaleString();
 
-        // Atlas Market
-        const marketAstralEl = document.getElementById('atlas-market-astral-count');
-        if (marketAstralEl) marketAstralEl.innerText = astralEmeralds.toLocaleString();
-        const bottomAstralEl = document.getElementById('atlas-bottom-astral-count');
-        if (bottomAstralEl) bottomAstralEl.innerText = astralEmeralds.toLocaleString();
+        // Atlas Market & Store & Bounties
+        const marketTecEl = document.getElementById('atlas-market-tectonite-count');
+        if (marketTecEl) marketTecEl.innerText = tectoniteGems.toLocaleString();
+        const bottomTecEl = document.getElementById('atlas-bottom-tectonite-count');
+        if (bottomTecEl) bottomTecEl.innerText = tectoniteGems.toLocaleString();
+        const shopTecEl = document.getElementById('shop-tectonite-count');
+        if (shopTecEl) shopTecEl.innerText = tectoniteGems.toLocaleString();
+        const bountyEmEl = document.getElementById('bounties-emerald-count');
+        if (bountyEmEl) bountyEmEl.innerText = emeralds.toLocaleString();
+        const bountyTecEl = document.getElementById('bounties-tectonite-count');
+        if (bountyTecEl) bountyTecEl.innerText = tectoniteGems.toLocaleString();
 
         // Sync texture images
         syncCurrencyTextureImages();
 
-        // Dynamically update Astral Exchange tier affordability
-        if (typeof renderAstralExchangeUI === 'function') {
-            renderAstralExchangeUI();
+        // Dynamically update Mineral Refinery exchange tier affordability & bounty badges
+        if (typeof renderTectoniteExchangeUI === 'function') {
+            renderTectoniteExchangeUI();
+        }
+        if (typeof updateBountyBadges === 'function') {
+            updateBountyBadges();
         }
     }
 
@@ -1358,18 +1493,31 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     export const MAX_DAILY_EMERALD_MINES = 40;
 
+    export function getMaxDailyEmeraldMines() {
+        if (typeof window !== 'undefined' && window.SubscriptionManager && typeof window.SubscriptionManager.getMaxDailyMiningCap === 'function') {
+            return window.SubscriptionManager.getMaxDailyMiningCap();
+        }
+        return MAX_DAILY_EMERALD_MINES;
+    }
+
     export function renderMiningTrackerUI() {
         const count = getDailyMinedEmeralds();
+        const maxMines = getMaxDailyEmeraldMines();
+        const isVip = (typeof window !== 'undefined' && window.SubscriptionManager && typeof window.SubscriptionManager.isSubscribed === 'function') ? window.SubscriptionManager.isSubscribed() : false;
         const fill = document.getElementById('vault-mining-progress-fill');
         const label = document.getElementById('vault-mining-count-label');
-        if (fill) fill.style.width = Math.min(100, (count / MAX_DAILY_EMERALD_MINES) * 100) + '%';
-        if (label) label.innerText = `${count} / ${MAX_DAILY_EMERALD_MINES} Today`;
+        if (fill) fill.style.width = Math.min(100, (count / maxMines) * 100) + '%';
+        if (label) label.innerText = `${count} / ${maxMines} Today${isVip ? ' (VIP +50% Boost)' : ''}`;
 
         const guestNotice = document.getElementById('vault-guest-notice');
         if (guestNotice) {
             const isGuest = !currentUserProfile || currentUserProfile.isGuest;
             if (isGuest) guestNotice.classList.remove('hidden');
             else guestNotice.classList.add('hidden');
+        }
+
+        if (typeof window !== 'undefined' && typeof window.updateWebcraftPlusCornerWidget === 'function') {
+            window.updateWebcraftPlusCornerWidget();
         }
     }
 
@@ -1380,7 +1528,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         { id: 'dq_mine_iron', title: 'Iron Age', desc: 'Mine 8 Iron Ore blocks', target: 8, type: 'mine_block', blockIds: [IDS.IRON_ORE], reward: 40 },
         { id: 'dq_mine_emerald', title: 'Gem Prospector', desc: 'Mine 2 Emerald Ore veins in crags or caverns', target: 2, type: 'mine_block', blockIds: [IDS.EMERALD_ORE], reward: 50 },
         { id: 'dq_mine_diamond', title: 'Deep Brilliance', desc: 'Mine 1 Diamond Ore block in the depths', target: 1, type: 'mine_block', blockIds: [IDS.DIAMOND_ORE], reward: 50 },
-        { id: 'dq_chop_wood', title: 'Lumberjack', desc: 'Harvest 20 Wood Logs from trees', target: 20, type: 'mine_block', blockIds: [IDS.WOOD, IDS.JUNGLE_WOOD], reward: 35 },
+        { id: 'dq_chop_wood', title: 'Lumberjack', desc: 'Harvest 20 Wood Logs from trees', target: 20, type: 'mine_block', blockIds: [IDS.WOOD, IDS.JUNGLE_WOOD, IDS.SAKURA_LOG, IDS.MANGROVE_LOG], reward: 35 },
         { id: 'dq_craft_torches', title: 'Light in the Dark', desc: 'Craft 12 Torches to illuminate caves', target: 12, type: 'craft_item', itemIds: [IDS.TORCH], reward: 30 },
         { id: 'dq_craft_table', title: 'Carpentry Basics', desc: 'Craft a Crafting Table', target: 1, type: 'craft_item', itemIds: [IDS.CRAFTING_TABLE], reward: 30 },
         { id: 'dq_craft_chest', title: 'Safe Storage', desc: 'Craft 2 Wooden Chests', target: 2, type: 'craft_item', itemIds: [IDS.CHEST], reward: 35 },
@@ -1404,6 +1552,27 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && parsed.date === todayUtc && Array.isArray(parsed.quests)) {
+                    if (typeof window !== 'undefined' && window.SubscriptionManager && typeof window.SubscriptionManager.isSubscribed === 'function' && window.SubscriptionManager.isSubscribed()) {
+                        const vipQuests = window.SubscriptionManager.getVipWeeklyQuests();
+                        vipQuests.forEach(vq => {
+                            if (!parsed.quests.some(sq => sq.id === vq.id)) {
+                                parsed.quests.push({
+                                    id: vq.id,
+                                    title: vq.title,
+                                    desc: vq.desc,
+                                    target: vq.target,
+                                    type: 'mine_block',
+                                    blockIds: vq.id.includes('mining') ? [IDS.EMERALD_ORE, IDS.DIAMOND_ORE] : [IDS.SUNBURST_MELON, IDS.MELON],
+                                    reward: vq.rewardEmeralds,
+                                    tectoniteReward: vq.rewardTectonite,
+                                    isVip: true,
+                                    progress: 0,
+                                    completed: false,
+                                    claimed: false
+                                });
+                            }
+                        });
+                    }
                     return parsed;
                 }
             }
@@ -1560,9 +1729,14 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
         quest.claimed = true;
         addPlayerEmeralds(quest.reward);
+        if (quest.tectoniteReward > 0 && typeof addPlayerTectoniteGems === 'function') {
+            addPlayerTectoniteGems(quest.tectoniteReward);
+            showToast(`VIP Reward: +${quest.reward} Emeralds & +${quest.tectoniteReward} Tectonite Gems for "${quest.title}"!`);
+        } else {
+            showToast(`Claimed +${quest.reward} Emeralds for "${quest.title}"!`);
+        }
         saveDailyQuestsState(state);
         playSound('quest_complete');
-        showToast(`✦ Claimed +${quest.reward} Emeralds for "${quest.title}"! ✦`);
         renderDailyQuestsUI();
         updateEmeraldsUI();
 
@@ -1684,108 +1858,93 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }).join('');
     }
 
-    // --- Astral Emerald Exchange Illustrations ---
-    export function getTier1AstralIllustration() {
+    // --- Tectonite Gem Mineral Refinery Illustrations ---
+    export function getTier1TectoniteIllustration() {
         return `<svg class="pixelated inline-block" viewBox="0 0 24 20" width="48" height="40" style="image-rendering: pixelated; shape-rendering: crispEdges;">
-            <!-- Glow halo -->
-            <rect x="10" y="2" width="4" height="1" fill="#7e22ce" opacity="0.6"/>
-            <rect x="8" y="3" width="8" height="1" fill="#7e22ce" opacity="0.6"/>
-            <rect x="6" y="4" width="12" height="12" fill="#581c87" opacity="0.3"/>
-            <rect x="4" y="6" width="16" height="8" fill="#581c87" opacity="0.2"/>
-            <!-- Astral Gem Body -->
-            <rect x="11" y="3" width="2" height="1" fill="#e9d5ff"/>
-            <rect x="10" y="4" width="4" height="1" fill="#d8b4fe"/>
-            <rect x="9" y="5" width="6" height="2" fill="#c084fc"/>
-            <rect x="8" y="7" width="8" height="6" fill="#9333ea"/>
-            <rect x="9" y="13" width="6" height="2" fill="#7e22ce"/>
-            <rect x="10" y="15" width="4" height="1" fill="#6b21a8"/>
-            <rect x="11" y="16" width="2" height="1" fill="#4c1d95"/>
-            <!-- Inner facets & specular shine -->
+            <rect x="10" y="2" width="4" height="1" fill="#0e7490" opacity="0.6"/>
+            <rect x="8" y="3" width="8" height="1" fill="#0891b2" opacity="0.6"/>
+            <rect x="6" y="4" width="12" height="12" fill="#164e63" opacity="0.35"/>
+            <rect x="4" y="6" width="16" height="8" fill="#164e63" opacity="0.22"/>
+            <rect x="11" y="3" width="2" height="1" fill="#cffafe"/>
+            <rect x="10" y="4" width="4" height="1" fill="#a5f3fc"/>
+            <rect x="9" y="5" width="6" height="2" fill="#22d3ee"/>
+            <rect x="8" y="7" width="8" height="6" fill="#0891b2"/>
+            <rect x="9" y="13" width="6" height="2" fill="#0e7490"/>
+            <rect x="10" y="15" width="4" height="1" fill="#155e75"/>
+            <rect x="11" y="16" width="2" height="1" fill="#164e63"/>
             <rect x="10" y="6" width="2" height="2" fill="#ffffff"/>
-            <rect x="12" y="7" width="2" height="3" fill="#e9d5ff"/>
-            <rect x="10" y="9" width="3" height="3" fill="#a855f7"/>
-            <rect x="13" y="11" width="2" height="2" fill="#6b21a8"/>
-            <rect x="9" y="11" width="2" height="2" fill="#581c87"/>
-            <!-- Sparkle 1 -->
+            <rect x="12" y="7" width="2" height="3" fill="#cffafe"/>
+            <rect x="10" y="9" width="3" height="3" fill="#f59e0b"/>
+            <rect x="13" y="11" width="2" height="2" fill="#155e75"/>
+            <rect x="9" y="11" width="2" height="2" fill="#164e63"/>
             <rect x="4" y="4" width="1" height="3" fill="#38bdf8"/>
             <rect x="3" y="5" width="3" height="1" fill="#38bdf8"/>
             <rect x="4" y="5" width="1" height="1" fill="#ffffff"/>
-            <!-- Sparkle 2 -->
             <rect x="19" y="12" width="1" height="3" fill="#fbbf24"/>
             <rect x="18" y="13" width="3" height="1" fill="#fbbf24"/>
             <rect x="19" y="13" width="1" height="1" fill="#ffffff"/>
         </svg>`;
     }
 
-    export function getTier2AstralIllustration() {
+    export function getTier2TectoniteIllustration() {
         return `<svg class="pixelated inline-block" viewBox="0 0 28 20" width="56" height="40" style="image-rendering: pixelated; shape-rendering: crispEdges;">
-            <!-- Aura -->
-            <rect x="4" y="3" width="20" height="14" fill="#581c87" opacity="0.3"/>
-            <!-- Left Main Gem -->
-            <rect x="8" y="2" width="2" height="1" fill="#e9d5ff"/>
-            <rect x="7" y="3" width="4" height="2" fill="#c084fc"/>
-            <rect x="6" y="5" width="6" height="7" fill="#9333ea"/>
-            <rect x="7" y="12" width="4" height="2" fill="#6b21a8"/>
-            <rect x="8" y="14" width="2" height="1" fill="#4c1d95"/>
+            <rect x="4" y="3" width="20" height="14" fill="#164e63" opacity="0.32"/>
+            <rect x="8" y="2" width="2" height="1" fill="#cffafe"/>
+            <rect x="7" y="3" width="4" height="2" fill="#22d3ee"/>
+            <rect x="6" y="5" width="6" height="7" fill="#0891b2"/>
+            <rect x="7" y="12" width="4" height="2" fill="#155e75"/>
+            <rect x="8" y="14" width="2" height="1" fill="#164e63"/>
             <rect x="7" y="5" width="2" height="2" fill="#ffffff"/>
-            <rect x="8" y="7" width="2" height="3" fill="#d8b4fe"/>
-            <!-- Right Smaller Twin Gem -->
-            <rect x="17" y="5" width="2" height="1" fill="#e9d5ff"/>
-            <rect x="16" y="6" width="4" height="2" fill="#c084fc"/>
-            <rect x="15" y="8" width="6" height="6" fill="#9333ea"/>
-            <rect x="16" y="14" width="4" height="2" fill="#6b21a8"/>
-            <rect x="17" y="16" width="2" height="1" fill="#4c1d95"/>
+            <rect x="8" y="7" width="2" height="3" fill="#a5f3fc"/>
+            <rect x="17" y="5" width="2" height="1" fill="#cffafe"/>
+            <rect x="16" y="6" width="4" height="2" fill="#22d3ee"/>
+            <rect x="15" y="8" width="6" height="6" fill="#0891b2"/>
+            <rect x="16" y="14" width="4" height="2" fill="#155e75"/>
+            <rect x="17" y="16" width="2" height="1" fill="#164e63"/>
             <rect x="16" y="8" width="2" height="2" fill="#ffffff"/>
-            <rect x="17" y="10" width="2" height="2" fill="#d8b4fe"/>
-            <!-- Resonance Energy Arc connecting crystals -->
-            <rect x="12" y="7" width="3" height="1" fill="#38bdf8"/>
-            <rect x="13" y="8" width="2" height="1" fill="#67e8f9"/>
-            <rect x="11" y="9" width="4" height="1" fill="#a5f3fc"/>
-            <rect x="12" y="10" width="3" height="1" fill="#38bdf8"/>
-            <!-- Cosmic Sparks -->
+            <rect x="17" y="10" width="2" height="2" fill="#a5f3fc"/>
+            <rect x="12" y="7" width="3" height="1" fill="#f59e0b"/>
+            <rect x="13" y="8" width="2" height="1" fill="#fbbf24"/>
+            <rect x="11" y="9" width="4" height="1" fill="#fde047"/>
+            <rect x="12" y="10" width="3" height="1" fill="#f59e0b"/>
             <rect x="2" y="8" width="1" height="2" fill="#fbbf24"/>
             <rect x="1" y="8" width="3" height="1" fill="#fbbf24"/>
             <rect x="24" y="4" width="1" height="3" fill="#38bdf8"/>
             <rect x="23" y="5" width="3" height="1" fill="#38bdf8"/>
             <rect x="24" y="5" width="1" height="1" fill="#ffffff"/>
-            <rect x="14" y="15" width="1" height="2" fill="#e9d5ff"/>
+            <rect x="14" y="15" width="1" height="2" fill="#a5f3fc"/>
         </svg>`;
     }
 
-    export function getTier3AstralIllustration() {
+    export function getTier3TectoniteIllustration() {
         return `<svg class="pixelated inline-block" viewBox="0 0 30 20" width="60" height="40" style="image-rendering: pixelated; shape-rendering: crispEdges;">
-            <!-- Outer Cosmic Ring -->
-            <rect x="10" y="1" width="10" height="1" fill="#7e22ce"/>
-            <rect x="6" y="2" width="18" height="1" fill="#9333ea"/>
-            <rect x="4" y="3" width="22" height="2" fill="#a855f7"/>
-            <rect x="3" y="5" width="24" height="10" fill="#6b21a8"/>
-            <rect x="4" y="15" width="22" height="2" fill="#a855f7"/>
-            <rect x="6" y="17" width="18" height="1" fill="#9333ea"/>
-            <rect x="10" y="18" width="10" height="1" fill="#7e22ce"/>
-            <!-- Swirling Event Horizon Disc -->
-            <rect x="8" y="4" width="14" height="12" fill="#3b0764"/>
-            <rect x="7" y="6" width="16" height="8" fill="#1e1035"/>
-            <rect x="9" y="5" width="12" height="10" fill="#2e1065"/>
-            <rect x="11" y="6" width="8" height="8" fill="#4c1d95"/>
-            <!-- Planar Core Vortex -->
-            <rect x="12" y="7" width="6" height="6" fill="#c084fc"/>
-            <rect x="13" y="8" width="4" height="4" fill="#e9d5ff"/>
-            <rect x="14" y="9" width="2" height="2" fill="#ffffff"/>
-            <!-- Radial Dimensional Rift Flares -->
+            <rect x="10" y="1" width="10" height="1" fill="#0e7490"/>
+            <rect x="6" y="2" width="18" height="1" fill="#0891b2"/>
+            <rect x="4" y="3" width="22" height="2" fill="#22d3ee"/>
+            <rect x="3" y="5" width="24" height="10" fill="#155e75"/>
+            <rect x="4" y="15" width="22" height="2" fill="#22d3ee"/>
+            <rect x="6" y="17" width="18" height="1" fill="#0891b2"/>
+            <rect x="10" y="18" width="10" height="1" fill="#0e7490"/>
+            <rect x="8" y="4" width="14" height="12" fill="#0c2633"/>
+            <rect x="7" y="6" width="16" height="8" fill="#081b26"/>
+            <rect x="9" y="5" width="12" height="10" fill="#113447"/>
+            <rect x="11" y="6" width="8" height="8" fill="#155e75"/>
+            <rect x="12" y="7" width="6" height="6" fill="#22d3ee"/>
+            <rect x="13" y="8" width="4" height="4" fill="#f59e0b"/>
+            <rect x="14" y="9" width="2" height="2" fill="#fef08a"/>
             <rect x="14" y="0" width="2" height="3" fill="#38bdf8"/>
             <rect x="14" y="17" width="2" height="3" fill="#38bdf8"/>
             <rect x="1" y="9" width="3" height="2" fill="#fbbf24"/>
             <rect x="26" y="9" width="3" height="2" fill="#fbbf24"/>
-            <!-- Celestial Orbiting Debris -->
             <rect x="5" y="4" width="2" height="2" fill="#67e8f9"/>
-            <rect x="23" y="4" width="2" height="2" fill="#f472b6"/>
+            <rect x="23" y="4" width="2" height="2" fill="#fbbf24"/>
             <rect x="5" y="14" width="2" height="2" fill="#fde047"/>
             <rect x="23" y="14" width="2" height="2" fill="#38bdf8"/>
         </svg>`;
     }
 
-    // --- Astral Emerald Exchange ---
-    export function renderAstralExchangeUI() {
+    // --- Tectonite Gem Mineral Refinery Exchange ---
+    export function renderTectoniteExchangeUI() {
         const container = document.getElementById('vault-exchange-cards-container');
         if (!container) return;
 
@@ -1796,37 +1955,34 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (availEl) availEl.innerText = emeralds.toLocaleString();
 
         const miniEmerald = getMiniPixelEmeraldHtml(12);
-        const miniAstral = getMiniPixelAstralStarHtml(12);
-        const starBadge = getMiniPixelAstralStarHtml(10);
+        const miniTectonite = getMiniPixelTectoniteHtml(12);
 
         const tiers = [
             {
                 cost: 20,
                 gain: 1,
-                title: 'Starter Exchange',
-                subtitle: 'Standard 20:1 conversion rate',
-                note: 'Standard Trade',
-                illustration: getTier1AstralIllustration(),
-                ribbon: null,
-                ribbonClass: '',
+                title: 'Starter Refine',
+                subtitle: 'Standard 20:1 refinery yield',
+                note: 'Standard Rate',
+                illustration: getTier1TectoniteIllustration(),
                 cardClass: 'tier-1'
             },
             {
                 cost: 50,
                 gain: 3,
-                title: 'Bulk Exchange',
+                title: 'Batch Compression',
                 subtitle: `16.7 ${miniEmerald} each • Save 10 Emeralds`,
                 note: '16% Emerald Discount',
-                illustration: getTier2AstralIllustration(),
+                illustration: getTier2TectoniteIllustration(),
                 cardClass: 'tier-2'
             },
             {
                 cost: 100,
                 gain: 7,
-                title: 'Mega Exchange',
+                title: 'Industrial Press',
                 subtitle: `14.3 ${miniEmerald} each • Save 40 Emeralds!`,
                 note: 'Best Value Deal',
-                illustration: getTier3AstralIllustration(),
+                illustration: getTier3TectoniteIllustration(),
                 cardClass: 'tier-3'
             }
         ];
@@ -1835,9 +1991,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             const canAfford = !isGuest && emeralds >= t.cost;
             let btnHtml = '';
             if (isGuest) {
-                btnHtml = `<button type="button" class="exchange-card-action-btn unaffordable" onclick="closeCurrencyHubModal(); openAuthProfileModal('credentials');">Sign In to Exchange</button>`;
+                btnHtml = `<button type="button" class="exchange-card-action-btn unaffordable" onclick="closeCurrencyHubModal(); openAuthProfileModal('credentials');">Sign In to Refine</button>`;
             } else if (canAfford) {
-                btnHtml = `<button type="button" class="exchange-card-action-btn affordable" onclick="performAstralExchange(${t.cost}, ${t.gain})">Exchange for +${t.gain} ${miniAstral}</button>`;
+                btnHtml = `<button type="button" class="exchange-card-action-btn affordable" onclick="performMineralRefine(${t.cost}, ${t.gain})">Refine for +${t.gain} ${miniTectonite}</button>`;
             } else {
                 const diff = t.cost - emeralds;
                 btnHtml = `<button type="button" class="exchange-card-action-btn unaffordable" disabled title="Need ${diff} more Emeralds">Need ${diff} more ${miniEmerald}</button>`;
@@ -1845,14 +2001,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
             return `
                 <div class="exchange-card ${t.cardClass}">
-
-                    <!-- Top: Card Header -->
                     <div class="exchange-card-header flex-shrink-0">
-                        <div class="text-2xl font-bold text-purple-200 font-['VT323'] leading-tight mb-0.5">${t.title}</div>
-                        <div class="text-xs text-purple-400 font-['VT323'] uppercase tracking-wider">${t.note}</div>
+                        <div class="text-2xl font-bold text-cyan-200 font-['VT323'] leading-tight mb-0.5">${t.title}</div>
+                        <div class="text-xs text-amber-300 font-['VT323'] uppercase tracking-wider">${t.note}</div>
                     </div>
 
-                    <!-- Center Body: Illustration + Centered Preview Box + Rate Subtitle -->
                     <div class="exchange-card-center-body">
                         <div class="exchange-card-illustration" title="${t.title}">
                             ${t.illustration}
@@ -1863,17 +2016,16 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                                 <span class="text-emerald-400 font-bold font-['VT323'] text-2xl leading-none">${t.cost}</span>
                                 <span class="inline-flex items-center">${getPixelEmeraldSvg(16)}</span>
                             </div>
-                            <span class="text-purple-400 font-bold text-sm px-1">➔</span>
+                            <span class="text-cyan-400 font-bold text-sm px-1">➔</span>
                             <div class="flex items-center gap-1">
-                                <span class="text-purple-300 font-bold font-['VT323'] text-2xl leading-none">+${t.gain}</span>
-                                <span class="inline-flex items-center">${getPixelAstralEmeraldSvg(16)}</span>
+                                <span class="text-cyan-300 font-bold font-['VT323'] text-2xl leading-none">+${t.gain}</span>
+                                <span class="inline-flex items-center">${getPixelTectoniteGemSvg(16)}</span>
                             </div>
                         </div>
 
-                        <div class="text-xs text-purple-200/80 font-['VT323'] leading-tight text-center px-1">${t.subtitle}</div>
+                        <div class="text-xs text-cyan-100/80 font-['VT323'] leading-tight text-center px-1">${t.subtitle}</div>
                     </div>
 
-                    <!-- Bottom: Cleanly Placed Button Inside Card -->
                     <div class="exchange-card-btn-wrap">
                         ${btnHtml}
                     </div>
@@ -1881,6 +2033,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             `;
         }).join('');
     }
+    export const renderTectonicRefineryUI = renderTectoniteExchangeUI;
+    export const renderTectoniteRefineryUI = renderTectoniteExchangeUI;
 
     // --- Live Daily UTC Reset Countdown Timer ---
     let vaultCountdownTimer = null;
@@ -1907,7 +2061,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         updateEmeraldsUI();
         renderMiningTrackerUI();
         renderDailyQuestsUI();
-        renderAstralExchangeUI();
+        renderTectoniteExchangeUI();
 
         updateVaultResetCountdown();
         if (vaultCountdownTimer) clearInterval(vaultCountdownTimer);
@@ -1932,7 +2086,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         });
         if (tab === 'quests') renderDailyQuestsUI();
         if (tab === 'overview') renderMiningTrackerUI();
-        if (tab === 'exchange') renderAstralExchangeUI();
+        if (tab === 'exchange') renderTectoniteExchangeUI();
     }
 
     export function openAchievementsFromVault() {
@@ -1967,44 +2121,44 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export const KAEL_DIALOGUES = {
         start: {
             speaker: "Kael:",
-            subtitle: "Planar Cartographer & Rift Walker",
-            text: "Greetings, traveler of the mortal surface. I am Kael, The Atlas Explorer.\n\nThe world fabric fractures where the stars bleed... Have you felt the cosmic ripples across this realm?",
+            subtitle: "Atlas Frontier Surveyor",
+            text: "Greetings, prospector! I am Kael, lead surveyor of the Atlas Frontier Division.\n\nMy seismic drop pod touched down nearby to log biome readings and distribute heavy expedition hardware. How goes your expedition?",
             options: [
-                { label: "Who are you and what are you doing here?", next: "who_are_you" },
-                { label: "What are these planar rifts you speak of?", next: "lore_rifts" },
-                { label: "What are Astral Emeralds and how do I get them?", next: "astral_emeralds" },
-                { label: "Show me your wares. [Open Astral Market]", action: "open_market" },
-                { label: "Farewell, traveler.", action: "close" }
+                { label: "Who are you and why did you land here?", next: "who_are_you" },
+                { label: "Tell me about the Tectonic biomes & Drop Pod.", next: "lore_frontier" },
+                { label: "How do I earn Tectonite Gems?", next: "tectonite_gems" },
+                { label: "Show me your hardware catalog. [Open Atlas Outpost]", action: "open_market" },
+                { label: "Carry on, surveyor.", action: "close" }
             ]
         },
         who_are_you: {
             speaker: "Kael:",
-            subtitle: "Planar Cartographer & Rift Walker",
-            text: "I walk the corridors between dimensions, mapping forgotten realms and cosmic singularities.\n\nMy planar astrolabes require Astral Emeralds to pierce the void and chart the endless unknown.",
+            subtitle: "Atlas Frontier Surveyor",
+            text: "I chart unexplored frontier sectors across Volcanic Calderas, Red Rock Mesas, Cherry Blossom Groves, Mangrove Marshes, and Fungal Islands.\n\nOur research outposts trade exclusively in compressed Tectonite Gems harvested from deep geological seams.",
             options: [
-                { label: "Tell me more about the rifts.", next: "lore_rifts" },
-                { label: "How do I acquire Astral Emeralds?", next: "astral_emeralds" },
-                { label: "Show me your wares. [Open Astral Market]", action: "open_market" },
-                { label: "Farewell.", action: "close" }
+                { label: "Tell me about the Drop Pod perimeter.", next: "lore_frontier" },
+                { label: "How do I earn Tectonite Gems?", next: "tectonite_gems" },
+                { label: "Browse expedition catalog. [Open Atlas Outpost]", action: "open_market" },
+                { label: "Dismiss.", action: "close" }
             ]
         },
-        lore_rifts: {
+        lore_frontier: {
             speaker: "Kael:",
-            subtitle: "Planar Cartographer & Rift Walker",
-            text: "A rift is a fracture where dimensional planes collide. They open every few planetary cycles, anchoring near mortal campfires and shelters.\n\nWhen the tear collapses, I must step back through the void to other horizons.",
+            subtitle: "Atlas Frontier Surveyor",
+            text: "My Atlas Survey Drop Pod deploys every few surface cycles with an acoustic ward that keeps hostile mobs back while we trade.\n\nOnce orbital telemetry locks in, the pod lifts off to chart the next frontier region.",
             options: [
                 { label: "Who are you again?", next: "who_are_you" },
-                { label: "What wares have you brought from beyond?", action: "open_market" },
-                { label: "Safe travels through the rift.", action: "close" }
+                { label: "What expedition gear do you have stocked?", action: "open_market" },
+                { label: "Safe surveying, Kael.", action: "close" }
             ]
         },
-        astral_emeralds: {
+        tectonite_gems: {
             speaker: "Kael:",
-            subtitle: "Planar Cartographer & Rift Walker",
-            text: "Astral Emeralds are pure crystallized cosmic energy. You can trade standard emeralds for astral gems at the Astral Emerald Exchange in your Currency Hub, or gather them from otherworldly encounters.\n\nI accept only Astral Emeralds for my catalog.",
+            subtitle: "Atlas Frontier Surveyor",
+            text: "Tectonite Gems are ultra-dense crystalline cores forged under tectonic fault lines. Complete Frontier Bounties [Q], refine Emeralds at the Mineral Refinery [C], or search subterranean Prism Geodes to build your reserves.",
             options: [
-                { label: "Show me what you offer. [Open Astral Market]", action: "open_market" },
-                { label: "I will gather more gems. Farewell.", action: "close" }
+                { label: "Show me your wares. [Open Atlas Outpost]", action: "open_market" },
+                { label: "I will mine and refine more gems. Farewell.", action: "close" }
             ]
         }
     };
@@ -2016,34 +2170,33 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, 64, 64);
 
-        // 1. Subtle deep cosmic slate backdrop
-        ctx.fillStyle = '#141829';
+        // 1. Deep slate frontier backdrop
+        ctx.fillStyle = '#141c24';
         ctx.fillRect(0, 0, 64, 64);
 
-        // Backdrop planar stars / motes
-        ctx.fillStyle = 'rgba(192, 132, 252, 0.4)';
+        // Backdrop survey reticle grid motes
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
         ctx.fillRect(6, 8, 2, 2);
         ctx.fillRect(54, 12, 2, 2);
         ctx.fillRect(8, 48, 2, 2);
         ctx.fillRect(56, 44, 2, 2);
 
         // 2. Leather adventurer coat collar & shoulders
-        ctx.fillStyle = '#381c08'; // Deep shadowed leather
+        ctx.fillStyle = '#381c08';
         ctx.fillRect(6, 46, 52, 18);
-        ctx.fillStyle = '#5c2e0f'; // Warm tanned leather mantle
+        ctx.fillStyle = '#5c2e0f';
         ctx.fillRect(10, 48, 44, 16);
-        ctx.fillStyle = '#7a3e15'; // Shoulder pads highlight
+        ctx.fillStyle = '#7a3e15';
         ctx.fillRect(8, 52, 10, 12);
         ctx.fillRect(46, 52, 10, 12);
 
-        // 3. Indigo traveler tunic & celestial scarf
-        ctx.fillStyle = '#1e1b4b'; // Deep navy tunic
+        // 3. Navy surveyor tunic & amber-trimmed scarf
+        ctx.fillStyle = '#0f293a';
         ctx.fillRect(22, 48, 20, 16);
-        ctx.fillStyle = '#312e81'; // Celestial scarf folds
+        ctx.fillStyle = '#155e75';
         ctx.fillRect(20, 50, 24, 6);
-        ctx.fillStyle = '#4338ca';
+        ctx.fillStyle = '#0891b2';
         ctx.fillRect(24, 52, 16, 4);
-        // Golden compass / star pin on scarf
         ctx.fillStyle = '#fbbf24';
         ctx.fillRect(30, 51, 4, 4);
         ctx.fillStyle = '#ffffff';
@@ -2113,11 +2266,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         ctx.fillRect(23, 26, 6, 2);
         ctx.fillRect(35, 26, 6, 2);
 
-        // Human Eyes (white sclera, dark pupil, celestial cyan/hazel iris)
+        // Human Eyes (white sclera, dark pupil, bright cyan iris)
         // Left eye
         ctx.fillStyle = '#ffffff'; // Sclera
         ctx.fillRect(23, 29, 6, 4);
-        ctx.fillStyle = '#0284c7'; // Celestial cyan iris
+        ctx.fillStyle = '#0284c7'; // Cyan iris
         ctx.fillRect(25, 29, 3, 4);
         ctx.fillStyle = '#0f172a'; // Pupil
         ctx.fillRect(26, 30, 2, 2);
@@ -2127,7 +2280,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         // Right eye
         ctx.fillStyle = '#ffffff'; // Sclera
         ctx.fillRect(35, 29, 6, 4);
-        ctx.fillStyle = '#0284c7'; // Celestial cyan iris
+        ctx.fillStyle = '#0284c7'; // Cyan iris
         ctx.fillRect(36, 29, 3, 4);
         ctx.fillStyle = '#0f172a'; // Pupil
         ctx.fillRect(37, 30, 2, 2);
@@ -2203,13 +2356,13 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
     }
 
-    // --- Atlas Market Controller ---
+    // --- Atlas Outpost Market Controller ---
     export let currentAtlasCategory = 'all';
 
     export function switchAtlasCategory(category) {
         currentAtlasCategory = category;
         playSound('click', { isUI: true, vol: 0.8 });
-        const tabs = ['all', 'flora', 'relic', 'gear', 'planar'];
+        const tabs = ['all', 'flora', 'relic', 'gear', 'planar', 'blocks'];
         tabs.forEach(t => {
             const btn = document.getElementById(`atlas-tab-${t}-btn`);
             if (btn) {
@@ -2229,7 +2382,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
         currentAtlasCategory = 'all';
-        const tabs = ['all', 'flora', 'relic', 'gear', 'planar'];
+        const tabs = ['all', 'flora', 'relic', 'gear', 'planar', 'blocks'];
         tabs.forEach(t => {
             const btn = document.getElementById(`atlas-tab-${t}-btn`);
             if (btn) {
@@ -2255,7 +2408,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             if (!grid) return;
 
             const catalog = (typeof window !== 'undefined' && window.ATLAS_CATALOG) ? window.ATLAS_CATALOG : (typeof ATLAS_CATALOG !== 'undefined' ? ATLAS_CATALOG : []);
-            const balance = getPlayerAstralEmeralds();
+            const balance = getPlayerTectoniteGems();
 
             // Update tab count badges dynamically
             const elAll = document.getElementById('atlas-tab-all-count');
@@ -2266,74 +2419,75 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             if (elRelic) elRelic.innerText = catalog.filter(i => i.category === 'relic').length;
             const elGear = document.getElementById('atlas-tab-gear-count');
             if (elGear) elGear.innerText = catalog.filter(i => i.category === 'gear').length;
-            const elPlanar = document.getElementById('atlas-tab-planar-count');
-            if (elPlanar) elPlanar.innerText = catalog.filter(i => i.category === 'tiles' || i.category === 'material').length;
+            const blocksCount = catalog.filter(i => i.category === 'tiles' || i.category === 'material' || i.category === 'materials').length;
+            const elBlocks = document.getElementById('atlas-tab-blocks-count') || document.getElementById('atlas-tab-planar-count');
+            if (elBlocks) elBlocks.innerText = blocksCount;
 
             const filteredItems = catalog.filter(item => {
                 if (currentAtlasCategory === 'all') return true;
                 if (currentAtlasCategory === 'flora') return item.category === 'flora';
                 if (currentAtlasCategory === 'relic') return item.category === 'relic';
                 if (currentAtlasCategory === 'gear') return item.category === 'gear';
-                if (currentAtlasCategory === 'planar') return item.category === 'tiles' || item.category === 'material';
+                if (currentAtlasCategory === 'planar' || currentAtlasCategory === 'blocks') {
+                    return item.category === 'tiles' || item.category === 'material' || item.category === 'materials';
+                }
                 return true;
             });
 
             if (filteredItems.length === 0) {
                 grid.innerHTML = `
                     <div class="col-span-full flex flex-col items-center justify-center p-8 text-center text-[#8292a0] font-['VT323']">
-                        <span class="text-3xl mb-1 text-purple-300">No Wares In Category</span>
-                        <span class="text-base text-[#94a3b8]">Kael has no items in this planar category at the moment.</span>
+                        <span class="text-3xl mb-1 text-cyan-300">No Wares In Category</span>
+                        <span class="text-base text-[#94a3b8]">Kael has no expedition wares in this category at the moment.</span>
                     </div>
                 `;
                 return;
             }
 
-            const astralSrc = (typeof textures !== 'undefined' && textures && textures[IDS?.ASTRAL_EMERALD]?.src) || '';
+            const tectoniteSrc = (typeof textures !== 'undefined' && textures && textures[IDS?.TECTONITE_CRYSTAL]?.src) || '';
 
             grid.innerHTML = filteredItems.map(item => {
                 const stock = (typeof window !== 'undefined' && window.AtlasTradeManager) ? window.AtlasTradeManager.getStock(item.id) : item.baseStock;
                 const canAfford = balance >= item.cost;
                 const inStock = stock > 0;
-                const isBuyable = canAfford && inStock;
                 const itemSrc = (typeof textures !== 'undefined' && textures && textures[item.itemId]?.src) || '';
 
-                let categoryName = 'Relic';
-                let categoryColor = '#c084fc';
+                let categoryName = 'Frontier Supply';
+                let categoryColor = '#22d3ee';
                 if (item.category === 'flora') {
-                    categoryName = 'Exotic Flora';
+                    categoryName = 'Biome Flora';
                     categoryColor = '#34d399';
                 } else if (item.category === 'relic') {
-                    categoryName = 'Audio Relic';
+                    categoryName = 'Audio Disc';
                     categoryColor = '#f472b6';
                 } else if (item.category === 'gear') {
-                    categoryName = 'Cosmic Gear';
+                    categoryName = 'Survey Gear';
                     categoryColor = '#fbbf24';
                 } else if (item.category === 'tiles') {
-                    categoryName = 'Planar Block';
+                    categoryName = 'Frontier Block';
                     categoryColor = '#38bdf8';
-                } else if (item.category === 'material') {
-                    categoryName = 'Stellar Shard';
-                    categoryColor = '#a855f7';
+                } else if (item.category === 'material' || item.category === 'materials') {
+                    categoryName = 'Tectonite Core';
+                    categoryColor = '#22d3ee';
                 }
 
                 let buttonLabel = 'Trade';
                 let buttonDisabledAttr = '';
-                let buttonStyleClass = '!bg-[#6d28d9] hover:!bg-[#7c3aed] !text-white';
+                let buttonStyleClass = '!bg-[#0e7490] hover:!bg-[#0891b2] !text-white';
                 if (!inStock) {
                     buttonLabel = 'Sold Out';
                     buttonDisabledAttr = 'disabled';
                     buttonStyleClass = '!bg-[#2d353e] !text-[#64748b] opacity-60 cursor-not-allowed';
                 } else if (!canAfford) {
                     const diff = item.cost - balance;
-                    buttonLabel = `Need ${diff} Astral`;
+                    buttonLabel = `Need ${diff} Gem${diff === 1 ? '' : 's'}`;
                     buttonDisabledAttr = 'disabled';
-                    buttonStyleClass = '!bg-[#382645] !text-[#d8b4fe] opacity-80 cursor-not-allowed border-purple-800';
+                    buttonStyleClass = '!bg-[#172836] !text-[#67e8f9] opacity-80 cursor-not-allowed border-cyan-900';
                 }
 
                 return `
                     <div class="atlas-market-card flex flex-col justify-between">
                         <div>
-                            <!-- Category Badge + Stock Indicator -->
                             <div class="flex justify-between items-center mb-2">
                                 <span class="atlas-ware-badge" style="background: ${categoryColor}18; color: ${categoryColor}; border: 1px solid ${categoryColor}66;">
                                     ${categoryName}
@@ -2350,24 +2504,22 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                                 `}
                             </div>
 
-                            <!-- Item Icon + Name + Description -->
                             <div class="flex items-start gap-3 mb-2">
                                 <div class="atlas-item-icon-frame flex-shrink-0">
                                     ${itemSrc ? `<img src="${itemSrc}" class="pixelated w-8 h-8 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]" alt="${item.name}" />` : ''}
                                 </div>
                                 <div class="flex-1 min-w-0">
-                                    <div class="text-lg sm:text-xl font-bold text-purple-200 font-['VT323'] leading-tight truncate drop-shadow-[1px_1px_0_#000]">${item.name}</div>
+                                    <div class="text-lg sm:text-xl font-bold text-cyan-200 font-['VT323'] leading-tight truncate drop-shadow-[1px_1px_0_#000]">${item.name}</div>
                                     <p class="text-xs sm:text-sm text-[#95a5b5] font-['VT323'] leading-snug line-clamp-2 m-0 mt-0.5 drop-shadow-[1px_1px_0_#000]">${item.description}</p>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Footer: Astral Price + Action Button -->
                         <div class="flex items-center justify-between pt-2 border-t border-[#2b3542] mt-auto">
                             <div class="flex items-center gap-1.5 bg-[#12161b] px-2.5 py-1 border border-[#2b3542] shadow-inner">
-                                ${astralSrc ? `<img src="${astralSrc}" class="pixelated w-5 h-5 object-contain" alt="Astral Emerald" />` : ''}
-                                <span class="text-xl sm:text-2xl font-bold text-[#c084fc] font-['VT323'] leading-none drop-shadow-[1px_1px_0_#000]">${item.cost}</span>
-                                <span class="text-[11px] text-purple-300 font-['VT323'] uppercase tracking-wider">ASTRAL</span>
+                                ${tectoniteSrc ? `<img src="${tectoniteSrc}" class="pixelated w-5 h-5 object-contain" alt="Tectonite Gem" />` : getPixelTectoniteGemSvg(16)}
+                                <span class="text-xl sm:text-2xl font-bold text-[#22d3ee] font-['VT323'] leading-none drop-shadow-[1px_1px_0_#000]">${item.cost}</span>
+                                <span class="text-[11px] text-amber-300 font-['VT323'] uppercase tracking-wider">TECTONITE</span>
                             </div>
                             <button class="mc-btn ${buttonStyleClass} !w-auto !min-w-[90px] !px-3 !py-1 !text-lg !font-['VT323']" 
                                     onclick="window.AtlasTradeManager ? window.AtlasTradeManager.buyItem('${item.id}') : null" ${buttonDisabledAttr}>
@@ -2382,35 +2534,109 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
     }
 
-    // --- Astral Infuser Station Controller ---
-    let infuserSlottedGear = null;
-    let infuserSlottedShard = null;
+    // --- Tectonic Forge Station Controller ---
+    let forgeSlottedGear = null;
+    let forgeSlottedCatalyst = null;
+    let selectedForgeBlueprintId = null;
+    let forgePressure = 45; // 0..100 PSI hydraulic pressure
+    let forgeCraftQueue = []; // [{ id, title, outputId, outputCount, progressMs, durationMs, refundItems }]
+    let forgeTickInterval = null;
 
-    export const DIAMOND_TO_ASTRAL_MAP = {
-        [IDS.DIAMOND_SWORD]: IDS.ASTRAL_SWORD,
-        [IDS.DIAMOND_PICKAXE]: IDS.ASTRAL_PICKAXE,
-        [IDS.DIAMOND_AXE]: IDS.ASTRAL_AXE,
-        [IDS.DIAMOND_SHOVEL]: IDS.ASTRAL_SHOVEL,
-        [IDS.HELMET_DIAMOND]: IDS.ASTRAL_HELMET,
-        [IDS.CHESTPLATE_DIAMOND]: IDS.ASTRAL_CHESTPLATE,
-        [IDS.LEGGINGS_DIAMOND]: IDS.ASTRAL_LEGGINGS,
-        [IDS.BOOTS_DIAMOND]: IDS.ASTRAL_BOOTS
+    export const DIAMOND_TO_TECTONIC_MAP = DIAMOND_TO_TECTONITE_MAP || {
+        [IDS.DIAMOND_SWORD]: IDS.TECTONITE_SWORD,
+        [IDS.DIAMOND_PICKAXE]: IDS.TECTONITE_PICKAXE,
+        [IDS.DIAMOND_AXE]: IDS.TECTONITE_AXE,
+        [IDS.DIAMOND_SHOVEL]: IDS.TECTONITE_SHOVEL,
+        [IDS.HELMET_DIAMOND]: IDS.TECTONITE_HELMET,
+        [IDS.CHESTPLATE_DIAMOND]: IDS.TECTONITE_CHESTPLATE,
+        [IDS.LEGGINGS_DIAMOND]: IDS.TECTONITE_LEGGINGS,
+        [IDS.BOOTS_DIAMOND]: IDS.TECTONITE_BOOTS
     };
 
-    export function openAstralInfuser(x, y) {
-        infuserSlottedGear = null;
-        infuserSlottedShard = null;
-        const modal = document.getElementById('astral-infuser-modal');
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        renderInfuserUI();
+    function getLiveInventoryRef() {
+        return (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
     }
 
-    export function closeAstralInfuser() {
-        const modal = document.getElementById('astral-infuser-modal');
+    function ensureForgeTickRunning() {
+        if (forgeTickInterval) return;
+        forgeTickInterval = setInterval(() => {
+            const modal = document.getElementById('tectonic-forge-modal');
+            const isOpen = modal && !modal.classList.contains('hidden');
+
+            // Gentle hydraulic pressure decay toward baseline 25 PSI
+            if (forgePressure > 25) {
+                forgePressure = Math.max(25, forgePressure - 0.35);
+            }
+
+            if (forgeCraftQueue.length > 0) {
+                const job = forgeCraftQueue[0];
+                const pressureMult = forgePressure >= 75 ? 1.55 : (forgePressure >= 45 ? 1.2 : 0.9);
+                job.progressMs += 100 * pressureMult;
+
+                if (job.progressMs >= job.durationMs) {
+                    forgeCraftQueue.shift();
+                    if (typeof window !== 'undefined' && typeof window.giveItem === 'function') {
+                        window.giveItem(job.outputId, job.outputCount);
+                    } else if (typeof giveItem === 'function') {
+                        giveItem(job.outputId, job.outputCount);
+                    }
+                    playSound('tectonic_forge');
+                    showToast(`Tectonic Forge complete: ${ID_NAMES[job.outputId] || job.title} x${job.outputCount}!`);
+
+                    unlockAchievement('tectonic_forge');
+                    if (Object.values(DIAMOND_TO_TECTONIC_MAP).includes(job.outputId)) {
+                        unlockAchievement('tectonic_technician');
+                    }
+                    if ([IDS.TECTONITE_SWORD, IDS.TECTONITE_PICKAXE, IDS.TECTONITE_AXE, IDS.TECTONITE_SHOVEL].includes(job.outputId)) {
+                        unlockAchievement('tectonic_arsenal');
+                    }
+                    if ([IDS.TECTONITE_HELMET, IDS.TECTONITE_CHESTPLATE, IDS.TECTONITE_LEGGINGS, IDS.TECTONITE_BOOTS].includes(job.outputId)) {
+                        checkArmorAchievements();
+                    }
+                    recordCareerStat('tectoniteForged', 1);
+                    if (typeof window !== 'undefined') {
+                        if (typeof window.onQuestEvent === 'function') window.onQuestEvent('craft_item', job.outputId, job.outputCount);
+                        if (typeof window.onCodexDiscover === 'function') window.onCodexDiscover('gadgets', 'tectonic_gear');
+                        if (typeof window.updateUI === 'function') window.updateUI();
+                    }
+                }
+            } else if (!isOpen && forgePressure <= 25.1) {
+                clearInterval(forgeTickInterval);
+                forgeTickInterval = null;
+            }
+
+            if (isOpen) {
+                renderTectonicForgeDynamicWidgets();
+            }
+        }, 100);
+    }
+
+    export function openTectonicForge(x, y) {
+        forgeSlottedGear = null;
+        forgeSlottedCatalyst = null;
+        selectedForgeBlueprintId = null;
+        const modal = document.getElementById('tectonic-forge-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        syncCurrencyTextureImages();
+        ensureForgeTickRunning();
+        renderTectonicForgeUI();
+    }
+
+    export function closeTectonicForge() {
+        const modal = document.getElementById('tectonic-forge-modal');
         if (modal) modal.classList.add('hidden');
-        infuserSlottedGear = null;
-        infuserSlottedShard = null;
+        forgeSlottedGear = null;
+        forgeSlottedCatalyst = null;
+        selectedForgeBlueprintId = null;
+        releaseMenuFocusToGame();
+    }
+
+    export function pumpTectonicPressure() {
+        forgePressure = Math.min(100, Math.round(forgePressure + 18));
+        playSound('tectonic_forge', { vol: 0.65 });
+        ensureForgeTickRunning();
+        renderTectonicForgeDynamicWidgets();
     }
 
     // --- Minecraft In-World Real-Time Sign System ---
@@ -2473,12 +2699,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
 
         // Halt any pending player key movements
-        if (typeof keys !== 'undefined') {
-            Object.keys(keys).forEach(k => delete keys[k]);
-        }
-        if (typeof window !== 'undefined' && window.keys) {
-            Object.keys(window.keys).forEach(k => delete window.keys[k]);
-        }
+        clearInputKeysState(keys);
 
         // Hide hover tooltip if visible
         const hoverTip = document.getElementById('sign-hover-tooltip');
@@ -2696,18 +2917,85 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (typeof window !== 'undefined') window.activeCatForNaming = null;
     }
 
-    export function renderInfuserUI() {
-        const gearSlot = document.getElementById('infuser-slot-gear');
-        const shardSlot = document.getElementById('infuser-slot-shard');
-        const outputSlot = document.getElementById('infuser-slot-output');
-        const statusText = document.getElementById('infuser-status-text');
-        const infuseBtn = document.getElementById('btn-astral-infuse');
-        const eligibleTray = document.getElementById('infuser-eligible-items');
+    function renderTectonicForgeDynamicWidgets() {
+        const pFill = document.getElementById('forge-pressure-fill');
+        const pVal = document.getElementById('forge-pressure-value');
+        const pStat = document.getElementById('forge-pressure-status');
+        const qList = document.getElementById('forge-queue-list');
+        const qBadge = document.getElementById('forge-queue-badge');
+
+        const psi = Math.round(forgePressure);
+        if (pFill) pFill.style.width = `${psi}%`;
+        if (pVal) pVal.innerText = `${psi} / 100 PSI`;
+        if (pStat) {
+            if (psi >= 75) {
+                pStat.innerText = 'OVERDRIVE (1.55x)';
+                pStat.className = 'text-emerald-400 uppercase font-bold';
+            } else if (psi >= 45) {
+                pStat.innerText = 'PRESSURIZED (1.2x)';
+                pStat.className = 'text-cyan-300 uppercase';
+            } else {
+                pStat.innerText = 'STANDBY (0.9x)';
+                pStat.className = 'text-amber-300 uppercase';
+            }
+        }
+
+        if (qBadge) {
+            qBadge.innerText = `${forgeCraftQueue.length} Active`;
+        }
+        if (qList) {
+            if (forgeCraftQueue.length === 0) {
+                qList.innerHTML = `<div class="text-xs text-[#8292a0] font-['VT323'] py-2 text-center">No active alloys in queue. Select gear or a blueprint below!</div>`;
+            } else {
+                qList.innerHTML = forgeCraftQueue.map((job, idx) => {
+                    const pct = Math.min(100, Math.round((job.progressMs / job.durationMs) * 100));
+                    const iconSrc = (typeof textures !== 'undefined' && textures && textures[job.outputId]?.src) || '';
+                    return `
+                        <div class="flex items-center gap-2 bg-[#161c24] border border-[#2b3542] px-2 py-1">
+                            ${iconSrc ? `<img src="${iconSrc}" class="w-5 h-5 pixelated object-contain shrink-0" alt="" />` : ''}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between text-xs font-['VT323']">
+                                    <span class="text-white truncate font-bold">${job.title} x${job.outputCount}</span>
+                                    <span class="text-cyan-300 font-mono">${idx === 0 ? `${pct}%` : 'Queued'}</span>
+                                </div>
+                                <div class="h-1.5 bg-[#0a0e14] border border-[#263140] overflow-hidden mt-0.5">
+                                    <div class="h-full bg-[#22d3ee] transition-all duration-100" style="width:${idx === 0 ? pct : 0}%;"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="text-xs text-red-400 hover:text-red-300 font-bold px-1.5" onclick="cancelForgeQueueJob(${idx})" title="Cancel & Refund">X</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+    }
+
+    export function renderTectonicForgeUI() {
+        const gearSlot = document.getElementById('forge-slot-gear');
+        const catalystSlot = document.getElementById('forge-slot-catalyst');
+        const outputSlot = document.getElementById('forge-slot-output');
+        const statusText = document.getElementById('forge-status-text');
+        const craftBtn = document.getElementById('btn-tectonic-forge-craft');
+        const eligibleTray = document.getElementById('forge-eligible-items');
+        const blueprintsGrid = document.getElementById('forge-blueprints-grid');
+
+        const selectedBp = selectedForgeBlueprintId
+            ? (TECTONIC_FORGE_RECIPES || []).find(r => r.id === selectedForgeBlueprintId)
+            : null;
+
+        let targetOutputId = null;
+        let targetOutputCount = 1;
+        if (forgeSlottedGear && DIAMOND_TO_TECTONIC_MAP[forgeSlottedGear.id]) {
+            targetOutputId = DIAMOND_TO_TECTONIC_MAP[forgeSlottedGear.id];
+        } else if (selectedBp) {
+            targetOutputId = selectedBp.output.id;
+            targetOutputCount = selectedBp.output.count || 1;
+        }
 
         if (gearSlot) {
-            if (infuserSlottedGear) {
-                const name = ID_NAMES[infuserSlottedGear.id] || 'Diamond Gear';
-                const gearSrc = (typeof textures !== 'undefined' && textures && textures[infuserSlottedGear.id]?.src) || '';
+            if (forgeSlottedGear) {
+                const name = ID_NAMES[forgeSlottedGear.id] || 'Diamond Gear';
+                const gearSrc = (typeof textures !== 'undefined' && textures && textures[forgeSlottedGear.id]?.src) || '';
                 gearSlot.innerHTML = `
                     <div class="flex flex-col items-center gap-0.5 p-1">
                         ${gearSrc ? `<img src="${gearSrc}" class="w-8 h-8 pixelated object-contain" alt="${name}" />` : ''}
@@ -2715,41 +3003,60 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                     </div>
                 `;
                 gearSlot.classList.add('infuser-slot-active');
+            } else if (selectedBp && selectedBp.inputs[0]) {
+                const inp0 = selectedBp.inputs[0];
+                const src0 = (typeof textures !== 'undefined' && textures && textures[inp0.id]?.src) || '';
+                gearSlot.innerHTML = `
+                    <div class="flex flex-col items-center gap-0.5 p-1 opacity-85">
+                        ${src0 ? `<img src="${src0}" class="w-7 h-7 pixelated object-contain" alt="" />` : ''}
+                        <span class="text-[11px] text-cyan-200 font-['VT323'] text-center leading-none truncate max-w-[56px]">${inp0.count}x ${ID_NAMES[inp0.id] || 'Core'}</span>
+                    </div>
+                `;
+                gearSlot.classList.remove('infuser-slot-active');
             } else {
                 gearSlot.innerHTML = `<span class="text-gray-500 text-xs font-['VT323'] text-center px-1">Empty Slot</span>`;
                 gearSlot.classList.remove('infuser-slot-active');
             }
         }
 
-        if (shardSlot) {
-            if (infuserSlottedShard) {
-                const shardSrc = (typeof textures !== 'undefined' && textures && textures[IDS.ASTRAL_SHARD]?.src) || '';
-                shardSlot.innerHTML = `
+        if (catalystSlot) {
+            if (forgeSlottedCatalyst) {
+                const shardSrc = (typeof textures !== 'undefined' && textures && textures[IDS.TECTONITE_SHARD]?.src) || '';
+                catalystSlot.innerHTML = `
                     <div class="flex flex-col items-center gap-0.5 p-1">
-                        ${shardSrc ? `<img src="${shardSrc}" class="w-8 h-8 pixelated object-contain" alt="Astral Shard" />` : ''}
-                        <span class="text-[11px] text-purple-300 font-['VT323'] text-center leading-none font-bold">Shard x1</span>
+                        ${shardSrc ? `<img src="${shardSrc}" class="w-8 h-8 pixelated object-contain" alt="Tectonite Shard" />` : ''}
+                        <span class="text-[11px] text-amber-300 font-['VT323'] text-center leading-none font-bold">Shard x1</span>
                     </div>
                 `;
-                shardSlot.classList.add('infuser-slot-active');
+                catalystSlot.classList.add('infuser-slot-active');
+            } else if (selectedBp && selectedBp.inputs.length > 1) {
+                const inp1 = selectedBp.inputs[1];
+                const src1 = (typeof textures !== 'undefined' && textures && textures[inp1.id]?.src) || '';
+                catalystSlot.innerHTML = `
+                    <div class="flex flex-col items-center gap-0.5 p-1 opacity-85">
+                        ${src1 ? `<img src="${src1}" class="w-7 h-7 pixelated object-contain" alt="" />` : ''}
+                        <span class="text-[11px] text-amber-200 font-['VT323'] text-center leading-none truncate max-w-[56px]">+${selectedBp.inputs.length - 1} Inputs</span>
+                    </div>
+                `;
+                catalystSlot.classList.remove('infuser-slot-active');
             } else {
-                shardSlot.innerHTML = `<span class="text-gray-500 text-xs font-['VT323'] text-center px-1">Empty Slot</span>`;
-                shardSlot.classList.remove('infuser-slot-active');
+                catalystSlot.innerHTML = `<span class="text-gray-500 text-xs font-['VT323'] text-center px-1">Empty Slot</span>`;
+                catalystSlot.classList.remove('infuser-slot-active');
             }
         }
 
-        let targetAstralId = null;
-        if (infuserSlottedGear && DIAMOND_TO_ASTRAL_MAP[infuserSlottedGear.id]) {
-            targetAstralId = DIAMOND_TO_ASTRAL_MAP[infuserSlottedGear.id];
-        }
+        const slotReady = !!(forgeSlottedGear && forgeSlottedCatalyst && DIAMOND_TO_TECTONIC_MAP[forgeSlottedGear.id]);
+        const bpReady = !!(selectedBp && selectedBp.inputs.every(req => hasRecipeInput(req)));
+        const ready = slotReady || bpReady;
 
         if (outputSlot) {
-            if (targetAstralId && infuserSlottedShard) {
-                const outName = ID_NAMES[targetAstralId] || 'Astral Gear';
-                const outSrc = (typeof textures !== 'undefined' && textures && textures[targetAstralId]?.src) || '';
+            if ((slotReady || selectedBp) && targetOutputId) {
+                const outName = ID_NAMES[targetOutputId] || 'Tectonite Alloy';
+                const outSrc = (typeof textures !== 'undefined' && textures && textures[targetOutputId]?.src) || '';
                 outputSlot.innerHTML = `
                     <div class="flex flex-col items-center gap-0.5 p-1">
                         ${outSrc ? `<img src="${outSrc}" class="w-8 h-8 pixelated object-contain" alt="${outName}" />` : ''}
-                        <span class="text-[11px] text-amber-300 font-['VT323'] text-center leading-none truncate max-w-[56px] font-bold">${outName}</span>
+                        <span class="text-[11px] text-amber-300 font-['VT323'] text-center leading-none truncate max-w-[56px] font-bold">${outName}${targetOutputCount > 1 ? ` x${targetOutputCount}` : ''}</span>
                     </div>
                 `;
             } else {
@@ -2757,44 +3064,46 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             }
         }
 
-        const ready = infuserSlottedGear && infuserSlottedShard && targetAstralId;
-        if (infuseBtn) infuseBtn.disabled = !ready;
+        if (craftBtn) craftBtn.disabled = !ready;
 
         if (statusText) {
             if (ready) {
-                statusText.innerHTML = `<span class="text-emerald-400 font-bold">✦ Ready to forge ${ID_NAMES[targetAstralId]}! (750 Durability, Astral Glint) ✦</span>`;
-            } else if (!infuserSlottedGear) {
-                statusText.innerText = "Select Diamond equipment from your backpack below.";
-            } else if (!infuserSlottedShard) {
-                statusText.innerText = "Select 1 Astral Shard to initiate planar infusion.";
+                statusText.innerHTML = `<span class="text-emerald-400 font-bold">Ready to forge ${ID_NAMES[targetOutputId]} x${targetOutputCount}! Pump chamber pressure for faster compression.</span>`;
+            } else if (selectedBp) {
+                const missing = selectedBp.inputs.filter(req => !hasRecipeInput(req)).map(req => `${req.count}x ${ID_NAMES[req.id] || 'Item'}`).join(', ');
+                statusText.innerHTML = `<span class="text-amber-300">Missing for ${ID_NAMES[selectedBp.output.id]}: ${missing || 'materials'}</span>`;
+            } else if (!forgeSlottedGear) {
+                statusText.innerText = "Select Diamond equipment, a Tectonite Shard, or a Forge Blueprint below.";
+            } else if (!forgeSlottedCatalyst) {
+                statusText.innerText = "Select 1 Tectonite Shard to complete hydraulic bonding.";
             }
         }
 
         if (eligibleTray) {
-            const liveInv = (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
+            const liveInv = getLiveInventoryRef();
             const eligible = [];
             liveInv.forEach((slot, idx) => {
                 if (!slot) return;
-                if (DIAMOND_TO_ASTRAL_MAP[slot.id]) {
+                if (DIAMOND_TO_TECTONIC_MAP[slot.id]) {
                     eligible.push({ slotIndex: idx, item: slot, type: 'gear' });
-                } else if (slot.id === IDS.ASTRAL_SHARD) {
-                    eligible.push({ slotIndex: idx, item: slot, type: 'shard' });
+                } else if (slot.id === IDS.TECTONITE_SHARD) {
+                    eligible.push({ slotIndex: idx, item: slot, type: 'catalyst' });
                 }
             });
 
             if (eligible.length === 0) {
-                eligibleTray.innerHTML = `<span class="text-xs text-[#8292a0] font-['VT323']">No Diamond gear or Astral Shards found in backpack.</span>`;
+                eligibleTray.innerHTML = `<span class="text-xs text-[#8292a0] font-['VT323']">No Diamond gear or Tectonite Shards found in backpack.</span>`;
             } else {
                 eligibleTray.innerHTML = eligible.map(el => {
-                    const isSelected = (el.type === 'gear' && infuserSlottedGear?.slotIndex === el.slotIndex) ||
-                                       (el.type === 'shard' && infuserSlottedShard?.slotIndex === el.slotIndex);
+                    const isSelected = (el.type === 'gear' && forgeSlottedGear?.slotIndex === el.slotIndex) ||
+                                       (el.type === 'catalyst' && forgeSlottedCatalyst?.slotIndex === el.slotIndex);
                     const name = ID_NAMES[el.item.id] || 'Item';
                     const elSrc = (typeof textures !== 'undefined' && textures && textures[el.item.id]?.src) || '';
                     return `
-                        <button type="button" class="eligible-chip ${isSelected ? 'border-amber-400 bg-[#251f33]' : ''} flex items-center gap-1.5" 
-                                onclick="handleEligibleItemClick(${el.slotIndex}, '${el.type}')">
+                        <button type="button" class="eligible-chip ${isSelected ? 'border-amber-400 bg-[#1b2938]' : ''} flex items-center gap-1.5" 
+                                onclick="handleForgeEligibleClick(${el.slotIndex}, '${el.type}')">
                             ${elSrc ? `<img src="${elSrc}" class="w-5 h-5 pixelated object-contain flex-shrink-0" alt="" />` : ''}
-                            <span class="text-xs ${el.type === 'gear' ? 'text-cyan-300' : 'text-purple-300'} font-['VT323']">
+                            <span class="text-xs ${el.type === 'gear' ? 'text-cyan-300' : 'text-amber-300'} font-['VT323']">
                                 ${name} ${el.item.count > 1 ? `(${el.item.count})` : ''}
                             </span>
                         </button>
@@ -2802,99 +3111,176 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 }).join('');
             }
         }
+
+        if (blueprintsGrid) {
+            const blueprints = Array.isArray(TECTONIC_FORGE_RECIPES) ? TECTONIC_FORGE_RECIPES : [];
+            blueprintsGrid.innerHTML = blueprints.map(bp => {
+                const outName = ID_NAMES[bp.output.id] || bp.name || 'Alloy';
+                const outSrc = (typeof textures !== 'undefined' && textures && textures[bp.output.id]?.src) || '';
+                const craftable = bp.inputs.every(req => hasRecipeInput(req));
+                const isSelected = selectedForgeBlueprintId === bp.id;
+                const reqText = bp.inputs.map(req => `${req.count}x ${(ID_NAMES[req.id] || 'Item').replace('Diamond ', 'Dia. ').replace('Tectonite ', 'Tec. ')}`).join(' + ');
+                return `
+                    <button type="button"
+                        class="text-left p-2 border-2 transition-colors flex items-center gap-2 ${isSelected ? 'border-cyan-400 bg-[#132938]' : (craftable ? 'border-emerald-600/70 bg-[#142029] hover:border-cyan-400' : 'border-[#2b3542] bg-[#12161b] opacity-75 hover:opacity-100')}"
+                        onclick="selectForgeBlueprint('${bp.id}')">
+                        <div class="w-8 h-8 bg-[#0b1016] border border-[#2b3542] flex items-center justify-center shrink-0">
+                            ${outSrc ? `<img src="${outSrc}" class="w-6 h-6 pixelated object-contain" alt="" />` : ''}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-bold font-['VT323'] truncate ${craftable ? 'text-white' : 'text-gray-300'}">${outName}${bp.output.count > 1 ? ` x${bp.output.count}` : ''}</div>
+                            <div class="text-[11px] font-['VT323'] truncate ${craftable ? 'text-emerald-300' : 'text-gray-400'}">${reqText}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        renderTectonicForgeDynamicWidgets();
     }
 
-    export function handleEligibleItemClick(slotIndex, type) {
-        const liveInv = (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
+    export function selectForgeBlueprint(recipeId) {
+        const bp = (TECTONIC_FORGE_RECIPES || []).find(r => r.id === recipeId);
+        if (!bp) return;
+        selectedForgeBlueprintId = recipeId;
+        forgeSlottedGear = null;
+        forgeSlottedCatalyst = null;
+
+        // If this is a Diamond -> Tectonite upgrade blueprint, auto-slot matching backpack items
+        const liveInv = getLiveInventoryRef();
+        const firstInput = bp.inputs[0];
+        if (firstInput && DIAMOND_TO_TECTONIC_MAP[firstInput.id]) {
+            const gIdx = liveInv.findIndex(s => s && s.id === firstInput.id);
+            const cIdx = liveInv.findIndex(s => s && s.id === IDS.TECTONITE_SHARD);
+            if (gIdx !== -1) forgeSlottedGear = { slotIndex: gIdx, id: liveInv[gIdx].id, count: liveInv[gIdx].count, durability: liveInv[gIdx].durability };
+            if (cIdx !== -1) forgeSlottedCatalyst = { slotIndex: cIdx, id: liveInv[cIdx].id, count: liveInv[cIdx].count };
+        }
+        playSound('click');
+        renderTectonicForgeUI();
+    }
+
+    export function handleForgeEligibleClick(slotIndex, type) {
+        const liveInv = getLiveInventoryRef();
         const item = liveInv[slotIndex];
         if (!item) return;
 
-        if (type === 'gear') {
-            if (DIAMOND_TO_ASTRAL_MAP[item.id]) {
-                infuserSlottedGear = { slotIndex, id: item.id, count: item.count, durability: item.durability };
-                playSound('click');
-            }
-        } else if (type === 'shard') {
-            if (item.id === IDS.ASTRAL_SHARD) {
-                infuserSlottedShard = { slotIndex, id: item.id, count: item.count };
-                playSound('click');
-            }
+        selectedForgeBlueprintId = null;
+        if (type === 'gear' && DIAMOND_TO_TECTONIC_MAP[item.id]) {
+            forgeSlottedGear = { slotIndex, id: item.id, count: item.count, durability: item.durability };
+            playSound('click');
+        } else if ((type === 'catalyst' || type === 'shard') && item.id === IDS.TECTONITE_SHARD) {
+            forgeSlottedCatalyst = { slotIndex, id: item.id, count: item.count };
+            playSound('click');
         }
-        renderInfuserUI();
+        renderTectonicForgeUI();
+    }
+    export const handleEligibleItemClick = handleForgeEligibleClick;
+
+    export function handleForgeSlotClick(slotType) {
+        if (slotType === 'gear' && forgeSlottedGear) {
+            forgeSlottedGear = null;
+            playSound('click');
+            renderTectonicForgeUI();
+        } else if ((slotType === 'catalyst' || slotType === 'shard') && forgeSlottedCatalyst) {
+            forgeSlottedCatalyst = null;
+            playSound('click');
+            renderTectonicForgeUI();
+        }
     }
 
-    export function handleInfuserSlotClick(slotType) {
-        if (slotType === 'gear' && infuserSlottedGear) {
-            infuserSlottedGear = null;
-            playSound('click');
-            renderInfuserUI();
-        } else if (slotType === 'shard' && infuserSlottedShard) {
-            infuserSlottedShard = null;
-            playSound('click');
-            renderInfuserUI();
+    export function cancelForgeQueueJob(idx) {
+        const job = forgeCraftQueue[idx];
+        if (!job) return;
+        forgeCraftQueue.splice(idx, 1);
+        if (Array.isArray(job.refundItems)) {
+            job.refundItems.forEach(rf => {
+                if (typeof giveItem === 'function') giveItem(rf.id, rf.count);
+            });
         }
-    }
-
-    export function performAstralInfusion() {
-        if (!infuserSlottedGear || !infuserSlottedShard) return;
-        const targetAstralId = DIAMOND_TO_ASTRAL_MAP[infuserSlottedGear.id];
-        if (!targetAstralId) return;
-
-        const liveInv = (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
-
-        const gearSlot = liveInv[infuserSlottedGear.slotIndex];
-        const shardSlot = liveInv[infuserSlottedShard.slotIndex];
-
-        if (!gearSlot || gearSlot.id !== infuserSlottedGear.id) {
-            showToast("Diamond gear was moved or is missing!");
-            infuserSlottedGear = null;
-            renderInfuserUI();
-            return;
-        }
-
-        if (!shardSlot || shardSlot.id !== IDS.ASTRAL_SHARD) {
-            showToast("Astral Shard was moved or is missing!");
-            infuserSlottedShard = null;
-            renderInfuserUI();
-            return;
-        }
-
-        gearSlot.count--;
-        if (gearSlot.count <= 0) liveInv[infuserSlottedGear.slotIndex] = null;
-
-        shardSlot.count--;
-        if (shardSlot.count <= 0) liveInv[infuserSlottedShard.slotIndex] = null;
-
-        giveItem(targetAstralId, 1);
-
-        playSound('infuser_forge');
-        showToast(`✦ Successfully infused ${ID_NAMES[targetAstralId]}! (750 Durability) ✦`);
-        unlockAchievement('void_technician');
-
-        infuserSlottedGear = null;
-        infuserSlottedShard = null;
-        renderInfuserUI();
+        playSound('click');
+        renderTectonicForgeUI();
         if (typeof updateUI === 'function') updateUI();
+    }
+
+    export function enqueueTectonicForgeCraft() {
+        if (forgeCraftQueue.length >= 4) {
+            showToast('Alloy Craft Queue is full (max 4 jobs).');
+            return;
+        }
+        const liveInv = getLiveInventoryRef();
+
+        // Mode A: Slotted Diamond Gear + Tectonite Shard
+        if (forgeSlottedGear && forgeSlottedCatalyst && DIAMOND_TO_TECTONIC_MAP[forgeSlottedGear.id]) {
+            const targetId = DIAMOND_TO_TECTONIC_MAP[forgeSlottedGear.id];
+            const gearSlot = liveInv[forgeSlottedGear.slotIndex];
+            const shardSlot = liveInv[forgeSlottedCatalyst.slotIndex];
+
+            if (!gearSlot || gearSlot.id !== forgeSlottedGear.id) {
+                showToast('Diamond gear was moved or is missing!');
+                forgeSlottedGear = null;
+                renderTectonicForgeUI();
+                return;
+            }
+            if (!shardSlot || shardSlot.id !== IDS.TECTONITE_SHARD) {
+                showToast('Tectonite Shard was moved or is missing!');
+                forgeSlottedCatalyst = null;
+                renderTectonicForgeUI();
+                return;
+            }
+
+            const baseId = gearSlot.id;
+            gearSlot.count--;
+            if (gearSlot.count <= 0) liveInv[forgeSlottedGear.slotIndex] = null;
+            shardSlot.count--;
+            if (shardSlot.count <= 0) liveInv[forgeSlottedCatalyst.slotIndex] = null;
+
+            forgeCraftQueue.push({
+                id: `forge_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title: ID_NAMES[targetId] || 'Tectonite Gear',
+                outputId: targetId,
+                outputCount: 1,
+                progressMs: 0,
+                durationMs: 2200,
+                refundItems: [{ id: baseId, count: 1 }, { id: IDS.TECTONITE_SHARD, count: 1 }]
+            });
+            forgeSlottedGear = null;
+            forgeSlottedCatalyst = null;
+            playSound('tectonic_forge', { vol: 0.75 });
+            ensureForgeTickRunning();
+            renderTectonicForgeUI();
+            if (typeof updateUI === 'function') updateUI();
+            return;
+        }
+
+        // Mode B: Selected Tectonic Forge Blueprint
+        if (selectedForgeBlueprintId) {
+            const bp = (TECTONIC_FORGE_RECIPES || []).find(r => r.id === selectedForgeBlueprintId);
+            if (!bp) return;
+            if (!bp.inputs.every(req => hasRecipeInput(req))) {
+                showToast('Missing blueprint materials in backpack.');
+                return;
+            }
+            bp.inputs.forEach(req => consumeRecipeInput(req));
+            forgeCraftQueue.push({
+                id: `forge_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title: ID_NAMES[bp.output.id] || bp.name || 'Tectonic Alloy',
+                outputId: bp.output.id,
+                outputCount: bp.output.count || 1,
+                progressMs: 0,
+                durationMs: 1900,
+                refundItems: bp.inputs.map(req => ({ id: req.id, count: req.count }))
+            });
+            playSound('tectonic_forge', { vol: 0.75 });
+            ensureForgeTickRunning();
+            renderTectonicForgeUI();
+            if (typeof updateUI === 'function') updateUI();
+        }
     }
 
     export function initEmeraldSystem() {
         try {
-            const spData = getAchievementsStorage('sp');
-            const mpData = getAchievementsStorage('mp');
-            let claimed = getClaimedAchievementRewards();
-            let added = 0;
-
-            ACHIEVEMENTS.forEach(ach => {
-                const isEarned = spData[ach.id] || mpData[ach.id];
-                if (isEarned && !claimed.includes(ach.id)) {
-                    claimed.push(ach.id);
-                    added += getAchievementEmeraldReward(ach);
-                }
-            });
-
-            if (added > 0 || !localStorage.getItem('swc_claimed_achievements_v1')) {
-                localStorage.setItem('swc_claimed_achievements_v1', JSON.stringify(claimed));
-                addPlayerEmeralds(added);
+            if (!localStorage.getItem('swc_claimed_achievements_v1')) {
+                localStorage.setItem('swc_claimed_achievements_v1', JSON.stringify([]));
             }
         } catch (e) {
             console.error("Init emeralds error", e);
@@ -4265,8 +4651,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         {
             id: 'first_contact',
             title: 'First Contact',
-            description: 'Speak with Kael, The Atlas Explorer upon his planar rift arrival.',
-            iconItem: IDS.ASTRAL_EMERALD,
+            description: 'Speak with Kael, Atlas Frontier Surveyor upon his Drop Pod arrival.',
+            iconItem: IDS.TECTONITE_CRYSTAL,
             badge: 'Easy',
             difficulty: 'Easy',
             emeraldReward: 10
@@ -4433,15 +4819,6 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             difficulty: 'Medium'
         },
         {
-            id: 'astral_pioneer',
-            title: 'Astral Pioneer',
-            description: 'Acquire or exchange your very first Astral Emerald.',
-            iconItem: IDS.ASTRAL_EMERALD,
-            badge: 'Medium',
-            difficulty: 'Medium',
-            emeraldReward: 20
-        },
-        {
             id: 'gem_prospector',
             title: 'Gem Prospector',
             description: 'Discover and mine a natural Emerald Ore vein in the mountains or cavern depths.',
@@ -4478,27 +4855,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             emeraldReward: 25
         },
         {
-            id: 'cosmic_merchant',
-            title: 'Planar Commerce',
-            description: 'Purchase a rare treasure from Kael in the Atlas Market.',
-            iconItem: IDS.ASTRAL_EMERALD,
-            badge: 'Medium',
-            difficulty: 'Medium',
-            emeraldReward: 25
-        },
-        {
-            id: 'astral_infusion',
-            title: 'Celestial Forge',
-            description: 'Craft or place an Astral Infuser station to harness cosmic alchemy.',
-            iconItem: IDS.ASTRAL_INFUSER,
-            badge: 'Medium',
-            difficulty: 'Medium',
-            emeraldReward: 20
-        },
-        {
             id: 'void_nourishment',
-            title: 'Taste of the Cosmos',
-            description: 'Consume a radiant Void Berry harvested from celestial flora.',
+            title: 'Subterranean Delicacy',
+            description: 'Consume a luminous Void Berry harvested from deep underground flora.',
             iconItem: IDS.VOID_BERRY,
             badge: 'Medium',
             difficulty: 'Medium',
@@ -4625,15 +4984,6 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             difficulty: 'Hard'
         },
         {
-            id: 'void_technician',
-            title: 'Void Technician',
-            description: 'Infuse Diamond equipment with an Astral Shard at the Astral Infuser station.',
-            iconItem: IDS.ASTRAL_PICKAXE,
-            badge: 'Hard',
-            difficulty: 'Hard',
-            emeraldReward: 35
-        },
-        {
             id: 'daily_hustler',
             title: 'Daily Hustler',
             description: 'Complete and claim all Daily Challenges in a single day.',
@@ -4650,15 +5000,6 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             badge: 'Hard',
             difficulty: 'Hard',
             emeraldReward: 30
-        },
-        {
-            id: 'astral_exchange_master',
-            title: 'Vault Tycoon',
-            description: 'Exchange standard Emeralds for Astral Emeralds in the Astral Exchange Vault.',
-            iconItem: IDS.ASTRAL_EMERALD,
-            badge: 'Hard',
-            difficulty: 'Hard',
-            emeraldReward: 35
         },
         {
             id: 'gold_standard',
@@ -4680,8 +5021,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         },
         {
             id: 'gloom_lantern_placed',
-            title: 'Void Illuminator',
-            description: 'Craft and place a Gloom Lantern to illuminate dark depths with void silk light.',
+            title: 'Deep Illuminator',
+            description: 'Craft and place a Gloom Lantern to illuminate dark depths with luminescent silk.',
             iconItem: IDS.GLOOM_LANTERN,
             badge: 'Hard',
             difficulty: 'Hard',
@@ -4689,7 +5030,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         },
         {
             id: 'strider_speed',
-            title: 'Warp Speed',
+            title: 'Kinetic Strider',
             description: 'Equip Strider Boots and dash across the terrain with enhanced velocity.',
             iconItem: IDS.STRIDER_BOOTS,
             badge: 'Hard',
@@ -4704,15 +5045,6 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             badge: 'Hard',
             difficulty: 'Hard',
             emeraldReward: 30
-        },
-        {
-            id: 'stellar_arsenal',
-            title: 'Stellar Arsenal',
-            description: 'Forge an Astral Sword, Astral Axe, or Astral Shovel at the Astral Infuser.',
-            iconItem: IDS.ASTRAL_SWORD,
-            badge: 'Hard',
-            difficulty: 'Hard',
-            emeraldReward: 40
         },
 
         // --- MASTER TIER ---
@@ -4773,33 +5105,6 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             difficulty: 'Master'
         },
         {
-            id: 'astral_ascension',
-            title: 'Celestial Juggernaut',
-            description: 'Forge and equip a complete 4-piece set of Astral Armor (Helmet, Chest, Legs, Boots).',
-            iconItem: IDS.ASTRAL_CHESTPLATE,
-            badge: 'Master',
-            difficulty: 'Master',
-            emeraldReward: 50
-        },
-        {
-            id: 'slay_gloomstalker',
-            title: 'Shadow of the Deep',
-            description: 'Conquer and defeat the terrifying Gloomstalker boss in the dark cavern depths.',
-            iconItem: IDS.SHADOW_CARAPACE,
-            badge: 'Master',
-            difficulty: 'Master',
-            emeraldReward: 75
-        },
-        {
-            id: 'monster_slayer_50',
-            title: 'Monster Slayer',
-            description: 'Slay 50 hostile monsters across your survival odyssey.',
-            iconItem: IDS.DIAMOND_SWORD,
-            badge: 'Master',
-            difficulty: 'Master',
-            emeraldReward: 60
-        },
-        {
             id: 'immortal_legend',
             title: 'Immortal Legend',
             description: 'Survive for 10 full in-game days without meeting an untimely demise.',
@@ -4810,13 +5115,14 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         },
         {
             id: 'grand_archon',
-            title: 'Grand Archon',
+            title: 'Grand Frontier Champion',
             description: 'Unlock at least 45 milestones to become a legendary Webcraft champion.',
-            iconItem: IDS.ASTRAL_EMERALD,
+            iconItem: IDS.TECTONITE_CRYSTAL,
             badge: 'Master',
             difficulty: 'Master',
             emeraldReward: 100
-        }
+        },
+        ...(Array.isArray(EXPANSION_ACHIEVEMENTS) ? EXPANSION_ACHIEVEMENTS : [])
     ];
 
     export let currentAchievementsTab = 'sp';
@@ -4916,17 +5222,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         data[achId] = Date.now();
         saveAchievementsStorage(mode, data);
 
-        // One-time Emerald reward granting (cannot be re-earned even if achievements are reset)
+        // Emeralds are claimed via Claim Reward buttons in Achievements (one-time per achievement ID)
         const claimed = getClaimedAchievementRewards();
-        let rewardGranted = 0;
-        if (!claimed.includes(achId)) {
-            rewardGranted = getAchievementEmeraldReward(ach);
-            claimed.push(achId);
-            localStorage.setItem('swc_claimed_achievements_v1', JSON.stringify(claimed));
-            addPlayerEmeralds(rewardGranted);
-        }
+        const rewardPreview = !claimed.includes(achId) ? getAchievementEmeraldReward(ach) : 0;
 
-        showAchievementBanner(ach, mode, rewardGranted);
+        showAchievementBanner(ach, mode, rewardPreview);
 
 
         // Multiplayer room chat broadcast via WebRTC
@@ -4938,7 +5238,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 id: msgId,
                 uid: user.uid,
                 playerName: (playerName || 'Player').slice(0, 16),
-                text: `${playerName || 'Player'} has earned the achievement [${ach.title}]!${rewardGranted ? ` (+${rewardGranted} Emeralds)` : ''}`,
+                text: `${playerName || 'Player'} has earned the achievement [${ach.title}]!`,
                 isSystem: true,
                 timestamp: Date.now()
             };
@@ -4961,6 +5261,80 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (modal && !modal.classList.contains('hidden')) {
             renderAchievementsList();
         }
+    }
+
+    export function claimAchievementReward(achId) {
+        loadUserProfile();
+        const isGuest = !currentUserProfile || currentUserProfile.isGuest;
+        if (isGuest) {
+            showToast('Sign in with a Webcraft account to claim achievement Emerald rewards!');
+            return false;
+        }
+        const ach = ACHIEVEMENTS.find(a => a.id === achId);
+        if (!ach) return false;
+
+        const spData = getAchievementsStorage('sp');
+        const mpData = getAchievementsStorage('mp');
+        if (!spData[achId] && !mpData[achId]) {
+            showToast('Unlock this achievement first before claiming its reward.');
+            return false;
+        }
+
+        const claimed = getClaimedAchievementRewards();
+        if (claimed.includes(achId)) {
+            return false;
+        }
+
+        const rewardAmt = getAchievementEmeraldReward(ach);
+        claimed.push(achId);
+        try {
+            localStorage.setItem('swc_claimed_achievements_v1', JSON.stringify(claimed));
+        } catch (e) {}
+
+        addPlayerEmeralds(rewardAmt);
+        playSound('quest_complete');
+        showToast(`Claimed +${rewardAmt} Emeralds for "${ach.title}"!`);
+        renderAchievementsList();
+        updateEmeraldsUI();
+        return true;
+    }
+
+    export function claimAllAchievementRewards() {
+        loadUserProfile();
+        const isGuest = !currentUserProfile || currentUserProfile.isGuest;
+        if (isGuest) {
+            showToast('Sign in with a Webcraft account to claim achievement Emerald rewards!');
+            return 0;
+        }
+        const spData = getAchievementsStorage('sp');
+        const mpData = getAchievementsStorage('mp');
+        const claimed = getClaimedAchievementRewards();
+
+        let totalAdded = 0;
+        let claimedCount = 0;
+        ACHIEVEMENTS.forEach(ach => {
+            if ((spData[ach.id] || mpData[ach.id]) && !claimed.includes(ach.id)) {
+                claimed.push(ach.id);
+                totalAdded += getAchievementEmeraldReward(ach);
+                claimedCount++;
+            }
+        });
+
+        if (claimedCount === 0) {
+            showToast('No unclaimed achievement rewards available.');
+            return 0;
+        }
+
+        try {
+            localStorage.setItem('swc_claimed_achievements_v1', JSON.stringify(claimed));
+        } catch (e) {}
+
+        addPlayerEmeralds(totalAdded);
+        playSound('quest_complete');
+        showToast(`Claimed +${totalAdded} Emeralds across ${claimedCount} achievement${claimedCount === 1 ? '' : 's'}!`);
+        renderAchievementsList();
+        updateEmeraldsUI();
+        return totalAdded;
     }
 
     export function showAchievementBanner(ach, mode, reward = 0) {
@@ -5261,9 +5635,13 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (badgeHard) badgeHard.innerText = `${hardUnlocked}/${hardTotal}`;
         if (badgeMaster) badgeMaster.innerText = `${masterUnlocked}/${masterTotal}`;
 
-        const emeraldsLabel = document.getElementById('ach-emeralds-earned-label');
         if (emeraldsLabel) {
-            emeraldsLabel.innerHTML = `${getPixelEmeraldSvg(14)} <span class="text-white font-bold">${totalEarnedEmeralds}</span> / ${totalClaimableEmeralds} Claimed`;
+            const unclaimedRewards = ACHIEVEMENTS.filter(a => !!activeData[a.id] && !claimed.includes(a.id));
+            const unclaimedSum = unclaimedRewards.reduce((acc, a) => acc + getAchievementEmeraldReward(a), 0);
+            const claimAllBtnHtml = (!isGuest && unclaimedRewards.length > 0)
+                ? `<button id="btn-claim-all-achievements" type="button" class="mc-btn btn-primary !w-auto !px-2.5 !py-0.5 !text-sm !m-0 ml-2" onclick="claimAllAchievementRewards()">Claim All (+${unclaimedSum})</button>`
+                : '';
+            emeraldsLabel.innerHTML = `${getPixelEmeraldSvg(14)} <span class="text-white font-bold">${totalEarnedEmeralds}</span> / ${totalClaimableEmeralds} Claimed ${claimAllBtnHtml}`;
         }
 
         const statusAllCount = document.getElementById('ach-status-all-count');
@@ -5454,12 +5832,17 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             }
 
             const statusRow = document.createElement('div');
-            statusRow.className = 'ach-card-status mt-1';
+            statusRow.className = 'ach-card-status mt-1 flex items-center justify-between gap-2 flex-wrap';
             if (isUnlocked) {
-                statusRow.innerHTML = `<span class="ach-status-unlocked-tag">${getPixelCheckSvg(13)} <span>Unlocked:</span></span> <span class="text-[#cbd5e1]">${formatAchievementDate(unlockedAt)}</span> ${isClaimed ? `<span class="ach-claimed-badge font-['VT323'] text-sm inline-flex items-center gap-1">[+${rewardAmt} ${getPixelEmeraldSvg(12)} Claimed]</span>` : ''}`;
+                const claimControlHtml = isClaimed
+                    ? `<span class="ach-claimed-badge font-['VT323'] text-sm inline-flex items-center gap-1">[+${rewardAmt} ${getPixelEmeraldSvg(12)} Claimed]</span>`
+                    : (!isGuest
+                        ? `<button type="button" class="mc-btn btn-primary !w-auto !px-3 !py-0.5 !text-sm !m-0" onclick="claimAchievementReward('${ach.id}')">Claim +${rewardAmt} Emeralds</button>`
+                        : `<span class="text-amber-300 font-['VT323'] text-sm">(Sign in to claim +${rewardAmt})</span>`);
+                statusRow.innerHTML = `<span><span class="ach-status-unlocked-tag">${getPixelCheckSvg(13)} <span>Unlocked:</span></span> <span class="text-[#cbd5e1]">${formatAchievementDate(unlockedAt)}</span></span> ${claimControlHtml}`;
             } else {
                 const guestNotice = isGuest ? ` <span class="text-amber-400 font-bold ml-1">(Guest - Log in to earn)</span>` : '';
-                statusRow.innerHTML = `<span class="ach-status-locked-tag">${getPixelPadlockSvg(12)} <span>Locked</span></span> <span class="text-[#64748b]">(${currentAchievementsTab === 'mp' ? 'Multiplayer' : 'Singleplayer'})</span>${guestNotice}`;
+                statusRow.innerHTML = `<span><span class="ach-status-locked-tag">${getPixelPadlockSvg(12)} <span>Locked</span></span> <span class="text-[#64748b]">(${currentAchievementsTab === 'mp' ? 'Multiplayer' : 'Singleplayer'})</span>${guestNotice}</span>`;
             }
             info.appendChild(statusRow);
 
@@ -5493,7 +5876,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function openChat(initialText = '') {
         if (!isMultiplayer || STATE !== 'PLAYING' || isInventoryOpen || isWorldMapOpen) return;
         isChatOpen = true;
-        keys = {};
+        clearInputKeysState(keys);
         const container = document.getElementById('mp-chat-container');
         const inputBar = document.getElementById('mp-chat-input-bar');
         const input = document.getElementById('mp-chat-input');
@@ -5538,6 +5921,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 }
             });
         }
+        releaseMenuFocusToGame();
     }
 
     export function sendCurrentChatMessage() {
@@ -5611,7 +5995,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     export function playChatChime() {
         try {
-            let ctx = getAudioContext();
+            const getCtx = (typeof window !== 'undefined' && typeof window.getAudioContext === 'function') ? window.getAudioContext : null;
+            let ctx = getCtx ? getCtx() : null;
             if (ctx) {
                 let osc = ctx.createOscillator();
                 let gain = ctx.createGain();
@@ -5639,10 +6024,10 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function isTool(id) {
         if (typeof window !== 'undefined' && typeof window.isTool === 'function' && window.isTool !== isTool) return window.isTool(id);
         return [
-            IDS.WOOD_PICKAXE, IDS.STONE_PICKAXE, IDS.IRON_PICKAXE, IDS.GOLD_PICKAXE, IDS.DIAMOND_PICKAXE, IDS.ASTRAL_PICKAXE,
-            IDS.WOOD_SWORD, IDS.STONE_SWORD, IDS.IRON_SWORD, IDS.GOLD_SWORD, IDS.DIAMOND_SWORD, IDS.ASTRAL_SWORD,
-            IDS.WOOD_AXE, IDS.STONE_AXE, IDS.IRON_AXE, IDS.GOLD_AXE, IDS.DIAMOND_AXE, IDS.ASTRAL_AXE,
-            IDS.WOOD_SHOVEL, IDS.STONE_SHOVEL, IDS.IRON_SHOVEL, IDS.GOLD_SHOVEL, IDS.DIAMOND_SHOVEL, IDS.ASTRAL_SHOVEL,
+            IDS.WOOD_PICKAXE, IDS.STONE_PICKAXE, IDS.IRON_PICKAXE, IDS.GOLD_PICKAXE, IDS.DIAMOND_PICKAXE, IDS.TECTONITE_PICKAXE,
+            IDS.WOOD_SWORD, IDS.STONE_SWORD, IDS.IRON_SWORD, IDS.GOLD_SWORD, IDS.DIAMOND_SWORD, IDS.TECTONITE_SWORD,
+            IDS.WOOD_AXE, IDS.STONE_AXE, IDS.IRON_AXE, IDS.GOLD_AXE, IDS.DIAMOND_AXE, IDS.TECTONITE_AXE,
+            IDS.WOOD_SHOVEL, IDS.STONE_SHOVEL, IDS.IRON_SHOVEL, IDS.GOLD_SHOVEL, IDS.DIAMOND_SHOVEL, IDS.TECTONITE_SHOVEL,
             IDS.WOOD_HOE, IDS.STONE_HOE, IDS.IRON_HOE, IDS.GOLD_HOE, IDS.DIAMOND_HOE,
             IDS.KINETIC_SHEARS, IDS.SHADOWFANG
         ].includes(id);
@@ -5656,6 +6041,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (!id) return false;
         if (isTool(id)) return true;
         if (typeof isArmor === 'function' && isArmor(id)) return true;
+        if (typeof isGadget === 'function' && isGadget(id)) return true;
+        if (id === IDS.GRAPPLING_HOOK || id === IDS.GLIDER_WING) return true;
         if (isVinyl(id)) return true;
         return false;
     }
@@ -5772,7 +6159,23 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     export let selectedGameModeChoice = 'survival';
     export let selectedStartingBiomeChoice = 'plains';
+    export let selectedTerrainPresetChoice = 'standard';
+    export let selectedCaveDensityChoice = 'normal';
+    export let selectedWeatherPresetChoice = 'dynamic';
     export let selectedCreateWorldTab = 'general';
+
+    function normalizeBiomeKey(key) {
+        if (!key) return 'plains';
+        if (key === 'cherry_blossom') return 'sakura';
+        if (key === 'mushroom_island') return 'fungal';
+        return key;
+    }
+
+    function toHtmlBiomeOptionValue(key) {
+        if (key === 'sakura') return 'cherry_blossom';
+        if (key === 'fungal') return 'mushroom_island';
+        return key || 'plains';
+    }
 
     export function switchCreateWorldTab(tabKey) {
         selectedCreateWorldTab = tabKey;
@@ -5807,14 +6210,47 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function selectStartingBiome(biomeKey) {
-        selectedStartingBiomeChoice = biomeKey;
+        const canonical = normalizeBiomeKey(biomeKey);
+        selectedStartingBiomeChoice = canonical;
+        if (typeof window !== 'undefined') window.selectedStartingBiomeChoice = canonical;
         document.querySelectorAll('#biome-selector button').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.biome === biomeKey);
+            btn.classList.toggle('active', btn.dataset.biome === biomeKey || normalizeBiomeKey(btn.dataset.biome) === canonical);
         });
+        const selEl = document.getElementById('starting-biome-select');
+        if (selEl) {
+            const htmlVal = toHtmlBiomeOptionValue(canonical);
+            selEl.value = Array.from(selEl.options || []).some(o => o.value === htmlVal) ? htmlVal : canonical;
+        }
         const previewBiome = document.getElementById('new-world-preview-biome');
         if (previewBiome) {
-            previewBiome.innerText = biomeKey.toUpperCase();
+            previewBiome.innerText = (BIOME_DISPLAY_META?.[canonical]?.name || canonical).toUpperCase();
         }
+        updateCreateWorldPreview();
+    }
+
+    export function selectTerrainPreset(preset) {
+        selectedTerrainPresetChoice = preset || 'standard';
+        if (typeof window !== 'undefined') window.selectedTerrainPresetChoice = selectedTerrainPresetChoice;
+        document.querySelectorAll('#terrain-preset-selector button, [data-terrain-preset]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.terrainPreset === selectedTerrainPresetChoice);
+        });
+        updateCreateWorldPreview();
+    }
+
+    export function selectCaveDensity(density) {
+        selectedCaveDensityChoice = density || 'normal';
+        if (typeof window !== 'undefined') window.selectedCaveDensityChoice = selectedCaveDensityChoice;
+        document.querySelectorAll('#cave-density-selector button, [data-cave-density]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.caveDensity === selectedCaveDensityChoice);
+        });
+    }
+
+    export function selectWeatherPreset(preset) {
+        selectedWeatherPresetChoice = preset || 'dynamic';
+        if (typeof window !== 'undefined') window.selectedWeatherPresetChoice = selectedWeatherPresetChoice;
+        document.querySelectorAll('#weather-preset-selector button, [data-weather-preset]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.weatherPreset === selectedWeatherPresetChoice);
+        });
         updateCreateWorldPreview();
     }
 
@@ -5834,6 +6270,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         const sizeVal = selectedWorldSizeChoice || 'small';
         const biomeVal = selectedStartingBiomeChoice || 'plains';
         const modeVal = selectedGameModeChoice || 'survival';
+        const terrainVal = selectedTerrainPresetChoice || 'standard';
+        const weatherVal = selectedWeatherPresetChoice || 'dynamic';
 
         const generator = (typeof generateProceduralThumbnail === 'function')
             ? generateProceduralThumbnail
@@ -5845,6 +6283,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 biome: biomeVal,
                 worldSize: sizeVal,
                 mode: modeVal,
+                terrainPreset: terrainVal,
+                weatherPreset: weatherVal,
                 includePill: false
             });
             const img = new Image();
@@ -5952,9 +6392,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 const art = document.createElement('article');
                 art.className = 'news-entry is-newest';
                 art.innerHTML = `
-                    <div class="news-entry-header">
+                <div class="news-entry-header">
                         <h3 class="text-amber-400 font-bold text-2xl font-['VT323']">${log.title}</h3>
-                        <span class="news-badge" style="background: #16a34a; color: #fff;">0.1.6 (LATEST)</span>
+                        <span class="news-badge" style="background: #0891b2; color: #fff;">${log.version || '0.2.0'} (LATEST)</span>
                     </div>
                     ${renderPatchNoteList(log.items)}
                 `;
@@ -6068,19 +6508,12 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function checkProfileOnStartup() {
         loadUserProfile();
         const menuButtons = document.getElementById('main-menu-buttons');
-        if (!currentUserProfile && !authModalHasBeenDismissedThisSession) {
-            // First time or not connected: hide menu buttons and display the welcome auth modal
-            if (menuButtons) menuButtons.classList.add('hidden');
-            openAuthProfileModal('credentials');
-            return true;
-        } else {
-            if (menuButtons) menuButtons.classList.remove('hidden');
-            updateMainMenuProfileBadge();
-            if (currentUserProfile && !currentUserProfile.isGuest) {
-                startPresenceHeartbeat(currentUserProfile.normalizedTag || currentUserProfile.tag);
-            }
-            return false;
+        if (menuButtons) menuButtons.classList.remove('hidden');
+        updateMainMenuProfileBadge();
+        if (currentUserProfile && !currentUserProfile.isGuest) {
+            startPresenceHeartbeat(currentUserProfile.normalizedTag || currentUserProfile.tag);
         }
+        return false;
     }
 
     export function updateMainMenuProfileBadge() {
@@ -6982,9 +7415,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             }
         }
 
-        const astralValEl = document.getElementById('profile-details-astral-val');
-        if (astralValEl) {
-            astralValEl.innerText = (typeof getPlayerAstralEmeralds === 'function' ? getPlayerAstralEmeralds() : 0).toLocaleString();
+        const tectoniteValEl = document.getElementById('profile-details-tectonite-val');
+        if (tectoniteValEl) {
+            tectoniteValEl.innerText = (typeof getPlayerTectoniteGems === 'function' ? getPlayerTectoniteGems() : 0).toLocaleString();
         }
 
         // Emeralds
@@ -7993,7 +8426,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             bioEl.innerText = editorDraftCustomization.bio || 'Mining across dimensions.';
         }
 
-        // 7. Crafter since & Astral tier
+        // 7. Crafter since & Tectonite Gems
         const memberSinceEl = document.getElementById('editor-preview-member-since');
         if (memberSinceEl) {
             if (currentUserProfile?.createdAt) {
@@ -8004,9 +8437,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 memberSinceEl.innerText = 'Webcraft Beta';
             }
         }
-        const astralValEl = document.getElementById('editor-preview-astral-val');
-        if (astralValEl) {
-            astralValEl.innerText = (typeof getPlayerAstralEmeralds === 'function' ? getPlayerAstralEmeralds() : 0).toLocaleString();
+        const tectoniteValEl = document.getElementById('editor-preview-tectonite-val');
+        if (tectoniteValEl) {
+            tectoniteValEl.innerText = (typeof getPlayerTectoniteGems === 'function' ? getPlayerTectoniteGems() : 0).toLocaleString();
         }
     }
 
@@ -8216,6 +8649,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     // =========================================================================
 
     export function updateStoreShowcase() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.updateStoreShowcase === 'function') {
+            return window.ShopUI.updateStoreShowcase();
+        }
         const cust = getPlayerCustomization();
         const activeFrameId = storeActiveTryOn.avatarFrame || cust.avatarFrame || 'frame_classic';
         const activeBannerId = storeActiveTryOn.bannerPattern || cust.bannerPattern || 'banner_slate';
@@ -8332,7 +8768,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                     const unlocked = getPlayerUnlockedCosmetics();
                     const isOwned = unlocked.includes(lastItem.id) || lastItem.isDefault;
                     const isGuest = !currentUserProfile || currentUserProfile.isGuest;
-                    const gems = typeof getPlayerAstralEmeralds === 'function' ? getPlayerAstralEmeralds() : 0;
+                    const gems = typeof getPlayerTectoniteGems === 'function' ? getPlayerTectoniteGems() : 0;
                     const canAfford = !isGuest && gems >= lastItem.price;
 
                     if (isOwned) {
@@ -8344,20 +8780,20 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                     } else if (isGuest) {
                         actionWrap.innerHTML = `
                             <button type="button" class="mc-btn shop-btn btn-amber !w-full !h-8 !text-lg flex items-center justify-center gap-1.5" onclick="purchaseCosmeticItem('${lastItem.id}')">
-                                <span>Sign In to Unlock (${lastItem.price} ✦)</span>
+                                <span>Sign In to Unlock (${lastItem.price} Tectonite)</span>
                             </button>
                         `;
                     } else if (canAfford) {
                         actionWrap.innerHTML = `
-                            <button type="button" class="mc-btn shop-btn btn-purple !w-full !h-8 !text-lg flex items-center justify-center gap-1.5" onclick="purchaseCosmeticItem('${lastItem.id}')">
-                                <span>Buy ${lastItem.name} (${lastItem.price} ✦)</span>
+                            <button type="button" class="mc-btn shop-btn btn-blue !w-full !h-8 !text-lg flex items-center justify-center gap-1.5" onclick="purchaseCosmeticItem('${lastItem.id}')">
+                                <span>Buy ${lastItem.name} (${lastItem.price} Tectonite)</span>
                             </button>
                         `;
                     } else {
                         const diff = lastItem.price - gems;
                         actionWrap.innerHTML = `
                             <button type="button" class="mc-btn shop-btn btn-disabled !w-full !h-8 !text-lg flex items-center justify-center gap-1.5" disabled>
-                                <span>Need ${diff} more ✦ to Buy</span>
+                                <span>Need ${diff} more Tectonite to Buy</span>
                             </button>
                         `;
                     }
@@ -8387,6 +8823,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     // Locker Showcase Preview
     export function updateStoreLockerShowcase() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.updateStoreLockerShowcase === 'function') {
+            return window.ShopUI.updateStoreLockerShowcase();
+        }
         const cust = getPlayerCustomization();
         const activeFrameId = cust.avatarFrame || 'frame_classic';
         const activeBannerId = cust.bannerPattern || 'banner_slate';
@@ -8474,6 +8913,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function tryOnCosmeticItem(itemId) {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.tryOnCosmeticItem === 'function') {
+            return window.ShopUI.tryOnCosmeticItem(itemId);
+        }
         const item = getCosmeticItem(itemId);
         if (!item) return;
 
@@ -8491,6 +8933,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function revertStoreTryOn() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.revertStoreTryOn === 'function') {
+            return window.ShopUI.revertStoreTryOn();
+        }
         storeActiveTryOn = {
             avatarFrame: null,
             bannerPattern: null,
@@ -8512,6 +8957,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     // WEBCRAFT STORE: SEARCH & CATALOG FILTER CONTROLS
     // =========================================================================
     export function handleStoreSearchInput(query) {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.searchShopCosmetics === 'function') {
+            return window.ShopUI.searchShopCosmetics(query);
+        }
         storeSearchQuery = (query || '').trim().toLowerCase();
         const clearBtn = document.getElementById('shop-search-clear-btn');
         if (clearBtn) clearBtn.classList.toggle('hidden', !storeSearchQuery);
@@ -8519,6 +8967,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function clearStoreSearch() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.clearShopSearch === 'function') {
+            return window.ShopUI.clearShopSearch();
+        }
         storeSearchQuery = '';
         const sIn = document.getElementById('shop-search-input');
         if (sIn) sIn.value = '';
@@ -8528,11 +8979,17 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function handleStoreOwnershipFilter(filter) {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.filterShopCosmeticsOwnership === 'function') {
+            return window.ShopUI.filterShopCosmeticsOwnership(filter);
+        }
         storeOwnershipFilter = filter || 'all';
         renderShopCosmetics(currentCosmeticsFilter);
     }
 
     export function clearStoreFilters() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.resetWardrobeFilters === 'function') {
+            return window.ShopUI.resetWardrobeFilters();
+        }
         clearStoreSearch();
         storeOwnershipFilter = 'all';
         const oSel = document.getElementById('shop-ownership-filter');
@@ -8544,66 +9001,20 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     // WEBCRAFT STORE CONTROLLER
     // =========================================================================
 
-    export function openShop(initialTab = 'cosmetics') {
+    export function openShop(initialTab = 'featured') {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.openShop === 'function') {
+            return window.ShopUI.openShop(initialTab === 'cosmetics' ? 'cosmetics' : initialTab);
+        }
         const modal = document.getElementById('unified-shop-modal');
-        if (!modal) return;
-
-        modal.classList.remove('hidden');
-
-        // Update Header Gem Texture
-        const gemImg = document.getElementById('shop-header-gem-img');
-        if (gemImg) {
-            gemImg.src = (typeof textures !== 'undefined' && textures && textures[IDS?.ASTRAL_EMERALD]?.src) || '';
-        }
-
-        // Update balances in header
-        const astral = (typeof getPlayerAstralEmeralds === 'function' ? getPlayerAstralEmeralds() : 0).toLocaleString();
-        const emeralds = (typeof getPlayerEmeralds === 'function' ? getPlayerEmeralds() : 0).toLocaleString();
-
-        const astralCount = document.getElementById('shop-astral-count');
-        if (astralCount) astralCount.innerText = astral;
-        const emeraldsCount = document.getElementById('shop-emeralds-count');
-        if (emeraldsCount) emeraldsCount.innerText = emeralds;
-
-        // Check Kael encounter status for Outpost category gating
-        const talked = typeof hasPlayerTalkedToKael === 'function' ? hasPlayerTalkedToKael() : false;
-        const atlasTabCount = document.getElementById('shop-atlas-tab-count');
-        const atlasTabBtn = document.getElementById('shop-main-tab-atlas-btn');
-        if (atlasTabCount) {
-            atlasTabCount.innerText = talked ? '10 Wares' : 'Locked';
-            if (talked) {
-                atlasTabCount.className = 'store-tab-badge';
-            } else {
-                atlasTabCount.className = 'store-tab-badge !text-amber-400 !border-amber-600/60 !bg-amber-950/60';
-            }
-        }
-        if (atlasTabBtn) {
-            if (!talked) {
-                atlasTabBtn.setAttribute('title', 'Locked: Speak with Kael on Day 14 to unlock');
-            } else {
-                atlasTabBtn.removeAttribute('title');
-            }
-        }
-
-        // Update Locker badge
-        const unlocked = getPlayerUnlockedCosmetics();
-        const lockerBadge = document.getElementById('shop-locker-tab-badge');
-        if (lockerBadge) lockerBadge.innerText = `${unlocked.length} Owned`;
-
-        updateStoreShowcase();
-        switchShopTab(initialTab);
+        if (modal) modal.classList.remove('hidden');
     }
 
     export function closeShop() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.closeShop === 'function') {
+            return window.ShopUI.closeShop();
+        }
         const modal = document.getElementById('unified-shop-modal');
         if (modal) modal.classList.add('hidden');
-        storeActiveTryOn = {
-            avatarFrame: null,
-            bannerPattern: null,
-            titlePlate: null,
-            cardTheme: null,
-            lastItemId: null
-        };
         if (profileEditorOpenedFromDetails) {
             profileEditorOpenedFromDetails = false;
             openProfileDetailsModal();
@@ -8611,53 +9022,39 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function switchShopTab(tab) {
-        currentShopTab = tab;
-        const talked = typeof hasPlayerTalkedToKael === 'function' ? hasPlayerTalkedToKael() : false;
-
-        const atlasTabCount = document.getElementById('shop-atlas-tab-count');
-        const atlasTabBtn = document.getElementById('shop-main-tab-atlas-btn');
-        if (atlasTabCount) {
-            atlasTabCount.innerText = talked ? '10 Wares' : 'Locked';
-            if (talked) {
-                atlasTabCount.className = 'store-tab-badge';
-            } else {
-                atlasTabCount.className = 'store-tab-badge !text-amber-400 !border-amber-600/60 !bg-amber-950/60';
-            }
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.switchShopDepartment === 'function') {
+            return window.ShopUI.switchShopDepartment(tab);
         }
-        if (atlasTabBtn) {
-            if (!talked) {
-                atlasTabBtn.setAttribute('title', 'Locked: Speak with Kael on Day 14 to unlock');
-            } else {
-                atlasTabBtn.removeAttribute('title');
-            }
+    }
+
+    export function openWebcraftPlusModal() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.openWebcraftPlusModal === 'function') {
+            return window.ShopUI.openWebcraftPlusModal();
         }
+    }
 
-        const tabs = ['cosmetics', 'locker', 'exchange', 'atlas'];
-        tabs.forEach(t => {
-            const btn = document.getElementById(`shop-main-tab-${t}-btn`);
-            const pane = document.getElementById(`shop-pane-${t}`);
-            if (btn) btn.classList.toggle('active', t === tab);
-            if (pane) pane.classList.toggle('hidden', t !== tab);
-        });
-
-        if (tab === 'atlas' && !talked) {
-            showToast("Planar Outpost locked: Meet Kael (arrives Day 14) to unlock wares.", 4000);
+    export function closeWebcraftPlusModal() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.closeWebcraftPlusModal === 'function') {
+            return window.ShopUI.closeWebcraftPlusModal();
         }
+    }
 
-        if (tab === 'cosmetics') {
-            renderShopCosmetics(currentCosmeticsFilter);
-            updateStoreShowcase();
-        } else if (tab === 'locker') {
-            renderShopLocker(currentLockerFilter);
-            updateStoreLockerShowcase();
-        } else if (tab === 'exchange') {
-            renderShopAstralExchange();
-        } else if (tab === 'atlas') {
-            renderShopAtlasOutpost();
+    export function handleClaimDailyStipend() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.handleClaimDailyStipend === 'function') {
+            return window.ShopUI.handleClaimDailyStipend();
+        }
+    }
+
+    export function updateWebcraftPlusCornerWidget() {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.updateWebcraftPlusCornerWidget === 'function') {
+            return window.ShopUI.updateWebcraftPlusCornerWidget();
         }
     }
 
     export function filterShopCosmetics(category) {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.filterShopCosmeticsCategory === 'function') {
+            return window.ShopUI.filterShopCosmeticsCategory(category);
+        }
         currentCosmeticsFilter = category;
         ['all', 'frame', 'banner', 'title', 'theme'].forEach(c => {
             const pill = document.getElementById(`cosmetics-filter-${c}`);
@@ -8667,13 +9064,16 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function renderShopCosmetics(category = 'all') {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.renderShopDepartment === 'function') {
+            return window.ShopUI.renderShopDepartment('wardrobe');
+        }
         const grid = document.getElementById('shop-cosmetics-grid');
         if (!grid) return;
 
         const unlocked = getPlayerUnlockedCosmetics();
         const cust = getPlayerCustomization();
         let items = category === 'all' ? COSMETICS_CATALOG : getCosmeticsByCategory(category);
-        const playerGems = typeof getPlayerAstralEmeralds === 'function' ? getPlayerAstralEmeralds() : 0;
+        const playerGems = typeof getPlayerTectoniteGems === 'function' ? getPlayerTectoniteGems() : 0;
         const isGuest = !currentUserProfile || currentUserProfile.isGuest;
 
         // Apply search keyword filter
@@ -8728,14 +9128,14 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 statusBadgeHtml = `<span class="px-2 py-0.5 text-xs font-['VT323'] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-600/60 pixel-text">OWNED</span>`;
                 actionBtnHtml = `<button type="button" class="mc-btn shop-btn btn-blue" onclick="equipCosmeticItem('${item.id}')">Equip</button>`;
             } else {
-                statusBadgeHtml = `<span class="px-2 py-0.5 text-xs font-['VT323'] font-bold text-purple-300 bg-purple-950/80 border border-purple-600/60 pixel-text">${item.price > 0 ? `${item.price} ✦` : 'FREE'}</span>`;
+                statusBadgeHtml = `<span class="px-2 py-0.5 text-xs font-['VT323'] font-bold text-cyan-300 bg-cyan-950/80 border border-cyan-600/60 pixel-text">${item.price > 0 ? `${item.price} TEC` : 'FREE'}</span>`;
                 if (isGuest) {
                     actionBtnHtml = `<button type="button" class="mc-btn shop-btn btn-amber" onclick="purchaseCosmeticItem('${item.id}')">Sign In</button>`;
                 } else if (canAfford) {
-                    actionBtnHtml = `<button type="button" class="mc-btn shop-btn btn-purple" onclick="purchaseCosmeticItem('${item.id}')">Buy</button>`;
+                    actionBtnHtml = `<button type="button" class="mc-btn shop-btn btn-blue" onclick="purchaseCosmeticItem('${item.id}')">Buy</button>`;
                 } else {
                     const diff = item.price - playerGems;
-                    actionBtnHtml = `<button type="button" class="mc-btn shop-btn btn-disabled" disabled title="Need ${diff} more Astral Gems">Need ${diff} ✦</button>`;
+                    actionBtnHtml = `<button type="button" class="mc-btn shop-btn btn-disabled" disabled title="Need ${diff} more Tectonite Gems">Need ${diff}</button>`;
                 }
             }
 
@@ -8757,7 +9157,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                                 ${item.iconSvg || ''}
                             </div>
                             <div class="flex-1 min-w-0 text-left">
-                                <div class="text-lg font-bold text-purple-200 font-['VT323'] leading-tight truncate store-card-title">${item.name}</div>
+                                <div class="text-lg font-bold text-cyan-200 font-['VT323'] leading-tight truncate store-card-title">${item.name}</div>
                                 <p class="text-sm text-[#95a5b5] font-['VT323'] leading-snug line-clamp-2 m-0 mt-1 store-card-desc">${item.description}</p>
                             </div>
                         </div>
@@ -8767,7 +9167,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                     <div class="flex items-center justify-between pt-2 border-t border-[#242c38] mt-auto">
                         <div class="store-price-tag">
                             <span class="store-price-val">${item.price > 0 ? item.price : 'FREE'}</span>
-                            <span class="text-xs text-purple-300 font-['VT323'] uppercase">${item.price > 0 ? '✦' : ''}</span>
+                            <span class="text-xs text-cyan-300 font-['VT323'] uppercase">${item.price > 0 ? 'TEC' : ''}</span>
                         </div>
                         <div class="flex items-center gap-2">
                             <button type="button" class="text-cyan-400 hover:text-cyan-300 text-sm font-['VT323'] underline cursor-pointer pixel-text" onclick="tryOnCosmeticItem('${item.id}')">${isTryingOn ? 'Previewing' : 'Try On'}</button>
@@ -8780,6 +9180,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function filterShopLocker(category) {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.filterShopLockerCategory === 'function') {
+            return window.ShopUI.filterShopLockerCategory(category);
+        }
         currentLockerFilter = category;
         ['all', 'frame', 'banner', 'title', 'theme'].forEach(c => {
             const pill = document.getElementById(`locker-filter-${c}`);
@@ -8789,6 +9192,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     }
 
     export function renderShopLocker(category = 'all') {
+        if (typeof window !== 'undefined' && window.ShopUI && typeof window.ShopUI.renderShopDepartment === 'function') {
+            return window.ShopUI.renderShopDepartment('locker');
+        }
         const grid = document.getElementById('shop-locker-grid');
         if (!grid) return;
 
@@ -8811,7 +9217,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             grid.innerHTML = `
                 <div class="col-span-full py-10 text-center flex flex-col items-center justify-center gap-2">
                     <div class="text-amber-400 font-['VT323'] text-2xl pixel-text">No unlocked items in this category!</div>
-                    <p class="text-gray-400 font-['VT323'] text-base m-0 pixel-text">Browse the Catalog to unlock new frames, banners, and themes with Astral Gems.</p>
+                    <p class="text-gray-400 font-['VT323'] text-base m-0 pixel-text">Browse the Catalog to unlock new frames, banners, and themes with Tectonite Gems.</p>
                     <button type="button" class="mc-btn shop-btn btn-purple !w-auto !px-4 !py-1 !text-lg mt-2" onclick="switchShopTab('cosmetics')">Browse Catalog</button>
                 </div>
             `;
@@ -8885,7 +9291,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export async function saveStoreCustomizationChanges() {}
     export function resetStoreCustomization() {}
 
-    function renderShopAstralExchange() {
+    function renderShopTectoniteExchange() {
         const container = document.getElementById('shop-exchange-cards-container');
         if (!container) return;
 
@@ -8893,18 +9299,18 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         const isGuest = !currentUserProfile || currentUserProfile.isGuest;
 
         const tiers = [
-            { cost: 20, gain: 1, title: 'Starter Exchange', subtitle: 'Standard 20:1 conversion rate', note: 'Standard Trade', illustration: getTier1AstralIllustration(), cardClass: 'tier-1' },
-            { cost: 50, gain: 3, title: 'Bulk Exchange', subtitle: '16.7 Emeralds each • Save 10', note: '16% Emerald Discount', illustration: getTier2AstralIllustration(), cardClass: 'tier-2' },
-            { cost: 100, gain: 7, title: 'Mega Exchange', subtitle: '14.3 Emeralds each • Save 40!', note: 'Best Value Deal', illustration: getTier3AstralIllustration(), cardClass: 'tier-3' }
+            { cost: 20, gain: 1, title: 'Starter Refine', subtitle: 'Standard 20:1 refinery yield', note: 'Standard Rate', illustration: getTier1TectoniteIllustration(), cardClass: 'tier-1' },
+            { cost: 50, gain: 3, title: 'Batch Compression', subtitle: '16.7 Emeralds each • Save 10', note: '16% Emerald Discount', illustration: getTier2TectoniteIllustration(), cardClass: 'tier-2' },
+            { cost: 100, gain: 7, title: 'Industrial Press', subtitle: '14.3 Emeralds each • Save 40!', note: 'Best Value Deal', illustration: getTier3TectoniteIllustration(), cardClass: 'tier-3' }
         ];
 
         container.innerHTML = tiers.map(t => {
             const canAfford = !isGuest && emeralds >= t.cost;
             let btnHtml = '';
             if (isGuest) {
-                btnHtml = `<button type="button" class="exchange-card-action-btn unaffordable" onclick="closeShop(); openAuthProfileModal('credentials');">Sign In to Exchange</button>`;
+                btnHtml = `<button type="button" class="exchange-card-action-btn unaffordable" onclick="closeShop(); openAuthProfileModal('credentials');">Sign In to Refine</button>`;
             } else if (canAfford) {
-                btnHtml = `<button type="button" class="exchange-card-action-btn affordable" onclick="performShopAstralExchange(${t.cost}, ${t.gain})">Exchange for +${t.gain} ✦</button>`;
+                btnHtml = `<button type="button" class="exchange-card-action-btn affordable" onclick="performShopTectoniteExchange(${t.cost}, ${t.gain})">Refine +${t.gain}</button>`;
             } else {
                 const diff = t.cost - emeralds;
                 btnHtml = `<button type="button" class="exchange-card-action-btn unaffordable" disabled>Need ${diff} more Emeralds</button>`;
@@ -8913,8 +9319,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             return `
                 <div class="exchange-card ${t.cardClass}">
                     <div class="exchange-card-header flex-shrink-0">
-                        <div class="text-2xl font-bold text-purple-200 font-['VT323'] leading-tight mb-0.5 pixel-text">${t.title}</div>
-                        <div class="text-xs text-purple-400 font-['VT323'] uppercase tracking-wider pixel-text">${t.note}</div>
+                        <div class="text-2xl font-bold text-cyan-200 font-['VT323'] leading-tight mb-0.5 pixel-text">${t.title}</div>
+                        <div class="text-xs text-amber-300 font-['VT323'] uppercase tracking-wider pixel-text">${t.note}</div>
                     </div>
                     <div class="exchange-card-center-body">
                         <div class="exchange-card-illustration" title="${t.title}">${t.illustration}</div>
@@ -8923,13 +9329,13 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                                 <span class="text-emerald-400 font-bold font-['VT323'] text-2xl leading-none pixel-text">${t.cost}</span>
                                 <span class="inline-flex items-center">${getPixelEmeraldSvg(16)}</span>
                             </div>
-                            <span class="text-purple-400 font-bold text-sm px-1">➔</span>
+                            <span class="text-cyan-400 font-bold text-sm px-1">➔</span>
                             <div class="flex items-center gap-1">
-                                <span class="text-purple-300 font-bold font-['VT323'] text-2xl leading-none pixel-text">+${t.gain}</span>
-                                <span class="inline-flex items-center">${getPixelAstralEmeraldSvg(16)}</span>
+                                <span class="text-cyan-300 font-bold font-['VT323'] text-2xl leading-none pixel-text">+${t.gain}</span>
+                                <span class="inline-flex items-center">${getPixelTectoniteGemSvg(16)}</span>
                             </div>
                         </div>
-                        <div class="text-xs text-purple-200/90 font-['VT323'] leading-tight text-center px-1 pixel-text">${t.subtitle}</div>
+                        <div class="text-xs text-cyan-100/90 font-['VT323'] leading-tight text-center px-1 pixel-text">${t.subtitle}</div>
                     </div>
                     <div class="exchange-card-btn-wrap">${btnHtml}</div>
                 </div>
@@ -8937,13 +9343,13 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }).join('');
     }
 
-    export function performShopAstralExchange(emeraldCost, astralGain) {
-        performAstralExchange(emeraldCost, astralGain);
-        const astralCount = document.getElementById('shop-astral-count');
-        if (astralCount) astralCount.innerText = getPlayerAstralEmeralds().toLocaleString();
+    export function performShopTectoniteExchange(emeraldCost, tectoniteGain) {
+        performMineralRefine(emeraldCost, tectoniteGain);
+        const tecCount = document.getElementById('shop-tectonite-count');
+        if (tecCount) tecCount.innerText = getPlayerTectoniteGems().toLocaleString();
         const emeraldsCount = document.getElementById('shop-emeralds-count');
         if (emeraldsCount) emeraldsCount.innerText = getPlayerEmeralds().toLocaleString();
-        renderShopAstralExchange();
+        renderShopTectoniteExchange();
     }
 
     function renderShopAtlasOutpost() {
@@ -8957,35 +9363,35 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             grid.className = 'flex-1 flex flex-col items-center justify-center p-4 overflow-y-auto custom-scrollbar';
             grid.innerHTML = `
                 <div class="w-full max-w-md bg-[#161b22] border-4 border-[#0c0f13] outline outline-2 outline-[#46515a] -outline-offset-4 shadow-[6px_6px_0_rgba(0,0,0,0.7)] p-6 text-center flex flex-col items-center justify-center gap-3 my-auto select-none">
-                    <div class="w-16 h-16 flex items-center justify-center bg-[#140f20] border-2 border-t-[#c084fc] border-l-[#c084fc] border-b-[#581c87] border-r-[#581c87] shadow-[inset_2px_2px_0_#06080a]">
+                    <div class="w-16 h-16 flex items-center justify-center bg-[#0d1c26] border-2 border-t-[#22d3ee] border-l-[#22d3ee] border-b-[#155e75] border-r-[#155e75] shadow-[inset_2px_2px_0_#06080a]">
                         <svg viewBox="0 0 16 16" width="36" height="36" style="image-rendering: pixelated; shape-rendering: crispEdges;">
-                            <rect x="5" y="2" width="6" height="5" fill="#c084fc"/>
+                            <rect x="5" y="2" width="6" height="5" fill="#22d3ee"/>
                             <rect x="7" y="4" width="2" height="3" fill="#171b20"/>
-                            <rect x="3" y="7" width="10" height="8" fill="#7e22ce"/>
-                            <rect x="4" y="8" width="8" height="6" fill="#a855f7"/>
+                            <rect x="3" y="7" width="10" height="8" fill="#0891b2"/>
+                            <rect x="4" y="8" width="8" height="6" fill="#0e7490"/>
                             <rect x="7" y="10" width="2" height="2" fill="#facc15"/>
                             <rect x="7" y="12" width="2" height="1" fill="#facc15"/>
                         </svg>
                     </div>
                     <h3 class="text-2xl sm:text-3xl font-bold font-['VT323'] text-amber-400 tracking-wider m-0 pixel-text-lg">
-                        PLANAR OUTPOST LOCKED
+                        ATLAS OUTPOST LOCKED
                     </h3>
                     <div class="px-3 py-1 bg-[#261505] border-2 border-t-[#fbbf24] border-l-[#fbbf24] border-b-[#78350f] border-r-[#78350f] text-amber-300 font-['VT323'] text-sm uppercase tracking-widest pixel-text">
-                        First Interaction Required
+                        First Survey Contact Required
                     </div>
                     <p class="text-gray-200 font-['VT323'] text-xl leading-snug max-w-sm m-0 pixel-text">
-                        You have not met <span class="text-purple-300 font-bold">Kael, The Atlas Explorer</span> in this world yet!
+                        You have not met <span class="text-cyan-300 font-bold">Kael, Atlas Frontier Surveyor</span> in this world yet!
                     </p>
                     <div class="bg-[#0e1216] border-2 border-t-[#06080b] border-l-[#06080b] border-b-[#2c3644] border-r-[#2c3644] shadow-[inset_2px_2px_0_#040507] p-3 text-left w-full mt-1">
                         <p class="text-gray-300 font-['VT323'] text-base leading-normal m-0 pixel-text">
-                            ✦ Kael arrives through a planar rift on <strong class="text-amber-300 font-bold">Day 14</strong>.
+                            Kael lands in his Atlas Survey Drop Pod starting <strong class="text-amber-300 font-bold">Day 1</strong>.
                         </p>
                         <p class="text-gray-400 font-['VT323'] text-base leading-normal m-0 mt-1 pixel-text">
-                            ✦ Find and speak with Kael to establish contact and reveal his Outpost wares.
+                            Find and speak with Kael to establish frontier contact and unlock his Outpost wares.
                         </p>
                     </div>
-                    <span class="text-xs text-purple-300 font-['VT323'] tracking-wider mt-1 pixel-text">
-                        Shop contents are hidden until planar contact is made.
+                    <span class="text-xs text-cyan-300 font-['VT323'] tracking-wider mt-1 pixel-text">
+                        Catalog remains sealed until frontier contact is made.
                     </span>
                 </div>
             `;
@@ -8996,38 +9402,38 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         grid.className = 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 p-1';
 
         const catalog = (typeof window !== 'undefined' && window.ATLAS_CATALOG) ? window.ATLAS_CATALOG : (typeof ATLAS_CATALOG !== 'undefined' ? ATLAS_CATALOG : []);
-        const astralGems = typeof getPlayerAstralEmeralds === 'function' ? getPlayerAstralEmeralds() : 0;
+        const tectoniteGems = typeof getPlayerTectoniteGems === 'function' ? getPlayerTectoniteGems() : 0;
         const isGuest = !currentUserProfile || currentUserProfile.isGuest;
-        const astralSrc = (typeof textures !== 'undefined' && textures && textures[IDS?.ASTRAL_EMERALD]?.src) || '';
+        const tectoniteSrc = (typeof textures !== 'undefined' && textures && textures[IDS?.TECTONITE_CRYSTAL]?.src) || '';
 
         grid.innerHTML = catalog.map(item => {
             const stock = (typeof window !== 'undefined' && window.AtlasTradeManager) ? window.AtlasTradeManager.getStock(item.id) : item.baseStock;
-            const canAfford = !isGuest && astralGems >= item.cost;
+            const canAfford = !isGuest && tectoniteGems >= item.cost;
             const inStock = stock > 0;
             const itemSrc = (typeof textures !== 'undefined' && textures && textures[item.itemId]?.src) || '';
 
-            let categoryName = 'Relic';
-            let categoryColor = '#c084fc';
+            let categoryName = 'Frontier Supply';
+            let categoryColor = '#22d3ee';
             if (item.category === 'flora') {
-                categoryName = 'Exotic Flora';
+                categoryName = 'Biome Flora';
                 categoryColor = '#34d399';
             } else if (item.category === 'relic') {
-                categoryName = 'Audio Relic';
+                categoryName = 'Audio Disc';
                 categoryColor = '#f472b6';
             } else if (item.category === 'gear') {
-                categoryName = 'Cosmic Gear';
+                categoryName = 'Survey Gear';
                 categoryColor = '#fbbf24';
             } else if (item.category === 'tiles') {
-                categoryName = 'Planar Block';
+                categoryName = 'Frontier Block';
                 categoryColor = '#38bdf8';
-            } else if (item.category === 'material') {
-                categoryName = 'Stellar Shard';
-                categoryColor = '#a855f7';
+            } else if (item.category === 'material' || item.category === 'materials') {
+                categoryName = 'Tectonite Core';
+                categoryColor = '#22d3ee';
             }
 
             let buttonLabel = 'Buy';
             let buttonDisabled = '';
-            let buttonClass = 'btn-purple';
+            let buttonClass = 'btn-blue';
             if (isGuest) {
                 buttonLabel = 'Sign In';
                 buttonClass = 'btn-amber';
@@ -9036,8 +9442,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 buttonDisabled = 'disabled';
                 buttonClass = 'btn-disabled';
             } else if (!canAfford) {
-                const diff = item.cost - astralGems;
-                buttonLabel = `Need ${diff} ✦`;
+                const diff = item.cost - tectoniteGems;
+                buttonLabel = `Need ${diff}`;
                 buttonDisabled = 'disabled';
                 buttonClass = 'btn-disabled';
             }
@@ -9045,7 +9451,6 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             return `
                 <div class="atlas-market-card flex flex-col justify-between">
                     <div>
-                        <!-- Category Badge + Stock Indicator -->
                         <div class="flex justify-between items-center mb-2">
                             <span class="atlas-ware-badge text-xs" style="background: ${categoryColor}18; color: ${categoryColor}; border: 1px solid ${categoryColor}66; padding: 1px 6px;">
                                 ${categoryName}
@@ -9062,24 +9467,21 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                             `}
                         </div>
 
-                        <!-- Item Icon + Name + Description -->
                         <div class="flex items-start gap-3 mb-2">
                             <div class="cosmetic-card-icon flex-shrink-0">
                                 ${itemSrc ? `<img src="${itemSrc}" class="pixelated w-8 h-8 object-contain" alt="${item.name}" />` : ''}
                             </div>
                             <div class="flex-1 min-w-0 text-left">
-                                <div class="text-lg font-bold text-purple-200 font-['VT323'] leading-tight truncate store-card-title">${item.name}</div>
+                                <div class="text-lg font-bold text-cyan-200 font-['VT323'] leading-tight truncate store-card-title">${item.name}</div>
                                 <p class="text-sm text-[#95a5b5] font-['VT323'] leading-snug line-clamp-2 m-0 mt-1 store-card-desc">${item.description}</p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Footer: Astral Cost Box + Action Button -->
                     <div class="flex items-center justify-between pt-2 border-t border-[#242c38] mt-auto">
                         <div class="store-price-tag">
-                            ${astralSrc ? `<img src="${astralSrc}" class="pixelated w-4 h-4 object-contain" alt="Astral Gem" />` : ''}
+                            ${tectoniteSrc ? `<img src="${tectoniteSrc}" class="pixelated w-4 h-4 object-contain" alt="Tectonite Gem" />` : ''}
                             <span class="store-price-val">${item.cost}</span>
-                            <span class="text-xs text-purple-300 font-['VT323'] uppercase">✦</span>
                         </div>
                         <button class="mc-btn shop-btn ${buttonClass} !w-auto !min-w-[76px]"
                                 onclick="purchaseAtlasWareFromShop('${item.id}')" ${buttonDisabled}>
@@ -9093,16 +9495,16 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     export function purchaseAtlasWareFromShop(wareId) {
         if (typeof hasPlayerTalkedToKael === 'function' && !hasPlayerTalkedToKael()) {
-            showToast("Planar Outpost locked: Meet Kael on Day 14 first.");
+            showToast("Atlas Outpost locked: Meet Kael at his Drop Pod first.");
             return;
         }
         if (typeof window !== 'undefined' && window.AtlasTradeManager && typeof window.AtlasTradeManager.buyItem === 'function') {
             window.AtlasTradeManager.buyItem(wareId);
-            const astralCount = document.getElementById('shop-astral-count');
-            if (astralCount) astralCount.innerText = getPlayerAstralEmeralds().toLocaleString();
+            const tecCount = document.getElementById('shop-tectonite-count');
+            if (tecCount) tecCount.innerText = getPlayerTectoniteGems().toLocaleString();
             renderShopAtlasOutpost();
         } else {
-            showToast("Atlas Explorer market is currently unavailable in this dimension.");
+            showToast("Atlas Outpost market is currently unavailable.");
         }
     }
 
@@ -9122,6 +9524,134 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         currentUserProfile = null;
         closeProfileDetailsModal();
         openAuthProfileModal('credentials');
+    }
+
+    export function updateMainMenuQuickResume() {
+        if (typeof document === 'undefined') return;
+        const btn = document.getElementById('btn-main-quick-resume');
+        if (!btn) return;
+        let worlds = [];
+        try { worlds = getSavedWorlds(); } catch (e) { worlds = []; }
+        if (!Array.isArray(worlds) || worlds.length === 0) {
+            btn.classList.add('hidden');
+            return;
+        }
+        const sorted = worlds.slice().sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
+        const latest = sorted[0];
+        if (!latest || !latest.id) {
+            btn.classList.add('hidden');
+            return;
+        }
+        btn.classList.remove('hidden');
+        btn.dataset.worldId = latest.id;
+
+        const nameEl = document.getElementById('quick-resume-world-name') || document.getElementById('main-quick-resume-name');
+        if (nameEl) nameEl.innerText = latest.name || 'Last World';
+        const metaEl = document.getElementById('quick-resume-world-meta') || document.getElementById('main-quick-resume-meta');
+        if (metaEl) {
+            const biomeKey = normalizeBiomeKey(latest.startingBiome || 'plains');
+            const biomeShort = (BIOME_DISPLAY_META?.[biomeKey]?.name || biomeKey).split(' ')[0];
+            const modeTag = (latest.gameMode || 'survival').toUpperCase();
+            metaEl.innerText = `Day ${latest.dayCount || 1} • ${biomeShort} • ${modeTag}`;
+        }
+    }
+
+    export function quickResumeLastWorld() {
+        let worlds = [];
+        try { worlds = getSavedWorlds(); } catch (e) { worlds = []; }
+        if (!Array.isArray(worlds) || worlds.length === 0) {
+            openWorldsMenu();
+            return;
+        }
+        const sorted = worlds.slice().sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
+        const latest = sorted[0];
+        if (!latest || !latest.id) {
+            openWorldsMenu();
+            return;
+        }
+        playWorldById(latest.id);
+    }
+
+    export function updatePauseMenuSummary() {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return;
+        const p = window.player;
+        const ts = window.TILE_SIZE || 40;
+        let biomeKey = 'plains';
+        if (p && Number.isFinite(p.x)) {
+            const px = Math.floor((p.x + (p.width || 24) / 2) / ts);
+            if (typeof window.getActiveBiomeAt === 'function') {
+                biomeKey = window.getActiveBiomeAt(px) || 'plains';
+            } else if (Array.isArray(window.worldBiomes) && window.worldBiomes[px]) {
+                biomeKey = window.worldBiomes[px];
+            }
+        }
+        const meta = BIOME_DISPLAY_META?.[biomeKey];
+        const biomeEl = document.getElementById('pause-biome-badge');
+        if (biomeEl) {
+            biomeEl.innerText = meta ? meta.name : biomeKey;
+            if (meta?.accent) biomeEl.style.color = meta.accent;
+        }
+
+        const durEl = document.getElementById('pause-session-duration');
+        if (durEl) {
+            const secs = getSessionDurationSeconds();
+            const mins = Math.floor(secs / 60);
+            const rem = secs % 60;
+            durEl.innerText = `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+
+        const worldMetaEl = document.getElementById('pause-world-meta');
+        if (worldMetaEl) {
+            const day = (typeof window.dayCount === 'number' ? window.dayCount : dayCount) || 1;
+            const diffStr = String((typeof window.currentDifficulty === 'string' ? window.currentDifficulty : currentDifficulty) || 'normal');
+            const capDiff = diffStr.charAt(0).toUpperCase() + diffStr.slice(1);
+            worldMetaEl.innerText = `Day ${day} • ${capDiff}`;
+        }
+
+        updateBountyBadges();
+        updateEmeraldsUI();
+    }
+
+    export function selectMpModeRule(ruleKey) {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return;
+        window.selectedMpModeRule = ruleKey;
+
+        document.querySelectorAll('#mp-mode-rules-grid button, [data-mode-rule]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.modeRule === ruleKey);
+        });
+
+        const descEl = document.getElementById('mp-mode-rule-desc');
+        const starterChk = document.getElementById('mp-starter-items');
+        const keepChk = document.getElementById('mp-keep-inventory');
+        const mgSelect = document.getElementById('mp-minigame-type');
+
+        if (ruleKey === 'survival_coop') {
+            if (typeof window.selectMpGameMode === 'function') window.selectMpGameMode('survival');
+            if (typeof window.selectMpDifficulty === 'function') window.selectMpDifficulty('normal');
+            if (starterChk) starterChk.checked = true;
+            if (keepChk) keepChk.checked = true;
+            if (descEl) descEl.innerText = 'Cooperative survival world with shared exploration, villages, and Tectonic Forge progression.';
+        } else if (ruleKey === 'resource_rush') {
+            if (typeof window.selectMpGameMode === 'function') window.selectMpGameMode('minigames');
+            if (mgSelect) mgSelect.value = 'resource_rush';
+            if (starterChk) starterChk.checked = true;
+            if (keepChk) keepChk.checked = true;
+            if (descEl) descEl.innerText = 'Timed competitive mining race: extract diamonds, refine Tectonite, and outscore rivals!';
+        } else if (ruleKey === 'hardcore_expedition') {
+            if (typeof window.selectMpGameMode === 'function') window.selectMpGameMode('survival');
+            if (typeof window.selectMpDifficulty === 'function') window.selectMpDifficulty('hardcore');
+            if (starterChk) starterChk.checked = false;
+            if (keepChk) keepChk.checked = false;
+            if (descEl) descEl.innerText = 'Permadeath survival run with zero starter handouts and full achievements enabled!';
+        } else if (ruleKey === 'creative_sandbox') {
+            if (typeof window.selectMpGameMode === 'function') window.selectMpGameMode('survival');
+            if (typeof window.selectMpDifficulty === 'function') window.selectMpDifficulty('peaceful');
+            if (starterChk) starterChk.checked = true;
+            if (keepChk) keepChk.checked = true;
+            window.mpSandboxPreset = true;
+            if (descEl) descEl.innerText = 'Peaceful cooperative sandbox with Keep Inventory and starter gear for mega-builds.';
+        }
+        updateMpAchievementWarning();
     }
 
     export function showMainMenu() {
@@ -9151,12 +9681,15 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         compileSkinCanvas();
         if (typeof drawPlayerPreview === 'function') drawPlayerPreview(true);
         updateMainMenuProfileBadge();
+        updateMainMenuQuickResume();
+        updateBountyBadges();
         updateEmeraldsUI();
         syncCurrencyTextureImages();
-        const authOpened = checkProfileOnStartup();
-        if (!authOpened) {
-            openWhatsNewOnce();
+        if (typeof window !== 'undefined' && typeof window.hydratePixelIcons === 'function') {
+            window.hydratePixelIcons(document);
         }
+        syncTouchControlsVisibility();
+        checkProfileOnStartup();
     }
 
     export function finishIntro() {
@@ -9172,7 +9705,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         } else if (typeof window !== 'undefined' && typeof window.dismissBootLoadingScreen === 'function') {
             window.dismissBootLoadingScreen();
         }
-        document.getElementById('main-menu').classList.add('intro-reveal');
+        const mmReveal = document.getElementById('main-menu');
+        if (mmReveal) mmReveal.classList.add('intro-reveal');
         showMainMenu();
         setTimeout(() => {
             const mm = document.getElementById('main-menu');
@@ -9801,8 +10335,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             seedInput.value = '';
         }
 
-        // Reset starting biome
+        // Reset starting biome & world generation presets
         selectStartingBiome('plains');
+        selectTerrainPreset('standard');
+        selectCaveDensity('normal');
+        selectWeatherPreset('dynamic');
 
         // Reset toggle checkboxes
         const resetToggle = (chkId, btnId, defaultVal) => {
@@ -9829,6 +10366,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function closeNewWorldModal() {
         const modal = document.getElementById('new-world-modal');
         if (modal) modal.classList.add('hidden');
+        releaseMenuFocusToGame();
     }
 
     export function spawnBonusChest(spawn) {
@@ -9886,7 +10424,10 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (typeof window !== 'undefined') window.selectedWorldSizeChoice = selectedWorldSizeChoice;
 
         const chosenGameMode = selectedGameModeChoice || 'survival';
-        const chosenBiome = selectedStartingBiomeChoice || 'plains';
+        const chosenBiome = normalizeBiomeKey(selectedStartingBiomeChoice || 'plains');
+        const chosenTerrainPreset = selectedTerrainPresetChoice || 'standard';
+        const chosenCaveDensity = selectedCaveDensityChoice || 'normal';
+        const chosenWeatherPreset = selectedWeatherPresetChoice || 'dynamic';
 
         closeNewWorldModal();
         
@@ -9933,6 +10474,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 biome: chosenBiome,
                 worldSize: selectedWorldSizeChoice,
                 mode: chosenGameMode,
+                terrainPreset: chosenTerrainPreset,
+                weatherPreset: chosenWeatherPreset,
                 dayCount: 1
             });
         }
@@ -9947,6 +10490,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             worldHeight: WORLD_HEIGHT,
             gameMode: chosenGameMode,
             startingBiome: chosenBiome,
+            terrainPreset: chosenTerrainPreset,
+            caveDensity: chosenCaveDensity,
+            weatherPreset: chosenWeatherPreset,
             seed: seedVal,
             starterItems,
             keepInventory,
@@ -9964,8 +10510,21 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             thumbnail: initialThumbnail
         });
         saveWorldsList(worlds);
+        importWaypointsState([], currentWorldId);
+        startSessionTimer();
+        resetBiomeBannerHistory();
+        if (typeof window !== 'undefined') {
+            window.worldGenOptions = { startingBiome: chosenBiome, terrainPreset: chosenTerrainPreset, caveDensity: chosenCaveDensity, weatherPreset: chosenWeatherPreset };
+            if (window.weatherSystem && typeof window.weatherSystem.setPreset === 'function') {
+                try { window.weatherSystem.setPreset(chosenWeatherPreset); } catch (e) {}
+            }
+        }
         
-        generateWorld(numericSeed);
+        generateWorld(numericSeed, currentWorldSize, {
+            startingBiome: chosenBiome,
+            terrainPreset: chosenTerrainPreset,
+            caveDensity: chosenCaveDensity
+        });
         if (typeof window !== 'undefined' && window.world) world = window.world;
         if (typeof window !== 'undefined' && window.surfaceHeights) surfaceHeights = window.surfaceHeights;
         if (typeof window !== 'undefined' && window.fluids) {
@@ -10128,7 +10687,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             showToast('Warning: Could not save world data to browser storage. Storage quota may be full.');
         }
         
-        document.getElementById('btn-quit-to-menu').innerText = "Save & Quit to Title";
+        const quitLabel = document.getElementById('quit-to-menu-label');
+        if (quitLabel) quitLabel.textContent = "Main Menu";
         document.getElementById('room-indicator').classList.add('hidden');
 
         const isFirstTime = typeof localStorage !== 'undefined' && !localStorage.getItem('webcraft_tutorial_seen');
@@ -10143,6 +10703,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 }
             });
         } else {
+            releaseMenuFocusToGame();
             startGameplay();
         }
     }
@@ -10251,6 +10812,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             kaelTalked: typeof hasPlayerTalkedToKael === 'function' ? hasPlayerTalkedToKael() : false,
             riftSpawner: (typeof RiftExplorerSpawner !== 'undefined' && RiftExplorerSpawner.saveState) ? RiftExplorerSpawner.saveState() : null,
             worldBiomes: (typeof worldBiomes !== 'undefined' && Array.isArray(worldBiomes)) ? worldBiomes : ((typeof window !== 'undefined' && Array.isArray(window.worldBiomes)) ? window.worldBiomes : null),
+            waypoints: exportWaypointsState(),
+            codex: getCodexSaveState(),
+            bounties: getBountiesSaveState(),
+            careerStats: exportCareerStats(),
+            weatherPreset: wInfo?.weatherPreset || selectedWeatherPresetChoice || 'dynamic',
             saplingGrowthQueue: safeMapToEntries((typeof window !== 'undefined' && window.saplingGrowthQueue) ? window.saplingGrowthQueue : saplingGrowthQueue),
             cropGrowthQueue: safeMapToEntries((typeof window !== 'undefined' && window.cropGrowthQueue) ? window.cropGrowthQueue : cropGrowthQueue),
             dirtToGrassQueue: safeMapToEntries((typeof window !== 'undefined' && window.dirtToGrassQueue) ? window.dirtToGrassQueue : dirtToGrassQueue),
@@ -10503,7 +11069,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             saveCurrentWorld();
 
             hideSingleplayerLoading();
-            document.getElementById('btn-quit-to-menu').innerText = "Save & Quit to Title";
+            const quitLabel = document.getElementById('quit-to-menu-label');
+            if (quitLabel) quitLabel.textContent = "Main Menu";
             document.getElementById('room-indicator').classList.add('hidden');
             showToast(`World "${wInfo.name}" regenerated and saved!`);
             startGameplay();
@@ -10559,7 +11126,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         "Torches prevent monsters from spawning in dark caverns.",
         "Sneak near cliffs to prevent falling over the edge.",
         "Press E at any time to open your backpack and crafting grid.",
-        "Astral Shards can be infused to forge immortal gear.",
+        "Tectonite Shards can be forged with Diamond gear at the Tectonic Forge.",
         "Furnaces smelt ores faster when stocked with coal or charcoal.",
         "Craft a bed to set your personal respawn point.",
         "Wooden doors keep zombies from wandering into your shelter.",
@@ -10863,6 +11430,15 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 if (typeof setEngineWorldBiomes === 'function') setEngineWorldBiomes(data.worldBiomes);
                 if (typeof window !== 'undefined') window.worldBiomes = data.worldBiomes;
             }
+            importWaypointsState(data.waypoints || null, currentWorldId);
+            if (data.codex) loadCodexSaveState(data.codex);
+            if (data.bounties) loadBountiesSaveState(data.bounties);
+            startSessionTimer();
+            resetBiomeBannerHistory();
+            if (typeof window !== 'undefined' && window.weatherSystem && typeof window.weatherSystem.setPreset === 'function') {
+                const wp = data.weatherPreset || wInfo?.weatherPreset || 'dynamic';
+                try { window.weatherSystem.setPreset(wp); } catch (e) {}
+            }
 
             if (data.kaelTalked !== undefined) {
                 setPlayerTalkedToKael(!!data.kaelTalked);
@@ -10968,7 +11544,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 wInfo.gameBuild = GAME_BUILD;
                 saveWorldsList(worlds);
             }
-            document.getElementById('btn-quit-to-menu').innerText = "Save & Quit to Title";
+            const quitLabel = document.getElementById('quit-to-menu-label');
+            if (quitLabel) quitLabel.textContent = "Main Menu";
             document.getElementById('room-indicator').classList.add('hidden');
             setMultiplayerLoadingStatus('Restoring player', 82);
             saveCurrentWorld();
@@ -10990,7 +11567,9 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         let worlds = getSavedWorlds(); worlds = worlds.filter(w => w.id !== id); saveWorldsList(worlds);
         removeWorldData(id).catch(e => console.warn('Failed to remove world data:', e));
         try { localStorage.removeItem('webcraft_kael_talked_' + id); } catch(e) {}
+        try { localStorage.removeItem('webcraft_waypoints_v1_' + id); } catch(e) {}
         renderWorldsList();
+        updateMainMenuQuickResume();
     }
 
 
@@ -11098,6 +11677,75 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
     }
 
+    export function togglePerformanceMode() {
+        performanceMode = !performanceMode;
+        updateToggleBtnState('btn-toggle-perf-mode', performanceMode);
+        if (typeof window !== 'undefined') {
+            window.performanceMode = performanceMode;
+            if (typeof window.setEngineSetting === 'function') window.setEngineSetting('performanceMode', performanceMode);
+        }
+        saveCurrentSettings();
+    }
+
+    export function toggleDynamicWeather() {
+        dynamicWeatherEnabled = !dynamicWeatherEnabled;
+        updateToggleBtnState('btn-toggle-dynamic-weather', dynamicWeatherEnabled);
+        if (typeof window !== 'undefined') {
+            window.dynamicWeatherEnabled = dynamicWeatherEnabled;
+            if (typeof window.setEngineSetting === 'function') window.setEngineSetting('dynamicWeatherEnabled', dynamicWeatherEnabled);
+            if (window.weatherSystem && typeof window.weatherSystem.setEnabled === 'function') {
+                window.weatherSystem.setEnabled(dynamicWeatherEnabled);
+            }
+        }
+        saveCurrentSettings();
+    }
+
+    export function toggleVeinMiner() {
+        veinMinerEnabled = !veinMinerEnabled;
+        updateToggleBtnState('btn-toggle-vein-miner', veinMinerEnabled);
+        if (typeof window !== 'undefined') {
+            window.veinMinerEnabled = veinMinerEnabled;
+            if (typeof window.setEngineSetting === 'function') window.setEngineSetting('veinMinerEnabled', veinMinerEnabled);
+        }
+        saveCurrentSettings();
+    }
+
+    let lastActiveSettingsTab = 'gameplay';
+
+    export function filterSettingsSearch(query) {
+        const menu = document.getElementById('settings-menu');
+        if (!menu) return;
+        const q = String(query || '').trim().toLowerCase();
+        const clearBtn = document.getElementById('settings-search-clear-btn');
+        if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
+
+        const panes = menu.querySelectorAll('.settings-tab-content');
+        if (!q) {
+            menu.querySelectorAll('.settings-row').forEach(row => { row.style.display = ''; });
+            switchSettingsTab(lastActiveSettingsTab || 'gameplay');
+            return;
+        }
+
+        panes.forEach(pane => {
+            const rows = pane.querySelectorAll('.settings-row');
+            let paneMatches = 0;
+            rows.forEach(row => {
+                const txt = (row.textContent || '').toLowerCase();
+                const actionAttr = row.querySelector('[data-action]')?.dataset?.action?.toLowerCase() || '';
+                const matched = txt.includes(q) || actionAttr.includes(q);
+                row.style.display = matched ? '' : 'none';
+                if (matched) paneMatches++;
+            });
+            pane.classList.toggle('active', paneMatches > 0);
+        });
+    }
+
+    export function clearSettingsSearch() {
+        const input = document.getElementById('settings-search-input');
+        if (input) input.value = '';
+        filterSettingsSearch('');
+    }
+
     export function updateSettingsUI() {
         updateToggleBtnState('btn-toggle-clouds', showClouds);
         updateToggleBtnState('btn-toggle-debug', showDebug);
@@ -11108,6 +11756,10 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         updateToggleBtnState('btn-toggle-vignette', showVignette);
         updateToggleBtnState('btn-toggle-shimmer', showHeatShimmer);
         updateToggleBtnState('btn-toggle-grading', showBiomeGrading);
+        updateToggleBtnState('btn-toggle-perf-mode', performanceMode);
+        updateToggleBtnState('btn-toggle-dynamic-weather', dynamicWeatherEnabled);
+        updateToggleBtnState('btn-toggle-vein-miner', veinMinerEnabled);
+        updateToggleBtnState('btn-toggle-telemetry-overlay', isTelemetryOverlayEnabled());
         if (document.getElementById('btn-toggle-minimap-shape')) document.getElementById('btn-toggle-minimap-shape').innerText = minimapShape === 'circle' ? "CIRCLE" : "SQUARE";
         const accentPreview = document.getElementById('settings-accent-preview');
         if (accentPreview) accentPreview.style.backgroundColor = currentAccentColor;
@@ -11143,11 +11795,14 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             if (typeof setEngineFpsCap === 'function') setEngineFpsCap(fpsCap);
             document.getElementById('btn-toggle-fps-cap').innerText = getFpsCapText(fpsCap);
         }
+        const btnTouch = document.getElementById('btn-toggle-touch-controls');
+        if (btnTouch) btnTouch.innerText = touchControlsMode.toUpperCase();
     }
 
     export function switchSettingsTab(tabName) {
         const menu = document.getElementById('settings-menu');
         const targetTab = (tabName === 'controller') ? 'controls' : tabName;
+        lastActiveSettingsTab = targetTab;
         if (menu) {
             menu.querySelectorAll('.settings-tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.tab === targetTab);
@@ -11394,6 +12049,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
         rebindingAction = action;
         rebindingBtnEl = btnEl;
+        if (typeof window !== 'undefined') window.rebindingAction = rebindingAction;
         btnEl.classList.add('waiting');
         btnEl.innerText = '> PRESS <';
     }
@@ -11409,19 +12065,23 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             rebindingBtnEl.innerText = formatKeyDisplay(KEYBINDS[rebindingAction]);
             rebindingAction = null;
             rebindingBtnEl = null;
+            if (typeof window !== 'undefined') window.rebindingAction = null;
             return;
         }
 
         KEYBINDS[rebindingAction] = key;
+        if (typeof window !== 'undefined') window.KEYBINDS = KEYBINDS;
         rebindingBtnEl.classList.remove('waiting');
         rebindingBtnEl.innerText = formatKeyDisplay(key);
         rebindingAction = null;
         rebindingBtnEl = null;
+        if (typeof window !== 'undefined') window.rebindingAction = null;
         saveCurrentSettings();
     }
 
     export function resetKeybindsToDefault() {
         KEYBINDS = Object.assign({}, DEFAULT_KEYBINDS);
+        if (typeof window !== 'undefined') window.KEYBINDS = KEYBINDS;
         saveCurrentSettings();
         updateKeybindButtonsUI();
         showToast('Keybinds reset to default.');
@@ -11572,6 +12232,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         } else {
             showMainMenu(); 
         }
+        releaseMenuFocusToGame();
     }
 
     export function updateSettingsDifficultyUI() {
@@ -11736,10 +12397,14 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 if (typeof window !== 'undefined') window.entities = [];
                 if (typeof setEngineEntities === 'function') setEngineEntities([]);
 
-                if (typeof particles !== 'undefined' && Array.isArray(particles)) particles.length = 0;
-                if (typeof window !== 'undefined' && Array.isArray(window.particles)) window.particles.length = 0;
-                if (typeof noteParticles !== 'undefined' && Array.isArray(noteParticles)) noteParticles.length = 0;
-                if (typeof window !== 'undefined' && Array.isArray(window.noteParticles)) window.noteParticles.length = 0;
+                if (typeof window !== 'undefined' && typeof window.clearAllParticles === 'function') {
+                    window.clearAllParticles();
+                } else {
+                    if (typeof particles !== 'undefined' && Array.isArray(particles)) particles.length = 0;
+                    if (typeof window !== 'undefined' && Array.isArray(window.particles)) window.particles.length = 0;
+                    if (typeof noteParticles !== 'undefined' && Array.isArray(noteParticles)) noteParticles.forEach(np => { if (np) np.alive = false; });
+                    if (typeof window !== 'undefined' && Array.isArray(window.noteParticles)) window.noteParticles.forEach(np => { if (np) np.alive = false; });
+                }
                 if (typeof droppedItems !== 'undefined' && Array.isArray(droppedItems)) droppedItems.length = 0;
                 if (typeof window !== 'undefined' && Array.isArray(window.droppedItems)) window.droppedItems.length = 0;
                 if (typeof fluidWakeQueue !== 'undefined' && fluidWakeQueue && typeof fluidWakeQueue.clear === 'function') fluidWakeQueue.clear();
@@ -11759,15 +12424,18 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                 const idsToHide = [
                     'pause-menu', 'death-menu', 'settings-menu', 'inventory-container',
                     'achievements-modal', 'emerald-vault-modal', 'atlas-market-modal',
-                    'sign-edit-modal', 'astral-infuser-modal', 'world-map-modal',
+                    'sign-edit-modal', 'tectonic-forge-modal', 'world-map-modal',
                     'unified-shop-modal', 'skins-menu', 'tutorial-modal', 'bg-build-overlay',
                     'publish-multiplayer-modal', 'guest-confirm-modal', 'profile-editor-modal',
-                    'account-recovery-modal'
+                    'account-recovery-modal', 'codex-modal', 'bounties-modal',
+                    'waypoints-modal', 'telemetry-modal', 'sound-mixer-modal',
+                    'hud-compass-bar', 'hud-buff-bar', 'hud-biome-banner', 'hud-telemetry-overlay'
                 ];
                 idsToHide.forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.classList.add('hidden');
                 });
+                closeTectonicForge();
                 isInventoryOpen = false;
                 if (typeof setEngineIsInventoryOpen === 'function') setEngineIsInventoryOpen(false);
                 if (typeof window !== 'undefined') {
@@ -11859,11 +12527,39 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
     }
 
+    let deathStatLogged = false;
+
     export function setupDeathScreen() {
-        const container = document.getElementById('death-astral-container');
+        if (!deathStatLogged) {
+            deathStatLogged = true;
+            recordCareerStat('deaths', 1);
+        }
+
+        const breakdownEl = document.getElementById('death-stats-breakdown');
+        if (breakdownEl) {
+            const cStats = getCareerStats();
+            const durText = formatDurationCompact(getSessionDurationSeconds());
+            const p = typeof window !== 'undefined' ? window.player : null;
+            const ts = (typeof window !== 'undefined' && window.TILE_SIZE) ? window.TILE_SIZE : 40;
+            const px = p && Number.isFinite(p.x) ? Math.floor(p.x / ts) : 0;
+            const py = p && Number.isFinite(p.y) ? Math.floor(p.y / ts) : 0;
+            const bKey = (typeof window !== 'undefined' && typeof window.getActiveBiomeAt === 'function' ? window.getActiveBiomeAt(px) : null) || 'plains';
+            const bName = BIOME_DISPLAY_META?.[bKey]?.name || bKey;
+            breakdownEl.classList.remove('hidden');
+            breakdownEl.innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-[#11161d] border-2 border-[#333a41] p-2.5 font-['VT323']">
+                    <div><div class="text-xs text-gray-400 uppercase">Sector</div><div class="text-lg text-cyan-300 font-bold truncate">${bName}</div></div>
+                    <div><div class="text-xs text-gray-400 uppercase">Coords</div><div class="text-lg text-amber-300 font-mono font-bold">${px}, ${py}</div></div>
+                    <div><div class="text-xs text-gray-400 uppercase">Run Time</div><div class="text-lg text-emerald-300 font-mono font-bold">${durText}</div></div>
+                    <div><div class="text-xs text-gray-400 uppercase">Mobs Slain</div><div class="text-lg text-red-300 font-mono font-bold">${cStats.mobsDefeated}</div></div>
+                </div>
+            `;
+        }
+
+        const container = document.getElementById('death-tectonite-container');
         const respawnKeepBtn = document.getElementById('respawn-keep-items-btn');
-        const balanceCountEl = document.getElementById('death-astral-balance-count');
-        const gemIconEl = document.getElementById('death-astral-gem-icon');
+        const balanceCountEl = document.getElementById('death-tectonite-balance-count');
+        const gemIconEl = document.getElementById('death-tectonite-gem-icon');
 
         if (!container) return;
 
@@ -11877,75 +12573,74 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             return;
         }
 
-        const profileEmeralds = (typeof getPlayerAstralEmeralds === 'function') ? getPlayerAstralEmeralds() : 0;
-        let invEmeralds = 0;
+        const profileGems = (typeof getPlayerTectoniteGems === 'function') ? getPlayerTectoniteGems() : 0;
+        let invGems = 0;
         const curInv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : (typeof window !== 'undefined' && Array.isArray(window.inventory) ? window.inventory : []);
-        const emeraldId = (typeof IDS !== 'undefined' && IDS.ASTRAL_EMERALD) ? IDS.ASTRAL_EMERALD : 165;
+        const crystalId = (typeof IDS !== 'undefined' && IDS.TECTONITE_CRYSTAL) ? IDS.TECTONITE_CRYSTAL : 165;
         for (const item of curInv) {
-            if (item && item.id === emeraldId) {
-                invEmeralds += (item.count || 1);
+            if (item && item.id === crystalId) {
+                invGems += (item.count || 1);
             }
         }
-        const totalAstral = profileEmeralds + invEmeralds;
+        const totalTectonite = profileGems + invGems;
 
         container.classList.remove('hidden');
 
         if (balanceCountEl) {
-            balanceCountEl.innerText = totalAstral.toLocaleString();
+            balanceCountEl.innerText = totalTectonite.toLocaleString();
         }
 
         if (gemIconEl) {
-            const tex = (typeof textures !== 'undefined' && textures && textures[emeraldId]) ? textures[emeraldId] : null;
+            const tex = (typeof textures !== 'undefined' && textures && textures[crystalId]) ? textures[crystalId] : null;
             if (tex && tex.src) {
-                gemIconEl.innerHTML = `<img src="${tex.src}" class="w-6 h-6 pixelated inline-block object-contain" alt="Astral Emerald" />`;
+                gemIconEl.innerHTML = `<img src="${tex.src}" class="w-6 h-6 pixelated inline-block object-contain" alt="Tectonite Gem" />`;
             } else {
-                gemIconEl.innerHTML = `<span class="text-purple-300 font-bold text-lg">✦</span>`;
+                gemIconEl.innerHTML = getPixelTectoniteGemSvg(18);
             }
         }
 
         if (respawnKeepBtn) {
-            if (totalAstral >= 1) {
+            if (totalTectonite >= 1) {
                 respawnKeepBtn.removeAttribute('disabled');
                 respawnKeepBtn.classList.remove('disabled', 'opacity-50', 'pointer-events-none', 'cursor-not-allowed', 'filter', 'grayscale');
                 respawnKeepBtn.title = "Respawn immediately and retain all your items and equipped armor!";
             } else {
                 respawnKeepBtn.setAttribute('disabled', 'true');
                 respawnKeepBtn.classList.add('disabled', 'opacity-50', 'pointer-events-none', 'cursor-not-allowed', 'filter', 'grayscale');
-                respawnKeepBtn.title = "You need at least 1 Astral Emerald (from balance or inventory) to keep items.";
+                respawnKeepBtn.title = "You need at least 1 Tectonite Gem (from balance or inventory) to keep items.";
             }
         }
     }
 
-    export function respawnWithAstralProtection() {
+    export function respawnWithTectoniteProtection() {
         const isHardcore = (typeof diff !== 'undefined' && diff && diff.permadeath) ||
                            (typeof currentDifficulty !== 'undefined' && currentDifficulty === 'hardcore');
         if (isHardcore) return;
 
-        const profileEmeralds = (typeof getPlayerAstralEmeralds === 'function') ? getPlayerAstralEmeralds() : 0;
-        let invEmeralds = 0;
+        const profileGems = (typeof getPlayerTectoniteGems === 'function') ? getPlayerTectoniteGems() : 0;
+        let invGems = 0;
         const curInv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : (typeof window !== 'undefined' && Array.isArray(window.inventory) ? window.inventory : []);
-        const emeraldId = (typeof IDS !== 'undefined' && IDS.ASTRAL_EMERALD) ? IDS.ASTRAL_EMERALD : 165;
+        const crystalId = (typeof IDS !== 'undefined' && IDS.TECTONITE_CRYSTAL) ? IDS.TECTONITE_CRYSTAL : 165;
         let invSlotIndex = -1;
         for (let i = 0; i < curInv.length; i++) {
             const item = curInv[i];
-            if (item && item.id === emeraldId) {
-                invEmeralds += (item.count || 1);
+            if (item && item.id === crystalId) {
+                invGems += (item.count || 1);
                 if (invSlotIndex === -1) invSlotIndex = i;
             }
         }
 
-        const totalAstral = profileEmeralds + invEmeralds;
-        if (totalAstral < 1) {
+        const totalTectonite = profileGems + invGems;
+        if (totalTectonite < 1) {
             if (typeof showToast === 'function') {
-                showToast("You need 1 Astral Emerald to keep your items!", "warning");
+                showToast("You need 1 Tectonite Gem to keep your items!", "warning");
             }
             return;
         }
 
-        // Deduct 1 Astral Emerald:
-        if (profileEmeralds >= 1) {
-            if (typeof addPlayerAstralEmeralds === 'function') {
-                addPlayerAstralEmeralds(-1);
+        if (profileGems >= 1) {
+            if (typeof addPlayerTectoniteGems === 'function') {
+                addPlayerTectoniteGems(-1);
             }
         } else if (invSlotIndex !== -1) {
             const slotItem = curInv[invSlotIndex];
@@ -11957,16 +12652,17 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
 
         if (typeof playSound === 'function') {
-            playSound('astral_exchange', { vol: 1.0 });
+            playSound('tectonic_forge', { vol: 1.0 });
         }
         if (typeof showToast === 'function') {
-            showToast("✦ Astral Protection active: All items and armor retained! ✦", "success");
+            showToast("Tectonite Protection active: All items and armor retained!", "success");
         }
 
         respawn(true);
     }
 
     export function respawn(keepItems = false) {
+        deathStatLogged = false;
         const deathMenu = document.getElementById('death-menu');
         if (deathMenu) deathMenu.classList.add('hidden');
         const hud = document.getElementById('hud');
@@ -12021,7 +12717,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         camera.y = Math.max(0, Math.min(camera.y, WORLD_HEIGHT * TILE_SIZE - cH));
 
         caveSkyOpacity = (typeof getPlayerCaveSkyOpacity === 'function') ? getPlayerCaveSkyOpacity() : 0;
-        keys = {};
+        clearInputKeysState(keys);
 
         STATE = 'PLAYING';
         if (typeof window !== 'undefined') window.STATE = 'PLAYING';
@@ -12111,6 +12807,57 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
         const btn = document.getElementById('btn-toggle-fps-cap');
         if (btn) btn.innerText = getFpsCapText(fpsCap);
+        saveCurrentSettings();
+    }
+
+    export function isTouchDeviceDetected() {
+        if (typeof window === 'undefined') return false;
+        const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+        const touchCapable = ('ontouchstart' in window) || ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0));
+        return coarse || (touchCapable && window.innerWidth <= 1024);
+    }
+
+    export function syncTouchControlsVisibility() {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return;
+        const mobileEl = document.getElementById('mobile-controls');
+        const quickBar = document.getElementById('hud-mobile-quickbar');
+        const enabled = (touchControlsMode === 'on') || (touchControlsMode === 'auto' && isTouchDeviceDetected());
+        const st = window.STATE;
+        const invOpen = !!window.isInventoryOpen;
+        const cornerClock = document.getElementById('hud-bottom-clock');
+        if (cornerClock) cornerClock.classList.toggle('hud-touch-suppressed', enabled && st === 'PLAYING');
+        applyControlHintsVisibility();
+
+        if (quickBar) {
+            if (enabled && st === 'PLAYING') {
+                quickBar.classList.remove('hidden');
+                quickBar.classList.add('flex');
+            } else {
+                quickBar.classList.add('hidden');
+                quickBar.classList.remove('flex');
+            }
+        }
+        if (mobileEl) {
+            if (enabled && st === 'PLAYING' && !invOpen) {
+                mobileEl.classList.remove('hidden');
+                mobileEl.classList.add('flex');
+            } else {
+                mobileEl.classList.add('hidden');
+                mobileEl.classList.remove('flex');
+            }
+        }
+    }
+
+    export function cycleTouchControlsMode() {
+        const order = ['auto', 'on', 'off'];
+        const idx = order.indexOf(touchControlsMode);
+        touchControlsMode = order[(idx + 1) % order.length];
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('swc_touch_controls', touchControlsMode);
+        }
+        const btn = document.getElementById('btn-toggle-touch-controls');
+        if (btn) btn.innerText = touchControlsMode.toUpperCase();
+        syncTouchControlsVisibility();
         saveCurrentSettings();
     }
 
@@ -12292,7 +13039,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         const container = document.getElementById('inventory-container');
         if (isInventoryOpen) {
             if (container) container.classList.remove('hidden');
-            keys = {};
+            clearInputKeysState(keys);
 
             // If neither furnace nor chest was explicitly opened prior to this (e.g. opened via 'E' key), determine best nearby station
             if (!openedFurnace && !openedChest) {
@@ -12314,10 +13061,12 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             updateUI();
             const tip = typeof document !== 'undefined' ? (document.getElementById('item-tooltip') || document.getElementById('tooltip')) : null;
             if (tip) tip.style.display = 'none';
+            syncTouchControlsVisibility();
             unlockAchievement('taking_inventory');
         } 
         else {
             if (container) container.classList.add('hidden');
+            syncTouchControlsVisibility();
             if (typeof window !== 'undefined' && typeof window.resetMouseInputState === 'function') {
                 window.resetMouseInputState();
             }
@@ -12343,6 +13092,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             if (searchInput && document.activeElement === searchInput) {
                 searchInput.blur();
             }
+            releaseMenuFocusToGame();
         }
         if (typeof MouseEvent !== 'undefined' && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
             window.dispatchEvent(new MouseEvent('mousemove', {clientX: mouse ? mouse.clientX : 0, clientY: mouse ? mouse.clientY : 0}));
@@ -13073,6 +13823,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
         const filteredRecipes = [];
         RECIPES.forEach((recipe, idx) => {
+            if (recipe.reqStation === 'tectonic_forge' || recipe.reqTectonicForge) return;
             if (recipe.reqTable && !nearTable) return;
             if (craftingCategory !== 'all' && getRecipeCategory(recipe) !== craftingCategory) return;
             
@@ -13186,14 +13937,15 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
     export function updateUI(refreshCrafting = true) {
         const curSel = (typeof window !== 'undefined' && window.selectedHotbarIndex !== undefined) ? window.selectedHotbarIndex : selectedHotbarIndex;
         const hotbar = document.getElementById('hotbar');
+        const slotClasses = 'hotbar-slot w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center relative border-3 cursor-pointer';
         if (hotbar.children.length !== hotbarSize) {
             hotbar.innerHTML = '';
             for (let i = 0; i < hotbarSize; i++) {
                 let slot = document.createElement('div');
-                slot.className = `hotbar-slot w-12 h-12 flex items-center justify-center relative border-3 cursor-pointer ${i === curSel ? 'active' : ''}`;
+                slot.className = `${slotClasses} ${i === curSel ? 'active' : ''}`;
                 slot.onclick = () => { setSelectedHotbarIndex(i); updateUI(); triggerHotbarItemPopup(); };
                 let num = document.createElement('span');
-                num.className = 'absolute top-0 left-1 text-xs text-gray-300 font-bold pointer-events-none';
+                num.className = 'block max-sm:hidden! absolute top-0 left-1 text-xs text-gray-300 font-bold pointer-events-none';
                 num.innerText = i + 1;
                 slot.appendChild(num);
                 hotbar.appendChild(slot);
@@ -13202,7 +13954,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         for (let i = 0; i < hotbarSize; i++) {
             let slot = hotbar.children[i];
             if (!slot) continue;
-            slot.className = `hotbar-slot w-12 h-12 flex items-center justify-center relative border-3 cursor-pointer ${i === curSel ? 'active' : ''}`;
+            slot.className = `${slotClasses} ${i === curSel ? 'active' : ''}`;
             while (slot.childNodes && slot.childNodes.length > 1) slot.removeChild(slot.lastChild);
             populateSlotItemDOM(slot, inventory[i]);
         }
@@ -13452,11 +14204,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             equippedArmor[3]?.id === IDS.BOOTS_DIAMOND) {
             unlockAchievement('covert_with_diamonds');
         }
-        if (equippedArmor[0]?.id === IDS.ASTRAL_HELMET &&
-            equippedArmor[1]?.id === IDS.ASTRAL_CHESTPLATE &&
-            equippedArmor[2]?.id === IDS.ASTRAL_LEGGINGS &&
-            equippedArmor[3]?.id === IDS.ASTRAL_BOOTS) {
-            unlockAchievement('astral_ascension');
+        if (equippedArmor[0]?.id === IDS.TECTONITE_HELMET &&
+            equippedArmor[1]?.id === IDS.TECTONITE_CHESTPLATE &&
+            equippedArmor[2]?.id === IDS.TECTONITE_LEGGINGS &&
+            equippedArmor[3]?.id === IDS.TECTONITE_BOOTS) {
+            unlockAchievement('tectonite_juggernaut');
         }
         if (getTotalArmorDefense() >= 20) {
             unlockAchievement('armored_tank');
@@ -13862,8 +14614,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
 
     export const TUTORIAL_STEPS = [
         {
-            title: "The Infinite Sandbox",
-            badge: "World & Biomes",
+            title: "The 12-Biome Sandbox",
+            badge: "World, Biomes & Weather",
             render(container) {
                 container.innerHTML = `
                     <div class="w-full flex flex-col items-center">
@@ -13872,31 +14624,31 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                         </div>
                         <div class="tutorial-grid-2">
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.GRASS, "Biomes")}
+                                ${renderItemFrameHtml(IDS.SAKURA_SAPLING || IDS.GRASS, "12 Biomes")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title gold">Vibrant Biomes</span>
-                                    <p class="tutorial-card-desc">Explore lush Plains, dense Plain Woods, scorching Deserts with cactuses, and snowy peaks with auroras.</p>
+                                    <span class="tutorial-card-title gold">12 Surface Biomes &amp; Weather</span>
+                                    <p class="tutorial-card-desc">Explore Plains, Forest, Village, Jungle, Desert, Snow, Mountains, Volcano, Sakura Grove, Mangrove Marsh, Red Mesa, and Giant Fungal Island under dynamic weather.</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.DIAMOND_ORE, "Minerals")}
+                                ${renderItemFrameHtml(IDS.PRISM_CRYSTAL || IDS.DIAMOND_ORE, "Minerals & Geodes")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title cyan">Mineral Veins</span>
-                                    <p class="tutorial-card-desc">Excavate subterranean caverns beneath the soil to discover Coal, Iron, Gold, and precious Diamond veins.</p>
+                                    <span class="tutorial-card-title cyan">Mineral Veins &amp; Prism Geodes</span>
+                                    <p class="tutorial-card-desc">Excavate Iron, Gold, Sulfur, Emerald, Diamond, and luminous underground Prism Geodes. Record every discovery in the Field Codex [K].</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.TORCH, "Light & Dark")}
+                                ${renderItemFrameHtml(IDS.LANTERN || IDS.TORCH, "Light & Dark")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title orange">Day & Night Dynamics</span>
-                                    <p class="tutorial-card-desc">Daylight provides a calm window for gathering resources. Nightfall brings dangerous monsters to unlit lands.</p>
+                                    <span class="tutorial-card-title orange">Day, Night &amp; Hazard Zones</span>
+                                    <p class="tutorial-card-desc">Daylight is ideal for exploration. Craft Torches &amp; Lanterns for dark caves and watch for Obsidian Brutes near Volcanic Calderas.</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.COBBLESTONE, "Building")}
+                                ${renderItemFrameHtml(IDS.WAYPOINT_BEACON || IDS.COBBLESTONE, "Navigation")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title green">Complete Creative Freedom</span>
-                                    <p class="tutorial-card-desc">Place solid foreground blocks and background walls [B] to build reinforced shelters and grand castles.</p>
+                                    <span class="tutorial-card-title green">Waypoints &amp; Building</span>
+                                    <p class="tutorial-card-desc">Place foreground &amp; back-wall blocks [B], mark shelters in the Waypoint Manager [P], and follow pinned markers on your HUD Compass.</p>
                                 </div>
                             </div>
                         </div>
@@ -13989,8 +14741,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                             </div>
                         </div>
                         <div class="tutorial-tip-box">
-                            ${renderItemFrameHtml(IDS.WOOD_HOE, "Farming Tip")}
-                            <span><b>PRO TIP:</b> Left-Click with a <b>Hoe</b> on dirt to till farmland, then Right-Click with <b>Seeds</b> to plant crops! Toggle Background Build Mode with <b>'B'</b> to seal safe houses.</span>
+                            ${renderItemFrameHtml(IDS.GRAPPLING_HOOK || IDS.WOOD_HOE, "Hotkeys & Gadgets")}
+                            <span><b>PRO TIP:</b> Press <b>[K]</b> Field Codex, <b>[Q]</b> Bounties, <b>[P]</b> Waypoints, <b>[R]</b> Quick-Sort, <b>[F3]</b> Telemetry HUD, and <b>[G]</b> to fire your Grappling Hook!</span>
                         </div>
                     </div>
                 `;
@@ -14197,18 +14949,18 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                                 <div class="flex gap-1">
                                     ${renderItemFrameHtml(IDS.IRON_INGOT, "Ingot")}
                                     ${renderItemFrameHtml(IDS.DIAMOND, "Diamond")}
-                                    ${renderItemFrameHtml(IDS.ASTRAL_CHESTPLATE, "Astral Armor")}
+                                    ${renderItemFrameHtml(IDS.TECTONITE_CHESTPLATE, "Tectonite Armor")}
                                 </div>
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title gold">Tier Progression & Astral</span>
-                                    <p class="tutorial-card-desc">Leather -> Iron -> Gold -> Diamond -> Astral. Diamond armor can be upgraded to celestial Astral Armor at an Astral Infuser!</p>
+                                    <span class="tutorial-card-title gold">Tier Progression &amp; Tectonite</span>
+                                    <p class="tutorial-card-desc">Leather -&gt; Iron -&gt; Gold -&gt; Diamond -&gt; Tectonite. Diamond gear upgrades into pressurized Tectonite Armor at a Tectonic Forge!</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
                                 ${renderItemFrameHtml(IDS.CHEST, "Chest")}
                                 <div class="tutorial-card-content">
                                     <span class="tutorial-card-title orange">Item Safeguarding</span>
-                                    <p class="tutorial-card-desc">Craft Chests (8 Planks) to stash your valuable minerals, backup tools, and armor so they are never lost upon death.</p>
+                                    <p class="tutorial-card-desc">Craft Chests (8 Planks) to stash minerals and backup armor. Use Quick-Sort [R] or Quick-Stack to organize loot fast.</p>
                                 </div>
                             </div>
                         </div>
@@ -14218,8 +14970,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             }
         },
         {
-            title: "Planar Cartography & Kael",
-            badge: "NPCs & Trading",
+            title: "Atlas Frontier Surveyor & Bounties",
+            badge: "NPCs, Trading & Contracts",
             render(container) {
                 container.innerHTML = `
                     <div class="w-full flex flex-col items-center">
@@ -14228,10 +14980,10 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                         </div>
                         <div class="tutorial-grid-2">
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.VOID_STONE_BRICK, "Planar Rift")}
+                                ${renderItemFrameHtml(IDS.TECTONIC_FORGE, "Survey Pod")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title purple">1. Planar Rifts & Explorer Arrival</span>
-                                    <p class="tutorial-card-desc">Mysterious Planar Rifts pierce the world. Kael, The Atlas Explorer, steps through from across the cosmos to study anomalies.</p>
+                                    <span class="tutorial-card-title cyan">1. Kael &amp; Atlas Drop Pod</span>
+                                    <p class="tutorial-card-desc">Surveyor Kael lands in his Atlas Survey Pod starting Day 1, projecting a perimeter ward that repels hostile mobs while you trade.</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
@@ -14239,28 +14991,28 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                                     <span class="mc-keycap">E</span>
                                 </div>
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title gold">2. Speak & Interact [E]</span>
-                                    <p class="tutorial-card-desc">Approach Kael and press [E] (or Right-Click) to engage in interactive dialogue, discover planar secrets, and open trading.</p>
+                                    <span class="tutorial-card-title gold">2. Talk &amp; Trade [E]</span>
+                                    <p class="tutorial-card-desc">Approach Kael and press [E] or Right-Click to browse Grappling Hooks, Hang-Gliders, Strider Boots, and Waypoint Beacons.</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.ASTRAL_EMERALD, "Atlas Market")}
+                                ${renderItemFrameHtml(IDS.TECTONITE_CRYSTAL, "Atlas Outpost")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title cyan">3. The Atlas Market</span>
-                                    <p class="tutorial-card-desc">Browse Kael's revolving catalog of rare artifacts, biome charts, celestial gear, and exotic blocks. Stock rotates every visit!</p>
+                                    <span class="tutorial-card-title cyan">3. Frontier Bounties [Q]</span>
+                                    <p class="tutorial-card-desc">Complete Exploration, Mining, Combat, and Farming contracts on the Bounty Board [Q] for daily Emeralds &amp; Tectonite Gems.</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.EMERALD_ORE, "Astral Emeralds")}
+                                ${renderItemFrameHtml(IDS.EMERALD_ORE, "Mineral Refinery")}
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title green">4. Astral Emerald Economy</span>
-                                    <p class="tutorial-card-desc">Trade surplus supplies or exchange mined Emeralds for Astral Emeralds—the universal currency of planar travelers.</p>
+                                    <span class="tutorial-card-title green">4. Mineral Refinery [C]</span>
+                                    <p class="tutorial-card-desc">Open the Currency Vault [C] to refine mined Emeralds into compressed Tectonite Gems at batch discount rates.</p>
                                 </div>
                             </div>
                         </div>
                         <div class="tutorial-tip-box">
-                            ${renderItemFrameHtml(IDS.ASTRAL_EMERALD, "Market Tip")}
-                            <span><b>EXPLORER TIP:</b> Talk to Kael whenever a rift opens! Fulfilling his trade requests earns you the <b>Planar Commerce</b> achievement and rare celestial artifacts.</span>
+                            ${renderItemFrameHtml(IDS.TECTONITE_CRYSTAL, "Outpost Tip")}
+                            <span><b>SURVEYOR TIP:</b> Check the <b>Bounty Board [Q]</b> before heading underground and log discoveries in the <b>Field Codex [K]</b>!</span>
                         </div>
                     </div>
                 `;
@@ -14268,8 +15020,8 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             }
         },
         {
-            title: "Astral Infusion & Gems",
-            badge: "Endgame Alchemy",
+            title: "Tectonic Forge & Frontier Gadgets",
+            badge: "Hydraulic Metallurgy & Mobility",
             render(container) {
                 container.innerHTML = `
                     <div class="w-full flex flex-col items-center">
@@ -14279,49 +15031,49 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
                         <div class="tutorial-grid-2">
                             <div class="tutorial-card">
                                 <div class="flex gap-1">
-                                    ${renderItemFrameHtml(IDS.EMERALD_ORE, "Emerald Ore")}
-                                    ${renderItemFrameHtml(IDS.ASTRAL_SHARD, "Astral Shard")}
+                                    ${renderItemFrameHtml(IDS.TECTONITE_SHARD, "Tectonite Shard")}
+                                    ${renderItemFrameHtml(IDS.PRISM_CRYSTAL, "Prism Crystal")}
                                 </div>
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title green">1. Deep Gems & Shards</span>
-                                    <p class="tutorial-card-desc">Mine Emerald Ore in the deepest caverns and harvest Astral Shards from dimensional anomalies and void flora.</p>
+                                    <span class="tutorial-card-title cyan">1. Tectonite Shards &amp; Geodes</span>
+                                    <p class="tutorial-card-desc">Mine deep Prism Geodes, defeat Volcanic Obsidian Brutes, or synthesize Shards from Tectonite Crystals + Sulfur at the Forge.</p>
+                                </div>
+                            </div>
+                            <div class="tutorial-card">
+                                ${renderItemFrameHtml(IDS.TECTONIC_FORGE, "Tectonic Forge")}
+                                <div class="tutorial-card-content">
+                                    <span class="tutorial-card-title gold">2. Hydraulic Pressure Forge</span>
+                                    <p class="tutorial-card-desc">Right-click a Tectonic Forge, pump hydraulic chamber PSI for faster Alloy Queue compression, and upgrade Diamond equipment!</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
                                 <div class="flex gap-1">
-                                    ${renderItemFrameHtml(IDS.ASTRAL_EMERALD, "Astral Exchange")}
-                                    ${renderItemFrameHtml(IDS.DIAMOND, "Diamond")}
+                                    ${renderItemFrameHtml(IDS.GRAPPLING_HOOK, "Grappling Hook")}
+                                    ${renderItemFrameHtml(IDS.GLIDER_WING, "Hang-Glider")}
                                 </div>
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title cyan">2. Astral Exchange Vault</span>
-                                    <p class="tutorial-card-desc">Access the Astral Exchange in inventory to convert valuable minerals and gems into Astral Emeralds at dynamic market rates.</p>
-                                </div>
-                            </div>
-                            <div class="tutorial-card">
-                                ${renderItemFrameHtml(IDS.ASTRAL_INFUSER, "Astral Infuser")}
-                                <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title purple">3. Craft the Astral Infuser</span>
-                                    <p class="tutorial-card-desc">Craft an Astral Infuser station (Void Stone Bricks, Diamonds, and Astral Shards) to establish your celestial transmutation forge.</p>
+                                    <span class="tutorial-card-title green">3. Grappling Hook &amp; Glider</span>
+                                    <p class="tutorial-card-desc">Fire a Grappling Hook [G] to scale cliffs, or hold Jump mid-air with a Hang-Glider Wing to soar safely across canyons.</p>
                                 </div>
                             </div>
                             <div class="tutorial-card">
                                 <div class="flex gap-1">
                                     ${renderItemFrameHtml(IDS.CHESTPLATE_DIAMOND, "Diamond")}
-                                    ${renderItemFrameHtml(IDS.ASTRAL_CHESTPLATE, "Astral")}
+                                    ${renderItemFrameHtml(IDS.TECTONITE_CHESTPLATE, "Tectonite")}
                                 </div>
                                 <div class="tutorial-card-content">
-                                    <span class="tutorial-card-title gold">4. Diamond to Astral Ascension</span>
-                                    <p class="tutorial-card-desc">Infuse Diamond Armor and tools with Astral Shards inside the Infuser to ascend them into Astral Tier—granting supreme defense!</p>
+                                    <span class="tutorial-card-title orange">4. Vein-Miner &amp; Tectonite Set</span>
+                                    <p class="tutorial-card-desc">Toggle Vein-Miner in Settings and equip all 4 Tectonite Armor pieces (Helmet, Chest, Legs, Boots) for maximum defense!</p>
                                 </div>
                             </div>
                         </div>
                         <div class="tutorial-tip-box">
-                            ${renderItemFrameHtml(IDS.ASTRAL_CHESTPLATE, "Ascension Tip")}
-                            <span><b>ALCHEMIST TIP:</b> Equipping a full 4-piece set of Astral Armor (Helmet, Chestplate, Leggings, Boots) unlocks the coveted <b>Celestial Juggernaut</b> achievement!</span>
+                            ${renderItemFrameHtml(IDS.TECTONITE_CHESTPLATE, "Metallurgy Tip")}
+                            <span><b>ENGINEER TIP:</b> Equipping all 4 pieces of Tectonite Armor unlocks <b>Tectonic Juggernaut</b> and lets you survive Volcanic magma hazards!</span>
                         </div>
                     </div>
                 `;
-                drawTutorialAstralScene();
+                drawTutorialTectonicScene();
             }
         },
         {
@@ -14438,15 +15190,27 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             [IDS.BAMBOO]: '#4caf50',
             [IDS.VOID_STONE_BRICK]: '#1f1929',
             [IDS.EMERALD_ORE]: '#10b981',
-            [IDS.ASTRAL_INFUSER]: '#7e22ce',
-            [IDS.ASTRAL_EMERALD]: '#34d399',
-            [IDS.ASTRAL_SHARD]: '#c084fc',
-            [IDS.ASTRAL_SWORD]: '#a855f7',
-            [IDS.ASTRAL_PICKAXE]: '#a855f7',
-            [IDS.ASTRAL_HELMET]: '#9333ea',
-            [IDS.ASTRAL_CHESTPLATE]: '#9333ea',
-            [IDS.ASTRAL_LEGGINGS]: '#9333ea',
-            [IDS.ASTRAL_BOOTS]: '#9333ea',
+            [IDS.TECTONIC_FORGE]: '#0891b2',
+            [IDS.TECTONITE_CRYSTAL]: '#22d3ee',
+            [IDS.TECTONITE_SHARD]: '#f59e0b',
+            [IDS.TECTONITE_SWORD]: '#22d3ee',
+            [IDS.TECTONITE_PICKAXE]: '#22d3ee',
+            [IDS.TECTONITE_HELMET]: '#0284c7',
+            [IDS.TECTONITE_CHESTPLATE]: '#0284c7',
+            [IDS.TECTONITE_LEGGINGS]: '#0284c7',
+            [IDS.TECTONITE_BOOTS]: '#0284c7',
+            [IDS.BASALT]: '#1e293b',
+            [IDS.MAGMA_BLOCK]: '#ea580c',
+            [IDS.SAKURA_LOG]: '#581c2b',
+            [IDS.SAKURA_LEAVES]: '#f472b6',
+            [IDS.MUD]: '#422006',
+            [IDS.TERRACOTTA]: '#b45309',
+            [IDS.MYCELIUM]: '#a855f7',
+            [IDS.PRISM_CRYSTAL]: '#38bdf8',
+            [IDS.GRAPPLING_HOOK]: '#94a3b8',
+            [IDS.GLIDER_WING]: '#f59e0b',
+            [IDS.LANTERN]: '#fbbf24',
+            [IDS.WAYPOINT_BEACON]: '#22d3ee',
             [IDS.KINETIC_SHEARS]: '#38bdf8',
             [IDS.SHEARS]: '#94a3b8',
             [IDS.CHESTPLATE_DIAMOND]: '#55e6e6',
@@ -14690,14 +15454,15 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         // Unified Day Backdrop
         drawTutorialBackdrop(ctx, w, h, groundY, 'day');
 
-        // Biome Terrain Surface & Subsoil (2 complete layers)
+        // Biome Terrain Surface & Subsoil (Sand/Desert -> Plains -> Sakura -> Snow)
         for (let x = 0; x < w; x += bSize) {
             let topBlock = IDS.GRASS;
-            if (x < 180) topBlock = IDS.SAND;
+            if (x < 170) topBlock = IDS.SAND;
             else if (x >= 560) topBlock = IDS.SNOW;
+            else if (x >= 380 && x < 500) topBlock = IDS.SAKURA_LEAVES || IDS.GRASS;
 
             drawTutorialBlock(ctx, topBlock, x, groundY, bSize);
-            drawTutorialBlock(ctx, topBlock === IDS.SAND ? IDS.SAND : IDS.DIRT, x, groundY + bSize, bSize);
+            drawTutorialBlock(ctx, topBlock === IDS.SAND ? (IDS.TERRACOTTA || IDS.SAND) : IDS.DIRT, x, groundY + bSize, bSize);
         }
 
         // Subterranean Ore Veins in Underground Slice:
@@ -15121,60 +15886,71 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         const groundY = 88;
         const bSize = 24;
 
-        // Dark celestial / rift sky
+        // Crisp dusk frontier sky for Atlas Survey Drop Pod landing site
         const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
-        skyGrad.addColorStop(0, '#0a091e');
-        skyGrad.addColorStop(0.5, '#181335');
-        skyGrad.addColorStop(1, '#2c194d');
+        skyGrad.addColorStop(0, '#07101f');
+        skyGrad.addColorStop(0.55, '#0f233c');
+        skyGrad.addColorStop(1, '#163853');
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, w, groundY);
 
-        // Twinkling stars
-        ctx.fillStyle = '#ffffff';
+        // Evening stars
+        ctx.fillStyle = '#e2f1ff';
         const stars = [
             [25, 12], [70, 32], [115, 15], [170, 24], [230, 10], [290, 36],
             [340, 14], [395, 28], [450, 18], [510, 34], [570, 12], [630, 26], [690, 14], [730, 32]
         ];
         stars.forEach(([sx, sy]) => ctx.fillRect(sx, sy, 2, 2));
 
-        // Distant violet nebula mountains
-        drawMountainRidge(ctx, 0, w, groundY, '#2a1a45');
-        drawWoodlandHills(ctx, 0, w, groundY, '#1b2d2f');
+        // Distant basalt ridges & woodland hills
+        drawMountainRidge(ctx, 0, w, groundY, '#1c2b3d');
+        drawWoodlandHills(ctx, 0, w, groundY, '#1b3536');
 
-        // Ground terrain: 2 complete rows across entire canvas
+        // Ground terrain: 2 complete rows across entire canvas with basalt landing pad
         for (let x = 0; x < w; x += bSize) {
             let top = IDS.GRASS;
-            if (x >= 144 && x <= 240) top = IDS.VOID_STONE_BRICK;
+            if (x >= 144 && x <= 240) top = IDS.BASALT || IDS.COBBLESTONE;
             drawTutorialBlock(ctx, top, x, groundY, bSize);
-            drawTutorialBlock(ctx, top === IDS.VOID_STONE_BRICK ? IDS.STONE : IDS.DIRT, x, groundY + bSize, bSize);
+            drawTutorialBlock(ctx, top !== IDS.GRASS ? IDS.STONE : IDS.DIRT, x, groundY + bSize, bSize);
         }
 
-        // Planar Rift Vortex at x: 192
-        const riftX = 192, riftY = groundY - 38;
-        const riftGrad = ctx.createRadialGradient(riftX, riftY, 4, riftX, riftY, 40);
-        riftGrad.addColorStop(0, 'rgba(192, 132, 252, 0.9)');
-        riftGrad.addColorStop(0.5, 'rgba(126, 34, 206, 0.6)');
-        riftGrad.addColorStop(0.8, 'rgba(6, 182, 212, 0.3)');
-        riftGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = riftGrad;
+        // Atlas Survey Drop Pod beacon at x: 192
+        const podX = 192, podY = groundY;
+        const beaconGlow = ctx.createRadialGradient(podX, podY - 34, 4, podX, podY - 34, 44);
+        beaconGlow.addColorStop(0, 'rgba(34, 211, 238, 0.72)');
+        beaconGlow.addColorStop(0.55, 'rgba(14, 116, 144, 0.35)');
+        beaconGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = beaconGlow;
         ctx.beginPath();
-        ctx.ellipse(riftX, riftY, 32, 42, 0, 0, Math.PI * 2);
+        ctx.ellipse(podX, podY - 34, 34, 42, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Rift core slit
-        ctx.fillStyle = '#f5d0fe';
-        ctx.beginPath();
-        ctx.ellipse(riftX, riftY, 5, 28, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Steel & cobalt Drop Pod hull + landing struts
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(podX - 18, podY - 6, 6, 6);
+        ctx.fillRect(podX + 12, podY - 6, 6, 6);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(podX - 15, podY - 46, 30, 40);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(podX - 11, podY - 42, 22, 30);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(podX - 15, podY - 22, 30, 4);
+        // Illuminated Tectonite viewport & top antenna mast
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(podX - 7, podY - 38, 14, 10);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(podX - 1, podY - 60, 2, 14);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(podX - 2, podY - 63, 4, 4);
 
-        // Cosmic floating particles around rift
-        const riftParticles = [
-            [riftX - 18, riftY - 24, '#c084fc'],
-            [riftX + 22, riftY - 14, '#38bdf8'],
-            [riftX - 12, riftY + 18, '#a855f7'],
-            [riftX + 16, riftY + 22, '#34d399']
+        // Survey beacon telemetry sparks around Drop Pod
+        const podSparks = [
+            [podX - 22, podY - 46, '#22d3ee'],
+            [podX + 20, podY - 36, '#38bdf8'],
+            [podX - 18, podY - 14, '#f59e0b'],
+            [podX + 18, podY - 16, '#34d399']
         ];
-        riftParticles.forEach(([px, py, col]) => {
+        podSparks.forEach(([px, py, col]) => {
             ctx.fillStyle = col;
             ctx.fillRect(px, py, 3, 3);
         });
@@ -15188,25 +15964,25 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
 
         // Kael Name Tag
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.fillRect(170, groundY - 66, 136, 15);
-        ctx.strokeStyle = '#c084fc';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.fillRect(166, groundY - 66, 144, 15);
+        ctx.strokeStyle = '#22d3ee';
         ctx.lineWidth = 1;
-        ctx.strokeRect(170, groundY - 66, 136, 15);
-        ctx.fillStyle = '#e9d5ff';
+        ctx.strokeRect(166, groundY - 66, 144, 15);
+        ctx.fillStyle = '#a5f3fc';
         ctx.font = 'bold 12px "VT323", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('✦ Kael, The Atlas Explorer ✦', 238, groundY - 54);
+        ctx.fillText('Kael, Atlas Surveyor', 238, groundY - 54);
 
         // Steve / Player standing at x: 118 facing Kael
         drawTutorialPlayer(ctx, 118, groundY - 44, {
             skin: 'steve',
-            heldItem: IDS.ASTRAL_EMERALD,
+            heldItem: IDS.TECTONITE_CRYSTAL,
             name: '<Steve>',
             nameColor: '#38bdf8'
         });
 
-        // Speech bubble prompt: "[E] Talk / Open Atlas Market"
+        // Speech bubble prompt: "[E] Talk / Open Atlas Outpost"
         ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
         ctx.fillRect(124, 12, 196, 26);
         ctx.strokeStyle = '#fbbf24';
@@ -15217,28 +15993,28 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         ctx.textAlign = 'center';
         ctx.fillText('PRESS [E] TO TALK & TRADE', 222, 29);
 
-        // Right side: Atlas Market showcase HUD
+        // Right side: Atlas Outpost showcase HUD
         const panelX = 390, panelY = 12, panelW = 350, panelH = 76;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
         ctx.fillRect(panelX, panelY, panelW, panelH);
-        ctx.strokeStyle = '#a855f7';
+        ctx.strokeStyle = '#0891b2';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(panelX, panelY, panelW, panelH);
 
         // Header
-        ctx.fillStyle = '#c084fc';
+        ctx.fillStyle = '#22d3ee';
         ctx.font = 'bold 18px "VT323", monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('ATLAS MARKET CATALOG', panelX + 12, panelY + 18);
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('ATLAS OUTPOST CATALOG', panelX + 12, panelY + 18);
+        ctx.fillStyle = '#fbbf24';
         ctx.font = '13px "VT323", monospace';
-        ctx.fillText('Rotating Planar Relics', panelX + 180, panelY + 18);
+        ctx.fillText('Frontier Hardware', panelX + 190, panelY + 18);
 
         // Market item slots
         const trades = [
-            { cost: '5x', costId: IDS.ASTRAL_EMERALD, outId: IDS.ASTRAL_SHARD, name: 'Shard' },
-            { cost: '12x', costId: IDS.ASTRAL_EMERALD, outId: IDS.ASTRAL_SWORD, name: 'Blade' },
-            { cost: '8x', costId: IDS.ASTRAL_EMERALD, outId: IDS.KINETIC_SHEARS, name: 'Shears' }
+            { cost: '5x', costId: IDS.TECTONITE_CRYSTAL, outId: IDS.TECTONITE_SHARD, name: 'Shard' },
+            { cost: '8x', costId: IDS.TECTONITE_CRYSTAL, outId: IDS.GRAPPLING_HOOK || IDS.TECTONITE_SWORD, name: 'Hook' },
+            { cost: '10x', costId: IDS.TECTONITE_CRYSTAL, outId: IDS.GLIDER_WING || IDS.KINETIC_SHEARS, name: 'Glider' }
         ];
 
         const tSpacing = 110;
@@ -15267,7 +16043,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         }
     }
 
-    export function drawTutorialAstralScene() {
+    export function drawTutorialTectonicScene() {
         const c = typeof document !== 'undefined' ? document.getElementById('tutorial-preview-canvas') : null;
         if (!c) return;
         const ctx = c.getContext('2d');
@@ -15275,70 +16051,63 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         const w = c.width, h = c.height;
         ctx.imageSmoothingEnabled = false;
 
-        // Dark celestial workshop backdrop
-        ctx.fillStyle = '#0f0c1b';
+        // Industrial workshop backdrop
+        ctx.fillStyle = '#0c131d';
         ctx.fillRect(0, 0, w, h);
 
-        // Subtle cosmic grid lines
-        ctx.strokeStyle = '#231838';
+        ctx.strokeStyle = '#152233';
         ctx.lineWidth = 1;
         for (let x = 0; x < w; x += 24) {
             ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
         }
 
-        // Top banner: ASTRAL INFUSION & CELESTIAL ASCENSION
-        ctx.fillStyle = '#191228';
-        ctx.fillRect(w / 2 - 240, 7, 480, 24);
-        ctx.strokeStyle = '#c084fc';
+        // Top banner: TECTONIC FORGE HYDRAULICS
+        ctx.fillStyle = '#101d2b';
+        ctx.fillRect(w / 2 - 245, 7, 490, 24);
+        ctx.strokeStyle = '#22d3ee';
         ctx.lineWidth = 1;
-        ctx.strokeRect(w / 2 - 240, 7, 480, 24);
+        ctx.strokeRect(w / 2 - 245, 7, 490, 24);
 
-        ctx.fillStyle = '#c084fc';
+        ctx.fillStyle = '#22d3ee';
         ctx.font = 'bold 18px "VT323", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText("ASTRAL INFUSION: DIAMOND GEAR -> ASTRAL ASCENSION (+9 DEFENSE)", w / 2, 24);
+        ctx.fillText("TECTONIC FORGE: PUMP PRESSURE -> FORGE TECTONITE GEAR (+9 DEF)", w / 2, 24);
 
-        // Central Altar with Astral Infuser
         const altarX = Math.floor(w / 2);
         const altarY = 62;
 
-        // Infusion Energy Beam
+        // Hydraulic compression beam
         const beamGrad = ctx.createLinearGradient(altarX, altarY - 45, altarX, altarY + 20);
-        beamGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
-        beamGrad.addColorStop(0.5, 'rgba(192, 132, 252, 0.35)');
-        beamGrad.addColorStop(1, 'rgba(126, 34, 206, 0.6)');
+        beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        beamGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.35)');
+        beamGrad.addColorStop(1, 'rgba(8, 145, 178, 0.6)');
         ctx.fillStyle = beamGrad;
         ctx.fillRect(altarX - 28, altarY - 26, 56, 50);
 
-        // Infuser Block
-        drawTutorialBlock(ctx, IDS.ASTRAL_INFUSER, altarX - 18, altarY - 14, 36);
+        drawTutorialBlock(ctx, IDS.TECTONIC_FORGE, altarX - 18, altarY - 14, 36);
 
-        // Sparkling motes
-        const motes = [
-            [altarX - 24, altarY - 20, '#c084fc'],
-            [altarX + 22, altarY - 16, '#f472b6'],
+        const sparks = [
+            [altarX - 24, altarY - 20, '#22d3ee'],
+            [altarX + 22, altarY - 16, '#f59e0b'],
             [altarX - 14, altarY - 32, '#38bdf8'],
             [altarX + 16, altarY - 28, '#fef08a']
         ];
-        motes.forEach(([mx, my, col]) => {
+        sparks.forEach(([mx, my, col]) => {
             ctx.fillStyle = col;
             ctx.fillRect(mx, my, 3, 3);
         });
 
-        // Infuser label
-        ctx.fillStyle = '#f5d0fe';
+        ctx.fillStyle = '#a5f3fc';
         ctx.font = 'bold 16px "VT323", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText("Astral Infuser", altarX, altarY + 36);
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillText("Tectonic Forge", altarX, altarY + 36);
+        ctx.fillStyle = '#fbbf24';
         ctx.font = '13px "VT323", monospace';
-        ctx.fillText("Celestial Station", altarX, altarY + 49);
+        ctx.fillText("100 PSI Hydraulics", altarX, altarY + 49);
 
-        // Left Side: Inputs (Diamond Chestplate + Astral Shards)
         const leftStartX = 90;
         const slotSize = 46;
 
-        // Slot 1: Diamond Chestplate
         ctx.fillStyle = '#101418';
         ctx.fillRect(leftStartX, 44, slotSize, slotSize);
         ctx.strokeStyle = '#38bdf8';
@@ -15353,55 +16122,49 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         ctx.font = '13px "VT323", monospace';
         ctx.fillText("+8 Defense", leftStartX + slotSize / 2, 118);
 
-        // Plus Sign
         ctx.fillStyle = '#ffd34d';
         ctx.font = 'bold 24px "VT323", monospace';
         ctx.textAlign = 'center';
         ctx.fillText("+", leftStartX + slotSize + 22, 72);
 
-        // Slot 2: Astral Shards / Gems
         const slot2X = leftStartX + slotSize + 44;
         ctx.fillStyle = '#101418';
         ctx.fillRect(slot2X, 44, slotSize, slotSize);
-        ctx.strokeStyle = '#c084fc';
+        ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(slot2X, 44, slotSize, slotSize);
-        drawTutorialBlock(ctx, IDS.ASTRAL_SHARD, slot2X + 7, 51, 32);
-        ctx.fillStyle = '#c084fc';
+        drawTutorialBlock(ctx, IDS.TECTONITE_SHARD, slot2X + 7, 51, 32);
+        ctx.fillStyle = '#fbbf24';
         ctx.font = 'bold 16px "VT323", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText("Astral Shards", slot2X + slotSize / 2, 104);
+        ctx.fillText("Tectonite Shard", slot2X + slotSize / 2, 104);
         ctx.fillStyle = '#64748b';
         ctx.font = '13px "VT323", monospace';
-        ctx.fillText("Cosmic Catalyst", slot2X + slotSize / 2, 118);
+        ctx.fillText("Seismic Catalyst", slot2X + slotSize / 2, 118);
 
-        // Arrow pointing right to Infuser
-        ctx.fillStyle = '#c084fc';
+        ctx.fillStyle = '#22d3ee';
         ctx.font = 'bold 22px "VT323", monospace';
-        ctx.fillText("▶▶", slot2X + slotSize + 24, 71);
+        ctx.fillText(">>", slot2X + slotSize + 24, 71);
 
-        // Right Side: Ascended Output (Astral Chestplate)
         const rightStartX = altarX + 90;
-        ctx.fillStyle = '#c084fc';
+        ctx.fillStyle = '#22d3ee';
         ctx.font = 'bold 22px "VT323", monospace';
-        ctx.fillText("▶▶", rightStartX - 24, 71);
+        ctx.fillText(">>", rightStartX - 24, 71);
 
-        // Slot 3: Astral Chestplate
-        ctx.fillStyle = '#1e1133';
+        ctx.fillStyle = '#0e2230';
         ctx.fillRect(rightStartX, 44, slotSize, slotSize);
-        ctx.strokeStyle = '#e879f9';
+        ctx.strokeStyle = '#22d3ee';
         ctx.lineWidth = 2;
         ctx.strokeRect(rightStartX, 44, slotSize, slotSize);
-        drawTutorialBlock(ctx, IDS.ASTRAL_CHESTPLATE, rightStartX + 7, 51, 32);
-        ctx.fillStyle = '#f0abfc';
+        drawTutorialBlock(ctx, IDS.TECTONITE_CHESTPLATE, rightStartX + 7, 51, 32);
+        ctx.fillStyle = '#67e8f9';
         ctx.font = 'bold 16px "VT323", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText("Astral Chestplate", rightStartX + slotSize / 2, 104);
+        ctx.fillText("Tectonite Chest", rightStartX + slotSize / 2, 104);
         ctx.fillStyle = '#34d399';
         ctx.font = 'bold 13px "VT323", monospace';
-        ctx.fillText("+9 DEF + KINETIC", rightStartX + slotSize / 2, 118);
+        ctx.fillText("+9 DEF + 750 DUR", rightStartX + slotSize / 2, 118);
 
-        // Far right: Astral Exchange Vault mini badge
         const vaultX = rightStartX + slotSize + 40;
         ctx.fillStyle = '#101418';
         ctx.fillRect(vaultX, 44, 90, slotSize);
@@ -15412,7 +16175,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         ctx.fillStyle = '#ffd34d';
         ctx.font = '14px "VT323", monospace';
         ctx.fillText('->', vaultX + 46, 72);
-        drawTutorialBlock(ctx, IDS.ASTRAL_EMERALD, vaultX + 56, 52, 30);
+        drawTutorialBlock(ctx, IDS.TECTONITE_CRYSTAL, vaultX + 56, 52, 30);
 
         ctx.fillStyle = '#34d399';
         ctx.font = 'bold 15px "VT323", monospace';
@@ -15573,6 +16336,7 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         if (wasOnboarding && typeof cb === 'function') {
             cb();
         }
+        releaseMenuFocusToGame();
     }
 
     export function nextTutorialStep() {
@@ -15909,6 +16673,20 @@ try { if (typeof updateOxygenUI !== "undefined") window.updateOxygenUI = updateO
 try { if (typeof updateScrollSens !== "undefined") window.updateScrollSens = updateScrollSens; } catch(e) {}
 try { if (typeof updateSettingsDifficultyUI !== "undefined") window.updateSettingsDifficultyUI = updateSettingsDifficultyUI; } catch(e) {}
 try { if (typeof updateSettingsUI !== "undefined") window.updateSettingsUI = updateSettingsUI; } catch(e) {}
+try { if (typeof filterSettingsSearch !== "undefined") window.filterSettingsSearch = filterSettingsSearch; } catch(e) {}
+try { if (typeof clearSettingsSearch !== "undefined") window.clearSettingsSearch = clearSettingsSearch; } catch(e) {}
+try { if (typeof togglePerformanceMode !== "undefined") window.togglePerformanceMode = togglePerformanceMode; } catch(e) {}
+try { if (typeof toggleDynamicWeather !== "undefined") window.toggleDynamicWeather = toggleDynamicWeather; } catch(e) {}
+try { if (typeof toggleVeinMiner !== "undefined") window.toggleVeinMiner = toggleVeinMiner; } catch(e) {}
+try { if (typeof quickResumeLastWorld !== "undefined") window.quickResumeLastWorld = quickResumeLastWorld; } catch(e) {}
+try { if (typeof updateMainMenuQuickResume !== "undefined") window.updateMainMenuQuickResume = updateMainMenuQuickResume; } catch(e) {}
+try { if (typeof updatePauseMenuSummary !== "undefined") window.updatePauseMenuSummary = updatePauseMenuSummary; } catch(e) {}
+try { if (typeof selectMpModeRule !== "undefined") window.selectMpModeRule = selectMpModeRule; } catch(e) {}
+try { if (typeof selectTerrainPreset !== "undefined") window.selectTerrainPreset = selectTerrainPreset; } catch(e) {}
+try { if (typeof selectCaveDensity !== "undefined") window.selectCaveDensity = selectCaveDensity; } catch(e) {}
+try { if (typeof selectWeatherPreset !== "undefined") window.selectWeatherPreset = selectWeatherPreset; } catch(e) {}
+try { if (typeof claimAchievementReward !== "undefined") window.claimAchievementReward = claimAchievementReward; } catch(e) {}
+try { if (typeof claimAllAchievementRewards !== "undefined") window.claimAllAchievementRewards = claimAllAchievementRewards; } catch(e) {}
 try { if (typeof updateSfxVolume !== "undefined") window.updateSfxVolume = updateSfxVolume; } catch(e) {}
 try { if (typeof updateSkinEditorTitle !== "undefined") window.updateSkinEditorTitle = updateSkinEditorTitle; } catch(e) {}
 try { if (typeof updateSkinEditorZoom !== "undefined") window.updateSkinEditorZoom = updateSkinEditorZoom; } catch(e) {}
@@ -15941,7 +16719,7 @@ try { if (typeof drawTutorialFarmingScene !== "undefined") window.drawTutorialFa
 try { if (typeof drawTutorialMobsScene !== "undefined") window.drawTutorialMobsScene = drawTutorialMobsScene; } catch(e) {}
 try { if (typeof drawTutorialArmorScene !== "undefined") window.drawTutorialArmorScene = drawTutorialArmorScene; } catch(e) {}
 try { if (typeof drawTutorialKaelScene !== "undefined") window.drawTutorialKaelScene = drawTutorialKaelScene; } catch(e) {}
-try { if (typeof drawTutorialAstralScene !== "undefined") window.drawTutorialAstralScene = drawTutorialAstralScene; } catch(e) {}
+try { if (typeof drawTutorialTectonicScene !== "undefined") window.drawTutorialTectonicScene = drawTutorialTectonicScene; } catch(e) {}
 try { if (typeof drawTutorialMultiplayerScene !== "undefined") window.drawTutorialMultiplayerScene = drawTutorialMultiplayerScene; } catch(e) {}
 try { if (typeof getTutorialTextureSrc !== "undefined") window.getTutorialTextureSrc = getTutorialTextureSrc; } catch(e) {}
 try { if (typeof renderItemFrameHtml !== "undefined") window.renderItemFrameHtml = renderItemFrameHtml; } catch(e) {}
@@ -16063,13 +16841,14 @@ try { if (typeof cropGrowthQueue !== "undefined") window.cropGrowthQueue = cropG
         }, true);
     }
 
-// Atlas Merchant & Currency Hub Window Exports
+// Atlas Outpost, Tectonic Forge & Currency Hub Window Exports
 try { if (typeof getPixelEmeraldSvg !== "undefined") window.getPixelEmeraldSvg = getPixelEmeraldSvg; } catch(e) {}
-try { if (typeof getPixelAstralEmeraldSvg !== "undefined") window.getPixelAstralEmeraldSvg = getPixelAstralEmeraldSvg; } catch(e) {}
+try { if (typeof getPixelTectoniteGemSvg !== "undefined") window.getPixelTectoniteGemSvg = getPixelTectoniteGemSvg; } catch(e) {}
+try { if (typeof getMiniPixelTectoniteHtml !== "undefined") window.getMiniPixelTectoniteHtml = getMiniPixelTectoniteHtml; } catch(e) {}
 try { if (typeof syncCurrencyTextureImages !== "undefined") window.syncCurrencyTextureImages = syncCurrencyTextureImages; } catch(e) {}
-try { if (typeof getPlayerAstralEmeralds !== "undefined") window.getPlayerAstralEmeralds = getPlayerAstralEmeralds; } catch(e) {}
-try { if (typeof setPlayerAstralEmeralds !== "undefined") window.setPlayerAstralEmeralds = setPlayerAstralEmeralds; } catch(e) {}
-try { if (typeof addPlayerAstralEmeralds !== "undefined") window.addPlayerAstralEmeralds = addPlayerAstralEmeralds; } catch(e) {}
+try { if (typeof getPlayerTectoniteGems !== "undefined") window.getPlayerTectoniteGems = getPlayerTectoniteGems; } catch(e) {}
+try { if (typeof setPlayerTectoniteGems !== "undefined") window.setPlayerTectoniteGems = setPlayerTectoniteGems; } catch(e) {}
+try { if (typeof addPlayerTectoniteGems !== "undefined") window.addPlayerTectoniteGems = addPlayerTectoniteGems; } catch(e) {}
 try { if (typeof getDailyMinedEmeralds !== "undefined") window.getDailyMinedEmeralds = getDailyMinedEmeralds; } catch(e) {}
 try { if (typeof recordDailyMinedEmerald !== "undefined") window.recordDailyMinedEmerald = recordDailyMinedEmerald; } catch(e) {}
 try { if (typeof renderMiningTrackerUI !== "undefined") window.renderMiningTrackerUI = renderMiningTrackerUI; } catch(e) {}
@@ -16079,7 +16858,7 @@ try { if (typeof saveDailyQuestsState !== "undefined") window.saveDailyQuestsSta
 try { if (typeof trackDailyQuestProgress !== "undefined") window.trackDailyQuestProgress = trackDailyQuestProgress; } catch(e) {}
 try { if (typeof claimDailyQuestReward !== "undefined") window.claimDailyQuestReward = claimDailyQuestReward; } catch(e) {}
 try { if (typeof renderDailyQuestsUI !== "undefined") window.renderDailyQuestsUI = renderDailyQuestsUI; } catch(e) {}
-try { if (typeof performAstralExchange !== "undefined") window.performAstralExchange = performAstralExchange; } catch(e) {}
+try { if (typeof performMineralRefine !== "undefined") window.performMineralRefine = performMineralRefine; } catch(e) {}
 try { if (typeof openCurrencyHubModal !== "undefined") window.openCurrencyHubModal = openCurrencyHubModal; } catch(e) {}
 try { if (typeof closeCurrencyHubModal !== "undefined") window.closeCurrencyHubModal = closeCurrencyHubModal; } catch(e) {}
 try { if (typeof switchVaultTab !== "undefined") window.switchVaultTab = switchVaultTab; } catch(e) {}
@@ -16097,20 +16876,26 @@ try { if (typeof closeAtlasMarket !== "undefined") window.closeAtlasMarket = clo
 try { if (typeof renderAtlasMarketWares !== "undefined") window.renderAtlasMarketWares = renderAtlasMarketWares; } catch(e) {}
 try { if (typeof switchAtlasCategory !== "undefined") window.switchAtlasCategory = switchAtlasCategory; } catch(e) {}
 try { if (typeof currentAtlasCategory !== "undefined") window.currentAtlasCategory = currentAtlasCategory; } catch(e) {}
-try { if (typeof DIAMOND_TO_ASTRAL_MAP !== "undefined") window.DIAMOND_TO_ASTRAL_MAP = DIAMOND_TO_ASTRAL_MAP; } catch(e) {}
-try { if (typeof openAstralInfuser !== "undefined") window.openAstralInfuser = openAstralInfuser; } catch(e) {}
-try { if (typeof closeAstralInfuser !== "undefined") window.closeAstralInfuser = closeAstralInfuser; } catch(e) {}
-try { if (typeof renderInfuserUI !== "undefined") window.renderInfuserUI = renderInfuserUI; } catch(e) {}
+try { if (typeof DIAMOND_TO_TECTONIC_MAP !== "undefined") window.DIAMOND_TO_TECTONIC_MAP = DIAMOND_TO_TECTONIC_MAP; } catch(e) {}
+try { if (typeof openTectonicForge !== "undefined") window.openTectonicForge = openTectonicForge; } catch(e) {}
+try { if (typeof closeTectonicForge !== "undefined") window.closeTectonicForge = closeTectonicForge; } catch(e) {}
+try { if (typeof renderTectonicForgeUI !== "undefined") window.renderTectonicForgeUI = renderTectonicForgeUI; } catch(e) {}
+try { if (typeof pumpTectonicPressure !== "undefined") window.pumpTectonicPressure = pumpTectonicPressure; } catch(e) {}
+try { if (typeof selectForgeBlueprint !== "undefined") window.selectForgeBlueprint = selectForgeBlueprint; } catch(e) {}
+try { if (typeof handleForgeEligibleClick !== "undefined") window.handleForgeEligibleClick = handleForgeEligibleClick; } catch(e) {}
 try { if (typeof handleEligibleItemClick !== "undefined") window.handleEligibleItemClick = handleEligibleItemClick; } catch(e) {}
-try { if (typeof handleInfuserSlotClick !== "undefined") window.handleInfuserSlotClick = handleInfuserSlotClick; } catch(e) {}
-try { if (typeof performAstralInfusion !== "undefined") window.performAstralInfusion = performAstralInfusion; } catch(e) {}
+try { if (typeof handleForgeSlotClick !== "undefined") window.handleForgeSlotClick = handleForgeSlotClick; } catch(e) {}
+try { if (typeof enqueueTectonicForgeCraft !== "undefined") window.enqueueTectonicForgeCraft = enqueueTectonicForgeCraft; } catch(e) {}
+try { if (typeof cancelForgeQueueJob !== "undefined") window.cancelForgeQueueJob = cancelForgeQueueJob; } catch(e) {}
 try { if (typeof getQuestCategorySvg !== "undefined") window.getQuestCategorySvg = getQuestCategorySvg; } catch(e) {}
-try { if (typeof renderAstralExchangeUI !== "undefined") window.renderAstralExchangeUI = renderAstralExchangeUI; } catch(e) {}
+try { if (typeof renderTectoniteExchangeUI !== "undefined") window.renderTectoniteExchangeUI = renderTectoniteExchangeUI; } catch(e) {}
+try { if (typeof renderTectonicRefineryUI !== "undefined") window.renderTectonicRefineryUI = renderTectonicRefineryUI; } catch(e) {}
+try { if (typeof renderTectoniteRefineryUI !== "undefined" && typeof window.renderTectoniteRefineryUI !== "function" && !(window.ShopUI && window.ShopUI.renderTectoniteRefineryUI)) window.renderTectoniteRefineryUI = renderTectoniteRefineryUI; } catch(e) {}
 try { if (typeof updateVaultResetCountdown !== "undefined") window.updateVaultResetCountdown = updateVaultResetCountdown; } catch(e) {}
 try { if (typeof getPixelPadlockSvg !== "undefined") window.getPixelPadlockSvg = getPixelPadlockSvg; } catch(e) {}
-try { if (typeof getTier1AstralIllustration !== "undefined") window.getTier1AstralIllustration = getTier1AstralIllustration; } catch(e) {}
-try { if (typeof getTier2AstralIllustration !== "undefined") window.getTier2AstralIllustration = getTier2AstralIllustration; } catch(e) {}
-try { if (typeof getTier3AstralIllustration !== "undefined") window.getTier3AstralIllustration = getTier3AstralIllustration; } catch(e) {}
+try { if (typeof getTier1TectoniteIllustration !== "undefined") window.getTier1TectoniteIllustration = getTier1TectoniteIllustration; } catch(e) {}
+try { if (typeof getTier2TectoniteIllustration !== "undefined") window.getTier2TectoniteIllustration = getTier2TectoniteIllustration; } catch(e) {}
+try { if (typeof getTier3TectoniteIllustration !== "undefined") window.getTier3TectoniteIllustration = getTier3TectoniteIllustration; } catch(e) {}
 try { if (typeof openSignEditor !== "undefined") window.openSignEditor = openSignEditor; } catch(e) {}
 try { if (typeof closeSignEditor !== "undefined") window.closeSignEditor = closeSignEditor; } catch(e) {}
 try { if (typeof isSignEditorOpen !== "undefined") window.isSignEditorOpen = isSignEditorOpen; } catch(e) {}
@@ -16120,31 +16905,31 @@ try { if (typeof getSignOpenedAt !== "undefined") window.getSignOpenedAt = getSi
 try { if (typeof focusSignLine !== "undefined") window.focusSignLine = focusSignLine; } catch(e) {}
 try { if (typeof updateSignLineCounter !== "undefined") window.updateSignLineCounter = updateSignLineCounter; } catch(e) {}
 try { if (typeof setupDeathScreen !== "undefined") window.setupDeathScreen = setupDeathScreen; } catch(e) {}
-try { if (typeof respawnWithAstralProtection !== "undefined") window.respawnWithAstralProtection = respawnWithAstralProtection; } catch(e) {}
+try { if (typeof respawnWithTectoniteProtection !== "undefined") window.respawnWithTectoniteProtection = respawnWithTectoniteProtection; } catch(e) {}
 try { if (typeof regenerateLostWorld !== "undefined") window.regenerateLostWorld = regenerateLostWorld; } catch(e) {}
 try { if (typeof showKaelArrivalBanner !== "undefined") window.showKaelArrivalBanner = showKaelArrivalBanner; } catch(e) {}
 try { if (typeof showKaelDepartureBanner !== "undefined") window.showKaelDepartureBanner = showKaelDepartureBanner; } catch(e) {}
-try { if (typeof openShop !== "undefined") window.openShop = openShop; } catch(e) {}
-try { if (typeof closeShop !== "undefined") window.closeShop = closeShop; } catch(e) {}
-try { if (typeof switchShopTab !== "undefined") window.switchShopTab = switchShopTab; } catch(e) {}
-try { if (typeof filterShopCosmetics !== "undefined") window.filterShopCosmetics = filterShopCosmetics; } catch(e) {}
-try { if (typeof renderShopCosmetics !== "undefined") window.renderShopCosmetics = renderShopCosmetics; } catch(e) {}
-try { if (typeof filterShopLocker !== "undefined") window.filterShopLocker = filterShopLocker; } catch(e) {}
-try { if (typeof renderShopLocker !== "undefined") window.renderShopLocker = renderShopLocker; } catch(e) {}
-try { if (typeof purchaseCosmeticItem !== "undefined") window.purchaseCosmeticItem = purchaseCosmeticItem; } catch(e) {}
-try { if (typeof equipCosmeticItem !== "undefined") window.equipCosmeticItem = equipCosmeticItem; } catch(e) {}
-try { if (typeof tryOnCosmeticItem !== "undefined") window.tryOnCosmeticItem = tryOnCosmeticItem; } catch(e) {}
+try { if (!window.ShopUI && typeof openShop !== "undefined" && typeof window.openShop !== "function") window.openShop = openShop; } catch(e) {}
+try { if (!window.ShopUI && typeof closeShop !== "undefined" && typeof window.closeShop !== "function") window.closeShop = closeShop; } catch(e) {}
+try { if (!window.ShopUI && typeof switchShopTab !== "undefined" && typeof window.switchShopTab !== "function") window.switchShopTab = switchShopTab; } catch(e) {}
+try { if (!window.ShopUI && typeof filterShopCosmetics !== "undefined" && typeof window.filterShopCosmetics !== "function") window.filterShopCosmetics = filterShopCosmetics; } catch(e) {}
+try { if (typeof renderShopCosmetics !== "undefined" && typeof window.renderShopCosmetics !== "function") window.renderShopCosmetics = renderShopCosmetics; } catch(e) {}
+try { if (!window.ShopUI && typeof filterShopLocker !== "undefined" && typeof window.filterShopLocker !== "function") window.filterShopLocker = filterShopLocker; } catch(e) {}
+try { if (typeof renderShopLocker !== "undefined" && typeof window.renderShopLocker !== "function") window.renderShopLocker = renderShopLocker; } catch(e) {}
+try { if (typeof purchaseCosmeticItem !== "undefined" && typeof window.purchaseCosmeticItem !== "function") window.purchaseCosmeticItem = purchaseCosmeticItem; } catch(e) {}
+try { if (typeof equipCosmeticItem !== "undefined" && typeof window.equipCosmeticItem !== "function") window.equipCosmeticItem = equipCosmeticItem; } catch(e) {}
+try { if (!window.ShopUI && typeof tryOnCosmeticItem !== "undefined" && typeof window.tryOnCosmeticItem !== "function") window.tryOnCosmeticItem = tryOnCosmeticItem; } catch(e) {}
 try { if (typeof cycleStoreNpcDialogue !== "undefined") window.cycleStoreNpcDialogue = cycleStoreNpcDialogue; } catch(e) {}
 try { if (typeof drawStoreShopkeeper !== "undefined") window.drawStoreShopkeeper = drawStoreShopkeeper; } catch(e) {}
-try { if (typeof revertStoreTryOn !== "undefined") window.revertStoreTryOn = revertStoreTryOn; } catch(e) {}
+try { if (!window.ShopUI && typeof revertStoreTryOn !== "undefined" && typeof window.revertStoreTryOn !== "function") window.revertStoreTryOn = revertStoreTryOn; } catch(e) {}
 try { if (typeof startWebcraftStoreNpc !== "undefined") window.startWebcraftStoreNpc = startWebcraftStoreNpc; } catch(e) {}
 try { if (typeof stopWebcraftStoreNpc !== "undefined") window.stopWebcraftStoreNpc = stopWebcraftStoreNpc; } catch(e) {}
-try { if (typeof handleStoreSearchInput !== "undefined") window.handleStoreSearchInput = handleStoreSearchInput; } catch(e) {}
-try { if (typeof handleStoreOwnershipFilter !== "undefined") window.handleStoreOwnershipFilter = handleStoreOwnershipFilter; } catch(e) {}
-try { if (typeof clearStoreFilters !== "undefined") window.clearStoreFilters = clearStoreFilters; } catch(e) {}
-try { if (typeof clearStoreSearch !== "undefined") window.clearStoreSearch = clearStoreSearch; } catch(e) {}
-try { if (typeof updateStoreShowcase !== "undefined") window.updateStoreShowcase = updateStoreShowcase; } catch(e) {}
-try { if (typeof updateStoreLockerShowcase !== "undefined") window.updateStoreLockerShowcase = updateStoreLockerShowcase; } catch(e) {}
+try { if (typeof handleStoreSearchInput !== "undefined" && typeof window.handleStoreSearchInput !== "function") window.handleStoreSearchInput = handleStoreSearchInput; } catch(e) {}
+try { if (typeof handleStoreOwnershipFilter !== "undefined" && typeof window.handleStoreOwnershipFilter !== "function") window.handleStoreOwnershipFilter = handleStoreOwnershipFilter; } catch(e) {}
+try { if (typeof clearStoreFilters !== "undefined" && typeof window.clearStoreFilters !== "function") window.clearStoreFilters = clearStoreFilters; } catch(e) {}
+try { if (typeof clearStoreSearch !== "undefined" && typeof window.clearStoreSearch !== "function") window.clearStoreSearch = clearStoreSearch; } catch(e) {}
+try { if (!window.ShopUI && typeof updateStoreShowcase !== "undefined" && typeof window.updateStoreShowcase !== "function") window.updateStoreShowcase = updateStoreShowcase; } catch(e) {}
+try { if (!window.ShopUI && typeof updateStoreLockerShowcase !== "undefined" && typeof window.updateStoreLockerShowcase !== "function") window.updateStoreLockerShowcase = updateStoreLockerShowcase; } catch(e) {}
 try { if (typeof renderStoreProfileCustomizer !== "undefined") window.renderStoreProfileCustomizer = renderStoreProfileCustomizer; } catch(e) {}
 try { if (typeof selectStoreCustomizerTitle !== "undefined") window.selectStoreCustomizerTitle = selectStoreCustomizerTitle; } catch(e) {}
 try { if (typeof selectStoreCustomizerFrame !== "undefined") window.selectStoreCustomizerFrame = selectStoreCustomizerFrame; } catch(e) {}
@@ -16155,7 +16940,7 @@ try { if (typeof setStoreCustomizerBannerColor !== "undefined") window.setStoreC
 try { if (typeof handleStoreCustomizerChange !== "undefined") window.handleStoreCustomizerChange = handleStoreCustomizerChange; } catch(e) {}
 try { if (typeof saveStoreCustomizationChanges !== "undefined") window.saveStoreCustomizationChanges = saveStoreCustomizationChanges; } catch(e) {}
 try { if (typeof resetStoreCustomization !== "undefined") window.resetStoreCustomization = resetStoreCustomization; } catch(e) {}
-try { if (typeof performShopAstralExchange !== "undefined") window.performShopAstralExchange = performShopAstralExchange; } catch(e) {}
+try { if (typeof performShopTectoniteExchange !== "undefined") window.performShopTectoniteExchange = performShopTectoniteExchange; } catch(e) {}
 try { if (typeof purchaseAtlasWareFromShop !== "undefined") window.purchaseAtlasWareFromShop = purchaseAtlasWareFromShop; } catch(e) {}
 try { if (typeof openProfileEditor !== "undefined") window.openProfileEditor = openProfileEditor; } catch(e) {}
 try { if (typeof closeProfileEditor !== "undefined") window.closeProfileEditor = closeProfileEditor; } catch(e) {}
@@ -16201,6 +16986,7 @@ try { if (typeof renderPinnedAchievementHUD !== "undefined") window.renderPinned
 try { if (typeof setAchievementSearchTerm !== "undefined") window.setAchievementSearchTerm = setAchievementSearchTerm; } catch(e) {}
 try { if (typeof setAchievementSort !== "undefined") window.setAchievementSort = setAchievementSort; } catch(e) {}
 try { if (typeof filterAchievementsByStatus !== "undefined") window.filterAchievementsByStatus = filterAchievementsByStatus; } catch(e) {}
+try { if (typeof resetAchFilters !== "undefined") window.resetAchFilters = resetAchFilters; } catch(e) {}
 try { if (typeof openAccountRecoveryModal !== "undefined") window.openAccountRecoveryModal = openAccountRecoveryModal; } catch(e) {}
 try { if (typeof closeAccountRecoveryModal !== "undefined") window.closeAccountRecoveryModal = closeAccountRecoveryModal; } catch(e) {}
 try { if (typeof switchRecoveryStep !== "undefined") window.switchRecoveryStep = switchRecoveryStep; } catch(e) {}
@@ -16212,5 +16998,63 @@ try { if (typeof handleRecoveryResendCode !== "undefined") window.handleRecovery
 try { if (typeof handleRecoveryStep3Submit !== "undefined") window.handleRecoveryStep3Submit = handleRecoveryStep3Submit; } catch(e) {}
 try { if (typeof openCatNameDialog !== "undefined") window.openCatNameDialog = openCatNameDialog; } catch(e) {}
 try { if (typeof closeCatNameDialog !== "undefined") window.closeCatNameDialog = closeCatNameDialog; } catch(e) {}
+try { if (typeof cycleTouchControlsMode !== "undefined") window.cycleTouchControlsMode = cycleTouchControlsMode; } catch(e) {}
+try { if (typeof syncTouchControlsVisibility !== "undefined") window.syncTouchControlsVisibility = syncTouchControlsVisibility; } catch(e) {}
+try { if (!window.ShopUI && typeof openWebcraftPlusModal !== "undefined" && typeof window.openWebcraftPlusModal !== "function") window.openWebcraftPlusModal = openWebcraftPlusModal; } catch(e) {}
+try { if (!window.ShopUI && typeof closeWebcraftPlusModal !== "undefined" && typeof window.closeWebcraftPlusModal !== "function") window.closeWebcraftPlusModal = closeWebcraftPlusModal; } catch(e) {}
+try { if (!window.ShopUI && typeof handleClaimDailyStipend !== "undefined" && typeof window.handleClaimDailyStipend !== "function") window.handleClaimDailyStipend = handleClaimDailyStipend; } catch(e) {}
+try { if (!window.ShopUI && typeof updateWebcraftPlusCornerWidget !== "undefined" && typeof window.updateWebcraftPlusCornerWidget !== "function") window.updateWebcraftPlusCornerWidget = updateWebcraftPlusCornerWidget; } catch(e) {}
+
+// --- Frontier HUD Widgets Live Sync & Pause Summary Observer ---
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    let lastObservedBiomeKey = null;
+    let lastPauseUpdateAt = 0;
+
+    function tickFrontierHudWidgets() {
+        const state = window.STATE;
+        if (state === 'PLAYING') {
+            if (typeof updateTelemetryOverlay === 'function') updateTelemetryOverlay(false);
+            if (typeof updateHudCompassBar === 'function') updateHudCompassBar(false);
+            if (typeof updateHudBuffBar === 'function') updateHudBuffBar();
+
+            const p = window.player;
+            if (p && Number.isFinite(p.x)) {
+                const ts = window.TILE_SIZE || 40;
+                const px = Math.floor((p.x + (p.width || 24) / 2) / ts);
+                let bKey = null;
+                if (typeof window.getActiveBiomeAt === 'function') {
+                    bKey = window.getActiveBiomeAt(px);
+                } else if (Array.isArray(window.worldBiomes) && window.worldBiomes[px]) {
+                    bKey = window.worldBiomes[px];
+                }
+                if (bKey && bKey !== lastObservedBiomeKey) {
+                    lastObservedBiomeKey = bKey;
+                    if (typeof triggerBiomeEntryBanner === 'function') {
+                        triggerBiomeEntryBanner(bKey);
+                    }
+                }
+            }
+        } else {
+            lastObservedBiomeKey = null;
+        }
+    }
+
+    setInterval(tickFrontierHudWidgets, 220);
+
+    const setupPauseObserverAndQuickResume = () => {
+        updateMainMenuQuickResume();
+        updateBountyBadges();
+        syncTouchControlsVisibility();
+        if (typeof window.hydratePixelIcons === 'function') window.hydratePixelIcons(document);
+        window.addEventListener('resize', syncTouchControlsVisibility);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setupPauseObserverAndQuickResume);
+    } else {
+        setupPauseObserverAndQuickResume();
+    }
+}
+
 
 

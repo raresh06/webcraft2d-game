@@ -166,18 +166,108 @@ export function setEngineSetting(key, val) {
     else if (key === 'introEnabled') introEnabled = val;
     else if (key === 'graphicsMode') setEngineGraphicsMode(val);
     else if (key === 'accentColor') setEngineAccentColor(val);
+    else if (key === 'performanceMode') setEnginePerformanceMode(val);
+    else if (key === 'dynamicWeatherEnabled') setEngineDynamicWeather(val);
+    else if (key === 'weatherOverride') setEngineWeatherOverride(val);
+    else if (key === 'veinMinerEnabled') setEngineVeinMiner(val);
+    else if (key === 'telemetryOverlayEnabled') setEngineTelemetryOverlay(val);
+    else if (key === 'hudCompassEnabled') setEngineHudCompass(val);
     if (typeof window !== 'undefined') window[key] = val;
 }
 
+export let performanceMode = typeof localStorage !== 'undefined' ? localStorage.getItem('swc_performance_mode') === 'true' : false;
+export function setEnginePerformanceMode(val) {
+    performanceMode = !!val;
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('swc_performance_mode', String(performanceMode)); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.performanceMode = performanceMode;
+    return performanceMode;
+}
+
+export let dynamicWeatherEnabled = typeof localStorage !== 'undefined' ? localStorage.getItem('swc_dynamic_weather') !== 'false' : true;
+export function setEngineDynamicWeather(val) {
+    dynamicWeatherEnabled = !!val;
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('swc_dynamic_weather', String(dynamicWeatherEnabled)); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.dynamicWeatherEnabled = dynamicWeatherEnabled;
+    return dynamicWeatherEnabled;
+}
+
+export let weatherOverride = typeof localStorage !== 'undefined' ? (localStorage.getItem('swc_weather_override') || 'auto') : 'auto';
+export function setEngineWeatherOverride(val) {
+    weatherOverride = val || 'auto';
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('swc_weather_override', weatherOverride); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.weatherOverride = weatherOverride;
+    return weatherOverride;
+}
+
+export let veinMinerEnabled = typeof localStorage !== 'undefined' ? localStorage.getItem('swc_vein_miner') !== 'false' : true;
+export function setEngineVeinMiner(val) {
+    veinMinerEnabled = !!val;
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('swc_vein_miner', String(veinMinerEnabled)); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.veinMinerEnabled = veinMinerEnabled;
+    return veinMinerEnabled;
+}
+
+export let telemetryOverlayEnabled = typeof localStorage !== 'undefined' ? localStorage.getItem('swc_telemetry_overlay') === 'true' : false;
+export function setEngineTelemetryOverlay(val) {
+    telemetryOverlayEnabled = !!val;
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('swc_telemetry_overlay', String(telemetryOverlayEnabled)); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.telemetryOverlayEnabled = telemetryOverlayEnabled;
+    return telemetryOverlayEnabled;
+}
+
+export let hudCompassEnabled = typeof localStorage !== 'undefined' ? localStorage.getItem('swc_hud_compass') !== 'false' : true;
+export function setEngineHudCompass(val) {
+    hudCompassEnabled = !!val;
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('swc_hud_compass', String(hudCompassEnabled)); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.hudCompassEnabled = hudCompassEnabled;
+    return hudCompassEnabled;
+}
+
+export const DEFAULT_AUDIO_MIXER = { master: 1.0, music: 0.7, sfx: 0.85, ambient: 0.75, weatherAudio: true };
+export function loadAudioMixerConfig() {
+    let cfg = { ...DEFAULT_AUDIO_MIXER };
+    if (typeof localStorage !== 'undefined') {
+        try {
+            const raw = localStorage.getItem('webcraft_audio_mixer_v1');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') cfg = { ...cfg, ...parsed };
+            }
+        } catch (e) {}
+    }
+    return cfg;
+}
+export let audioMixerConfig = loadAudioMixerConfig();
+export function setEngineAudioMixerConfig(patch) {
+    audioMixerConfig = { ...audioMixerConfig, ...patch };
+    if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem('webcraft_audio_mixer_v1', JSON.stringify(audioMixerConfig)); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') window.audioMixerConfig = audioMixerConfig;
+    return audioMixerConfig;
+}
+
 export const FPS_CAP_OPTIONS = [60, 90, 120, 144, 240, 0, 30];
-export let fpsCap = typeof localStorage !== 'undefined' ? parseInt(localStorage.getItem('swc_fps_cap') || '60', 10) : 60;
-if (!FPS_CAP_OPTIONS.includes(fpsCap)) fpsCap = 60;
+export let fpsCap = typeof localStorage !== 'undefined' ? parseInt(localStorage.getItem('swc_fps_cap') || '120', 10) : 120;
+if (!FPS_CAP_OPTIONS.includes(fpsCap)) fpsCap = 120;
 
 export function setEngineFpsCap(newCap) {
     if (FPS_CAP_OPTIONS.includes(newCap)) {
         fpsCap = newCap;
     } else {
-        fpsCap = 60;
+        fpsCap = 120;
     }
     if (typeof localStorage !== 'undefined') {
         try {
@@ -233,6 +323,20 @@ if (typeof window !== 'undefined') {
     window.setMinimapShape = setMinimapShape;
     window.keepInventory = keepInventory;
     window.currentWorldAchievementsEnabled = currentWorldAchievementsEnabled;
+    window.performanceMode = performanceMode;
+    window.setEnginePerformanceMode = setEnginePerformanceMode;
+    window.dynamicWeatherEnabled = dynamicWeatherEnabled;
+    window.setEngineDynamicWeather = setEngineDynamicWeather;
+    window.weatherOverride = weatherOverride;
+    window.setEngineWeatherOverride = setEngineWeatherOverride;
+    window.veinMinerEnabled = veinMinerEnabled;
+    window.setEngineVeinMiner = setEngineVeinMiner;
+    window.telemetryOverlayEnabled = telemetryOverlayEnabled;
+    window.setEngineTelemetryOverlay = setEngineTelemetryOverlay;
+    window.hudCompassEnabled = hudCompassEnabled;
+    window.setEngineHudCompass = setEngineHudCompass;
+    window.audioMixerConfig = audioMixerConfig;
+    window.setEngineAudioMixerConfig = setEngineAudioMixerConfig;
 }
 
 

@@ -4,7 +4,7 @@
 // =============================================================================
 
 import {
-    IDS, TILE_SIZE, GRAVITY
+    IDS, TILE_SIZE, GRAVITY, getStackLimit
 } from '../core/constants.js';
 
 import {
@@ -50,6 +50,18 @@ export class ItemDrop extends PhysicsEntity {
 
     update() {
         if (!this.alive) return;
+        this.life--;
+        if (this.life <= 0) { this.alive = false; return; }
+
+        const curPlayer = (typeof player !== 'undefined' && player) ? player : (typeof window !== 'undefined' ? window.player : null);
+        // Spatial culling: distant grounded drops skip expensive fluid & AABB physics checks
+        if (curPlayer && this.isGrounded) {
+            const distSq = (curPlayer.x - this.x) * (curPlayer.x - this.x) + (curPlayer.y - this.y) * (curPlayer.y - this.y);
+            if (distSq > (48 * TILE_SIZE) * (48 * TILE_SIZE)) {
+                return;
+            }
+        }
+
         const itemGx = Math.floor((this.x + this.width / 2) / TILE_SIZE);
         const itemGy = Math.floor((this.y + this.height / 2) / TILE_SIZE);
         const fl = getFluid(itemGx, itemGy);
@@ -65,7 +77,6 @@ export class ItemDrop extends PhysicsEntity {
                     particles.push(p);
                 }
             }
-            const curPlayer = (typeof player !== 'undefined' && player) ? player : (typeof window !== 'undefined' ? window.player : null);
             const pDist = curPlayer ? Math.hypot(curPlayer.x - this.x, curPlayer.y - this.y) : 999;
             const snd = getPlaySoundFn();
             if (pDist < 16 * TILE_SIZE && snd) snd('fizz');
@@ -93,10 +104,19 @@ export class ItemDrop extends PhysicsEntity {
             }
         }
 
+        // Gentle magnet pull toward nearby player
+        if (curPlayer && !curPlayer.isDead && this.life < 5985) {
+            const pdx = (curPlayer.x + curPlayer.width / 2) - (this.x + this.width / 2);
+            const pdy = (curPlayer.y + curPlayer.height / 2) - (this.y + this.height / 2);
+            const pDist = Math.hypot(pdx, pdy);
+            if (pDist < TILE_SIZE * 1.8 && pDist > 2) {
+                this.vx += (pdx / pDist) * 0.45;
+                this.vy += (pdy / pDist) * 0.35;
+            }
+        }
+
         this.applyPhysics();
         if (this.isGrounded) this.vx *= 0.8;
-        this.life--;
-        if (this.life <= 0) this.alive = false;
     }
 
     draw(ctx, camX, camY) {
@@ -140,6 +160,29 @@ export function processDroppedItems() {
         drop.update();
         if (!drop.alive) {
             droppedItems.splice(i, 1);
+        }
+    }
+    // Periodically merge adjacent identical stackable drops to reduce entity count
+    if (frameCount % 12 === 0 && droppedItems.length > 1) {
+        for (let i = 0; i < droppedItems.length; i++) {
+            const a = droppedItems[i];
+            if (!a || !a.alive) continue;
+            const maxStack = getStackLimit(a.itemId);
+            if (maxStack <= 1 || a.count >= maxStack) continue;
+            for (let j = droppedItems.length - 1; j > i; j--) {
+                const b = droppedItems[j];
+                if (!b || !b.alive || b.itemId !== a.itemId) continue;
+                if (Math.abs(a.x - b.x) < 22 && Math.abs(a.y - b.y) < 22) {
+                    const add = Math.min(maxStack - a.count, b.count);
+                    a.count += add;
+                    b.count -= add;
+                    if (b.count <= 0) {
+                        b.alive = false;
+                        droppedItems.splice(j, 1);
+                    }
+                    if (a.count >= maxStack) break;
+                }
+            }
         }
     }
     if (droppedItems.length > 120) {

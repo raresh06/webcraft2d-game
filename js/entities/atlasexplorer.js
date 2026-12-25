@@ -1,6 +1,6 @@
 // =============================================================================
-// WEBCRAFT 2D - ATLAS EXPLORER NPC (js/entities/atlasexplorer.js)
-// Kael the Atlas Explorer, Planar Rift teleports, dialogue and cosmetics NPC
+// WEBCRAFT 2D - ATLAS FRONTIER SURVEYOR NPC (js/entities/atlasexplorer.js)
+// Kael the Atlas Frontier Surveyor, Drop Pod beacons, Tectonic Perimeter Ward & Outpost NPC
 // =============================================================================
 
 import {
@@ -131,9 +131,9 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
         p(5, 2, '#6e4428'); // Hair highlight
         p(6, 2, '#4a2e1b'); p(7, 2, '#362012'); // Bangs
         // Explorer brass goggles resting on forehead
-        p(6, 1, '#fbbf24'); p(7, 1, '#0284c7'); // Left goggle brass rim & cyan lens
-        p(8, 1, '#fbbf24'); p(9, 1, '#0284c7'); // Right goggle
-        // Human Eyes (white sclera with celestial cyan iris & dark pupil)
+        p(6, 1, '#fbbf24'); p(7, 1, '#22d3ee'); // Left goggle brass rim & cyan lens
+        p(8, 1, '#fbbf24'); p(9, 1, '#22d3ee'); // Right goggle
+        // Human Eyes (white sclera with survey-cyan iris & dark pupil)
         // Left eye at (5, 4)
         p(5, 4, '#ffffff'); p(6, 4, '#0284c7');
         p(5, 3, '#362012'); // Eyebrow
@@ -145,21 +145,21 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
         p(7, 6, '#995832'); p(8, 6, '#995832');
 
         // --- 2. TORSO (8x12 at x: 4, y: 8) ---
-        // Celestial indigo tunic base
-        rect(4, 8, 8, 12, '#1e1b4b');
-        // Open rugged leather traveler vest
+        // Atlas navy field jacket base
+        rect(4, 8, 8, 12, '#0f172a');
+        // Open rugged leather surveyor vest
         rect(4, 8, 2, 9, '#582d12');
         rect(10, 8, 2, 9, '#582d12');
         p(5, 8, '#783d19'); p(10, 8, '#783d19');
-        // Celestial collar / scarf
-        rect(6, 8, 4, 2, '#312e81');
-        p(7, 9, '#fbbf24'); // Gold celestial star clasp
-        // Diagonal leather explorer sash
-        p(5, 10, '#451a03'); p(6, 11, '#451a03'); p(7, 12, '#fbbf24'); p(8, 13, '#451a03'); p(9, 14, '#451a03');
+        // Frontier collar / scarf
+        rect(6, 8, 4, 2, '#1e3a5f');
+        p(7, 9, '#f59e0b'); // Amber Tectonite survey badge
+        // Diagonal leather surveyor harness
+        p(5, 10, '#451a03'); p(6, 11, '#451a03'); p(7, 12, '#22d3ee'); p(8, 13, '#451a03'); p(9, 14, '#451a03');
         // Sturdy belt with brass buckle
         rect(4, 16, 8, 2, '#2e1102');
         p(7, 16, '#fbbf24'); p(8, 16, '#fbbf24');
-        p(5, 17, '#0284c7'); // Astrolabe pouch charm
+        p(5, 17, '#22d3ee'); // Geodesic rangefinder pouch charm
 
         // --- 3. FRONT ARM (4x12 at x: 0, y: 8) ---
         // Leather adventurer coat shoulder sleeve
@@ -350,8 +350,8 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
         constructor(x, y) {
             super(x, y, TILE_SIZE * 0.75, TILE_SIZE * 1.8);
             this.health = 9999;
-            this.name = 'Kael, The Atlas Explorer';
-            this.title = 'Planar Cartographer';
+            this.name = 'Kael, Atlas Frontier Surveyor';
+            this.title = 'Atlas Frontier Surveyor';
             this.warpState = 'warping_in'; // 'warping_in', 'active', 'warping_out'
             this.warpProgress = 0.05;
             this.warpInTotalFrames = 200; // ~3.3 seconds (extended cinematic arrival)
@@ -391,7 +391,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             // 1. Departure VFX at current position
             if (Array.isArray(particles)) {
                 for (let i = 0; i < 14; i++) {
-                    const p = new Particle(this.x + this.width / 2 + (Math.random() - 0.5) * 16, this.y + this.height / 2 + (Math.random() - 0.5) * 32, (i % 2 === 0) ? '#c084fc' : '#38bdf8');
+                    const p = new Particle(this.x + this.width / 2 + (Math.random() - 0.5) * 16, this.y + this.height / 2 + (Math.random() - 0.5) * 32, (i % 2 === 0) ? '#22d3ee' : '#f59e0b');
                     p.vx = (Math.random() - 0.5) * 3;
                     p.vy = -0.5 - Math.random() * 1.5;
                     particles.push(p);
@@ -416,7 +416,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             // 3. Arrival VFX at target position
             if (Array.isArray(particles)) {
                 for (let i = 0; i < 18; i++) {
-                    const p = new Particle(this.x + this.width / 2 + (Math.random() - 0.5) * 16, this.y + this.height / 2 + (Math.random() - 0.5) * 32, (i % 2 === 0) ? '#c084fc' : '#38bdf8');
+                    const p = new Particle(this.x + this.width / 2 + (Math.random() - 0.5) * 16, this.y + this.height / 2 + (Math.random() - 0.5) * 32, (i % 2 === 0) ? '#22d3ee' : '#f59e0b');
                     p.vx = (Math.random() - 0.5) * 3.5;
                     p.vy = -0.8 - Math.random() * 2.0;
                     particles.push(p);
@@ -436,17 +436,17 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
         }
 
         takeDamage(amt, knockbackDir) {
-            // Invincible planar explorer: absorbs all physical attacks with cosmic ripple, zero knockback
+            // Invincible frontier surveyor: deflects attacks with pressurized tectonic kinetic shield, zero knockback
             this.vx = 0;
-            this.spawnPlanarRipple();
+            this.spawnTectonicRipple();
             return false;
         }
 
-        spawnPlanarRipple() {
+        spawnTectonicRipple() {
             const cx = this.x + this.width / 2;
             const cy = this.y + this.height / 2;
             for (let i = 0; i < 8; i++) {
-                const p = new Particle(cx, cy, (i % 2 === 0) ? '#c084fc' : '#38bdf8');
+                const p = new Particle(cx, cy, (i % 2 === 0) ? '#22d3ee' : '#f59e0b');
                 p.vx = (Math.random() - 0.5) * 4;
                 p.vy = (Math.random() - 0.5) * 4;
                 particles.push(p);
@@ -477,7 +477,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 if (frameCount % 3 === 0) {
                     const cx = this.x + this.width / 2 + (Math.random() - 0.5) * 28;
                     const cy = this.y + this.height / 2 + (Math.random() - 0.5) * 44;
-                    const p = new Particle(cx, cy, (Math.random() > 0.4) ? '#c084fc' : '#38bdf8');
+                    const p = new Particle(cx, cy, (Math.random() > 0.4) ? '#22d3ee' : '#f59e0b');
                     p.vy = -0.5 - Math.random() * 0.8;
                     particles.push(p);
                 }
@@ -493,7 +493,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 if (frameCount % 3 === 0) {
                     const cx = this.x + this.width / 2 + (Math.random() - 0.5) * 28;
                     const cy = this.y + this.height / 2 + (Math.random() - 0.5) * 44;
-                    const p = new Particle(cx, cy, '#38bdf8');
+                    const p = new Particle(cx, cy, (Math.random() > 0.4) ? '#22d3ee' : '#f59e0b');
                     p.vy = -0.6 - Math.random() * 0.8;
                     particles.push(p);
                 }
@@ -507,32 +507,37 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 return;
             }
 
-            // Active state: Kael is a permanent visitor in the world
+            // Active state: Kael is a permanent surveyor stationed in the world
             this.stayTimer = 0;
             this.warpState = 'active';
             this.isDeparted = false;
 
-            // Planar Sanctuary Ward: Hostile mobs are repelled and cannot attack Kael
+            // Tectonic Perimeter Ward: Hostile mobs are repelled with seismic pulses and creepers are defused
             const entList = (typeof entities !== 'undefined' && Array.isArray(entities)) ? entities : (typeof window !== 'undefined' && Array.isArray(window.entities) ? window.entities : []);
             const wardRadius = TILE_SIZE * 4.5;
             const myCenterX = this.x + this.width / 2;
             const myCenterY = this.y + this.height / 2;
             for (const ent of entList) {
-                if (ent && ent !== this && (ent instanceof Zombie || ent instanceof Creeper || ent instanceof Scorpion || ent instanceof Gloomstalker)) {
+                if (!ent || ent === this) continue;
+                const cName = ent.constructor?.name;
+                const isHostileTarget = ent.isHostile || cName === 'Zombie' || cName === 'Creeper' || cName === 'Scorpion' ||
+                                        cName === 'Gloomstalker' || cName === 'MagmaBeetle' || cName === 'ObsidianBrute' ||
+                                        cName === 'BogSlime' || cName === 'CanyonViper';
+                if (isHostileTarget) {
                     const entCenterX = ent.x + ent.width / 2;
                     const entCenterY = ent.y + ent.height / 2;
                     const dx = entCenterX - myCenterX;
                     const dy = entCenterY - myCenterY;
                     const d = Math.hypot(dx, dy);
                     if (d < wardRadius && d > 0.01) {
-                        const pushForce = Math.min(2.5, (wardRadius - d) / 20 + 0.8);
+                        const pushForce = Math.min(2.8, (wardRadius - d) / 18 + 0.9);
                         const pushDir = dx >= 0 ? 1 : -1;
                         ent.vx = pushDir * pushForce;
-                        if (ent instanceof Creeper) {
+                        if (ent.swell !== undefined) {
                             ent.swell = 0;
                         }
                         if (frameCount % 6 === 0) {
-                            const wp = new Particle(entCenterX, entCenterY, (frameCount % 12 === 0) ? '#c084fc' : '#38bdf8');
+                            const wp = new Particle(entCenterX, entCenterY, (frameCount % 12 === 0) ? '#22d3ee' : '#f59e0b');
                             wp.vx = pushDir * 1.5;
                             wp.vy = -1;
                             particles.push(wp);
@@ -541,11 +546,11 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 }
             }
 
-            // Ambient planar stardust
+            // Ambient Tectonic Survey beacon sparks
             if (frameCount % 24 === 0) {
                 const cx = this.x + this.width / 2 + (Math.random() - 0.5) * 16;
                 const cy = this.y + this.height - 4;
-                const p = new Particle(cx, cy, (Math.random() > 0.4) ? '#c084fc' : '#38bdf8');
+                const p = new Particle(cx, cy, (Math.random() > 0.45) ? '#22d3ee' : '#f59e0b');
                 p.vy = -0.8 - Math.random() * 0.6;
                 p.vx = (Math.random() - 0.5) * 0.5;
                 particles.push(p);
@@ -710,78 +715,74 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             }
         }
 
-        drawPixelRiftPortal(ctx, cx, cy, progress, state) {
+        drawPixelSurveyDropPod(ctx, cx, cy, progress, state) {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
 
             const pixelSize = 4;
-            const fullW = 44;
-            const fullH = 76;
+            const fullW = 46;
+            const fullH = 78;
 
-            // Animate portal width and height based on warp progress
-            let scaleX = state === 'active' ? 1.0 : Math.min(1.0, progress * 1.5);
-            let scaleY = state === 'active' ? 1.0 : Math.min(1.0, Math.max(0.08, progress * 1.25));
+            const scaleX = state === 'active' ? 1.0 : Math.min(1.0, progress * 1.45);
+            const scaleY = state === 'active' ? 1.0 : Math.min(1.0, Math.max(0.12, progress * 1.25));
 
-            const curW = Math.max(8, Math.floor((fullW * scaleX) / pixelSize) * pixelSize);
-            const curH = Math.max(16, Math.floor((fullH * scaleY) / pixelSize) * pixelSize);
+            const curW = Math.max(12, Math.floor((fullW * scaleX) / pixelSize) * pixelSize);
+            const curH = Math.max(20, Math.floor((fullH * scaleY) / pixelSize) * pixelSize);
 
             const halfW = curW / 2;
             const halfH = curH / 2;
             const startY = Math.round(cy - halfH);
+            const animTick = Math.floor(frameCount * 0.22);
 
-            const animTick = Math.floor(frameCount * 0.18);
-
-            // 1. Stepped Pixel Aperture & Dimensional Void Frame
+            // 1. Atlas Survey Drop Pod Aperture & Tectonic Telemetry Cone
             for (let py = 0; py < curH; py += pixelSize) {
-                const normY = (py - halfH) / halfH; // -1 to 1
-                const sliceRatio = Math.sqrt(Math.max(0, 1 - normY * normY));
-                const sliceHalfW = Math.floor((halfW * sliceRatio) / pixelSize) * pixelSize;
+                const normY = (py - halfH) / halfH;
+                const taper = 0.72 + 0.28 * (1 - Math.abs(normY));
+                const sliceHalfW = Math.floor((halfW * taper) / pixelSize) * pixelSize;
                 if (sliceHalfW <= 0) continue;
 
                 const rowX1 = Math.round(cx - sliceHalfW);
                 const rowW = sliceHalfW * 2;
 
-                // Outer cosmic void rim
-                ctx.fillStyle = '#090312';
+                // Armored obsidian-steel pod frame
+                ctx.fillStyle = '#0f172a';
                 ctx.fillRect(rowX1 - pixelSize, startY + py, rowW + pixelSize * 2, pixelSize);
 
-                // Astral Amethyst stepped boundary ring
-                const ringPhase = Math.sin(normY * 4 + animTick * 0.4);
-                ctx.fillStyle = ringPhase > 0 ? '#6b21a8' : '#7e22ce';
+                // Hydraulic cobalt-steel ring & amber hazard striping near top/bottom
+                const isRimBand = Math.abs(normY) > 0.72;
+                ctx.fillStyle = isRimBand ? '#f59e0b' : '#1e3a5f';
                 ctx.fillRect(rowX1, startY + py, rowW, pixelSize);
 
-                // Inner Dimensional Swirling Energy
+                // Inner Cyan Telemetry Projection Field
                 const innerHalfW = Math.max(0, sliceHalfW - pixelSize);
                 if (innerHalfW > 0) {
                     const innerX = Math.round(cx - innerHalfW);
                     const innerW = innerHalfW * 2;
-
                     for (let px = 0; px < innerW; px += pixelSize) {
                         const colIdx = Math.floor(px / pixelSize);
-                        const wave = Math.sin(colIdx * 0.85 + normY * 2.8 - animTick * 0.45);
-                        let col = '#a855f7';
-                        if (wave > 0.65) col = '#fde047'; // Starlight gold spark
-                        else if (wave > 0.25) col = '#38bdf8'; // Cyan rift glow
-                        else if (wave > -0.25) col = '#c084fc'; // Bright lilac
-                        else col = '#581c87'; // Deep void purple
-
+                        const scan = Math.sin(colIdx * 0.65 + normY * 3.5 - animTick * 0.55);
+                        let col = '#0e7490';
+                        if (scan > 0.65) col = '#fde047';
+                        else if (scan > 0.20) col = '#22d3ee';
+                        else if (scan > -0.35) col = '#0891b2';
+                        else col = '#083344';
                         ctx.fillStyle = col;
                         ctx.fillRect(innerX + px, startY + py, pixelSize, pixelSize);
                     }
                 }
             }
 
-            // 2. Swirling Pixel Orbiting Runes (4 stepped orbiting pixel crystals)
-            const numRunes = 4;
-            const orbitRadius = Math.max(16, halfW + 6);
-            for (let r = 0; r < numRunes; r++) {
-                const angle = (animTick * 0.12) + (r * (Math.PI * 2 / numRunes));
+            // 2. Orbiting Survey Beacon Stabilizers (4 quad-rotor telemetry nodes)
+            const numNodes = 4;
+            const orbitRadius = Math.max(18, halfW + 7);
+            for (let r = 0; r < numNodes; r++) {
+                const angle = (animTick * 0.14) + (r * (Math.PI * 2 / numNodes));
                 const rx = Math.round((cx + Math.cos(angle) * orbitRadius) / pixelSize) * pixelSize;
                 const ry = Math.round((cy + Math.sin(angle) * (halfH * 0.85)) / pixelSize) * pixelSize;
 
-                ctx.fillStyle = (r % 2 === 0) ? '#38bdf8' : '#fde047';
+                ctx.fillStyle = (r % 2 === 0) ? '#22d3ee' : '#f59e0b';
                 ctx.fillRect(rx - 2, ry - 2, 4, 4);
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = '#f8fafc';
                 ctx.fillRect(rx - 1, ry - 1, 2, 2);
             }
 
@@ -797,11 +798,11 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
 
             ctx.save();
 
-            // 1. Draw Stepped Pixel-Art Planar Rift Vortex Behind Kael
+            // 1. Draw Stepped Pixel-Art Atlas Survey Drop Pod Beacon Behind Kael
             if (this.warpProgress < 1 || this.warpState !== 'active') {
                 const cx = drawX + w / 2;
                 const cy = drawY + h / 2;
-                this.drawPixelRiftPortal(ctx, cx, cy, this.warpProgress, this.warpState);
+                this.drawPixelSurveyDropPod(ctx, cx, cy, this.warpProgress, this.warpState);
             }
 
             // Kael materializes as portal establishes itself
@@ -826,7 +827,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 );
             }
 
-            // Extra traveler accessories: held celestial star map or rolled map tube
+            // Extra surveyor accessories: held topographic survey chart or rolled tube
             const sx = w / 16;
             const sy = h / 32;
             ctx.save();
@@ -835,19 +836,19 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             ctx.translate(-w / 2, 0);
 
             if (this.mapReadingTimer > 0) {
-                // Open parchment map held in front
+                // Open topographic survey map held in front
                 ctx.fillStyle = '#fef08a';
                 ctx.fillRect(6 * sx, 13 * sy, 8 * sx, 6 * sy);
                 ctx.fillStyle = '#0284c7';
                 ctx.fillRect(7 * sx, 14 * sy, 2 * sx, 1 * sy);
-                ctx.fillStyle = '#a855f7';
+                ctx.fillStyle = '#f59e0b';
                 ctx.fillRect(10 * sx, 15 * sy, 3 * sx, 1 * sy);
                 // Gloves holding edges
                 ctx.fillStyle = '#451a03';
                 ctx.fillRect(5 * sx, 15 * sy, 2 * sx, 2 * sy);
                 ctx.fillRect(13 * sx, 15 * sy, 2 * sx, 2 * sy);
             } else {
-                // Rolled star map tube strapped to back
+                // Rolled blueprint/map tube strapped to back
                 ctx.fillStyle = '#fef08a';
                 ctx.fillRect(2 * sx, 9 * sy, 2.5 * sx, 9 * sy);
                 ctx.fillStyle = '#451a03';
@@ -864,39 +865,36 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
 
-                const titleStr = 'Kael, The Atlas Explorer';
-                const subStr = '[Planar Cartographer]';
+                const titleStr = 'Kael, Atlas Frontier Surveyor';
+                const subStr = '[Atlas Survey Outpost]';
                 const titleWidth = ctx.measureText(titleStr).width;
-                const bgW = Math.round(Math.max(titleWidth + 28, 172));
+                const bgW = Math.round(Math.max(titleWidth + 32, 186));
                 const bgH = 26;
                 const bgX = Math.round(nameCX - bgW / 2);
                 const bgY = Math.round(nameY - bgH / 2);
 
-                // Pixel-Art Slate Nameplate (Crisp 9-slice / Minecraft slate style with sharp corners)
-                // 1. Drop shadow & outer border (1px black/slate)
+                // Pixel-Art Slate Nameplate
                 ctx.fillStyle = '#080a0c';
                 ctx.fillRect(bgX - 1, bgY - 1, bgW + 2, bgH + 2);
 
-                // 2. Slate inner base
-                ctx.fillStyle = 'rgba(18, 14, 28, 0.95)';
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
                 ctx.fillRect(bgX, bgY, bgW, bgH);
 
-                // 3. Pixel Bevel Borders (Authentic Webcraft/Minecraft highlight & shadow)
-                ctx.fillStyle = '#a855f7'; // Top highlight
+                // Pixel Bevel Borders (Tectonite Cyan & Deep Cobalt)
+                ctx.fillStyle = '#22d3ee';
                 ctx.fillRect(bgX, bgY, bgW, 1);
-                ctx.fillRect(bgX, bgY, 1, bgH); // Left highlight
-                ctx.fillStyle = '#3b0764'; // Bottom shadow
+                ctx.fillRect(bgX, bgY, 1, bgH);
+                ctx.fillStyle = '#0e7490';
                 ctx.fillRect(bgX, bgY + bgH - 1, bgW, 1);
-                ctx.fillRect(bgX + bgW - 1, bgY, 1, bgH); // Right shadow
+                ctx.fillRect(bgX + bgW - 1, bgY, 1, bgH);
 
-                // Corner pixel dots
-                ctx.fillStyle = '#c084fc';
+                // Corner pixel rivets
+                ctx.fillStyle = '#f59e0b';
                 ctx.fillRect(bgX + 1, bgY + 1, 1, 1);
                 ctx.fillRect(bgX + bgW - 2, bgY + 1, 1, 1);
 
-                // Title & Subtitle text
-                // Pixel Diamond Badges (replacing non-pixelart unicode stars)
-                ctx.fillStyle = '#fbbf24';
+                // Pixel Diamond Badges
+                ctx.fillStyle = '#f59e0b';
                 ctx.fillRect(bgX + 9, nameY - 6, 3, 1);
                 ctx.fillRect(bgX + 8, nameY - 5, 5, 1);
                 ctx.fillRect(bgX + 9, nameY - 4, 3, 1);
@@ -906,11 +904,11 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                 ctx.fillRect(bgX + bgW - 12, nameY - 4, 3, 1);
                 ctx.fillRect(bgX + bgW - 11, nameY - 7, 1, 3);
 
-                ctx.fillStyle = '#f5f3ff'; // Clean crisp white/lilac
-                ctx.fillText('Kael, The Atlas Explorer', nameCX, nameY - 4);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillText(titleStr, nameCX, nameY - 4);
 
                 ctx.font = '11px "VT323", monospace';
-                ctx.fillStyle = '#38bdf8'; // Sky blue
+                ctx.fillStyle = '#22d3ee';
                 ctx.fillText(subStr, nameCX, nameY + 7);
 
                 // Proximity Interaction Pop-up if player is near

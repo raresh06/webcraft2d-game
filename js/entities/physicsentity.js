@@ -13,7 +13,7 @@ import {
 } from '../core/state.js';
 
 import {
-    getActivePhysicsWorld, getActivePhysicsTerrain, isSolidWorldBlock, 
+    getActivePhysicsWorld, getActivePhysicsTerrain, isSolidWorldBlock, isWater
 } from '../world/blockhelper.js';
 
 import {
@@ -42,7 +42,8 @@ export function checkCactusContact(entity) {
     const bottomTile = Math.min(curWorldH - 1, Math.floor((entity.y + entity.height + padding) / TILE_SIZE));
     for (let tileY = topTile; tileY <= bottomTile; tileY++) {
         for (let tileX = leftTile; tileX <= rightTile; tileX++) {
-            if (activeWorld[tileX]?.[tileY] === IDS.CACTUS && entity.damageCooldown <= 0) {
+            const blk = activeWorld[tileX]?.[tileY];
+            if ((blk === IDS.CACTUS || blk === IDS.MESA_CACTUS) && entity.damageCooldown <= 0) {
                 if (typeof entity.takeDamage === 'function') {
                     entity.takeDamage(1, 0);
                 }
@@ -155,22 +156,28 @@ export class PhysicsEntity {
                 this.vx += flow.vx * 0.7;
             } else if (inLava) {
                 this.fallStartY = this.y;
-                this.vx *= 0.50;
-                this.vy *= 0.55;
-                if (this.vy > 1.2) this.vy = 1.2;
-                this.vy -= GRAVITY * 0.5;
-                if (this.health !== undefined && frameCount % 16 === 0) {
-                    if (typeof this.takeDamage === 'function') {
-                        this.takeDamage(4, 0);
-                    } else if (typeof this.applyMobDamage === 'function') {
-                        this.applyMobDamage(4, 0, '#ff4500');
-                    }
-                    const PClass = getParticleClass();
-                    if (PClass && Array.isArray(particles)) {
-                        for (let i = 0; i < 3; i++) {
-                            particles.push(new PClass(this.x + this.width / 2, this.y + this.height / 2, '#ff4500'));
+                if (!this.isFireImmune) {
+                    this.vx *= 0.50;
+                    this.vy *= 0.55;
+                    if (this.vy > 1.2) this.vy = 1.2;
+                    this.vy -= GRAVITY * 0.5;
+                    if (this.health !== undefined && frameCount % 16 === 0) {
+                        if (typeof this.takeDamage === 'function') {
+                            this.takeDamage(4, 0);
+                        } else if (typeof this.applyMobDamage === 'function') {
+                            this.applyMobDamage(4, 0, '#ff4500');
+                        }
+                        const PClass = getParticleClass();
+                        if (PClass && Array.isArray(particles)) {
+                            for (let i = 0; i < 3; i++) {
+                                particles.push(new PClass(this.x + this.width / 2, this.y + this.height / 2, '#ff4500'));
+                            }
                         }
                     }
+                } else {
+                    // Volcanic fire-immune mobs swim safely across magma pools
+                    this.vy -= GRAVITY * 1.15;
+                    if (this.vy < -1.8) this.vy = -1.8;
                 }
             }
         }

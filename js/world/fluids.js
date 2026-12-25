@@ -14,6 +14,32 @@ import {
 } from '../core/state.js';
 
 import { getFluidKey, isSolidWorldBlock, isWater, isLava } from './blockhelper.js';
+import { getFluidPacked, getCommonSourceFluid, setFluidGridCell, invalidateWorldTile } from './worldcache.js';
+
+const MAX_FLUID_OPS_PER_TICK = 180;
+let indexedFluidsMap = null;
+let fluidsColIndex = [];
+let lastSweepTileX = -9999;
+
+function ensureFluidColIndex(curFluids) {
+    if (indexedFluidsMap === curFluids && fluidsColIndex.length === WORLD_WIDTH) return;
+    indexedFluidsMap = curFluids;
+    fluidsColIndex = Array.from({ length: WORLD_WIDTH }, () => new Set());
+    if (!curFluids) return;
+    for (const [key, fl] of curFluids) {
+        let fx = fl.x;
+        if (fx === undefined) {
+            const sep = key.indexOf('_');
+            fx = parseInt(key.slice(0, sep), 10);
+            fl.x = fx;
+            fl.y = parseInt(key.slice(sep + 1), 10);
+        }
+        if (fx >= 0 && fx < WORLD_WIDTH) {
+            fluidsColIndex[fx].add(key);
+        }
+    }
+    lastSweepTileX = -9999;
+}
 
 
 function getDropItemFn() {
@@ -43,17 +69,26 @@ function getParticleClass() {
 
 export function getFluid(x, y) {
     const curWorld = (typeof world !== 'undefined' && world) ? world : ((typeof window !== 'undefined' && window.world) ? window.world : null);
-    const targetWorld = curWorld || ((typeof menuWorld !== 'undefined' && menuWorld && menuWorld.blocks) ? menuWorld.blocks : ((typeof window !== 'undefined' && window.menuWorld && window.menuWorld.blocks) ? window.menuWorld.blocks : null));
+    if (curWorld) {
+        if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT) return null;
+        const packed = getFluidPacked(x, y);
+        if (packed === 0) return null;
+        if (packed & 64) return getCommonSourceFluid(packed);
+        const curFluids = (typeof fluids !== 'undefined' && fluids) ? fluids : (typeof window !== 'undefined' ? window.fluids : null);
+        if (curFluids) {
+            const fl = curFluids.get(getFluidKey(x, y));
+            if (fl) return fl;
+        }
+        return null;
+    }
+    const targetWorld = ((typeof menuWorld !== 'undefined' && menuWorld && menuWorld.blocks) ? menuWorld.blocks : ((typeof window !== 'undefined' && window.menuWorld && window.menuWorld.blocks) ? window.menuWorld.blocks : null));
     const maxW = targetWorld ? targetWorld.length : WORLD_WIDTH;
     const maxH = (targetWorld && targetWorld[0]) ? targetWorld[0].length : WORLD_HEIGHT;
     if (x < 0 || x >= maxW || y < 0 || y >= maxH) return null;
-    const curFluids = (typeof fluids !== 'undefined' && fluids) ? fluids : (typeof window !== 'undefined' ? window.fluids : null);
-    const fl = curFluids ? curFluids.get(getFluidKey(x, y)) : null;
-    if (fl) return fl;
     if (targetWorld && targetWorld[x]) {
         const b = targetWorld[x][y];
-        if (b === IDS.WATER) return { type: IDS.WATER, level: 0, source: true, falling: false, x, y };
-        if (b === IDS.LAVA) return { type: IDS.LAVA, level: 0, source: true, falling: false, x, y };
+        if (b === IDS.WATER) return getCommonSourceFluid(1 | 64);
+        if (b === IDS.LAVA) return getCommonSourceFluid(2 | 64);
     }
     return null;
 }
@@ -108,11 +143,12 @@ export function setFluid(x, y, fluid) {
     if (curBlock !== IDS.AIR && !isSolidWorldBlock(x, y, curBlock)) {
         const fragileBlocks = [
             IDS.TORCH, IDS.FLOWER_RED, IDS.FLOWER_YELLOW, IDS.SHORT_GRASS, IDS.TALL_GRASS,
-            IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.FERN, IDS.WHEAT_STAGE_1, IDS.WHEAT_STAGE_2,
-            IDS.WHEAT_STAGE_3, IDS.WHEAT_STAGE_4, IDS.MELON_STEM
+            IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING,
+            IDS.FERN, IDS.PETAL_CARPET, IDS.CATTAIL, IDS.GLOW_MOSS,
+            IDS.WHEAT_STAGE_1, IDS.WHEAT_STAGE_2, IDS.WHEAT_STAGE_3, IDS.WHEAT_STAGE_4, IDS.MELON_STEM
         ];
         if (fragileBlocks.includes(curBlock)) {
-            if (curBlock === IDS.SAPLING || curBlock === IDS.JUNGLE_SAPLING) {
+            if (curBlock === IDS.SAPLING || curBlock === IDS.JUNGLE_SAPLING || curBlock === IDS.SAKURA_SAPLING || curBlock === IDS.MANGROVE_SAPLING) {
                 if (saplingGrowthQueue) saplingGrowthQueue.delete(`${x}_${y}`);
                 if (saplingBlockedWarnings) saplingBlockedWarnings.delete(`${x}_${y}`);
             }
@@ -135,6 +171,7 @@ export function setFluid(x, y, fluid) {
                 }
             }
             curWorld[x][y] = IDS.AIR;
+            invalidateWorldTile(x, y);
             const syncFn = getSyncBlockFn();
             if (syncFn) syncFn(x, y, IDS.AIR);
             const sandFn = getCheckSandFallFn();
@@ -144,14 +181,23 @@ export function setFluid(x, y, fluid) {
     
     const curFluids = (typeof fluids !== 'undefined' && fluids) ? fluids : (typeof window !== 'undefined' ? window.fluids : null);
     if (!curFluids) return false;
-    curFluids.set(getFluidKey(x, y), {
+    ensureFluidColIndex(curFluids);
+    const key = getFluidKey(x, y);
+    const fluidObj = {
         type: fluid.type,
         level: fluid.level || 0,
         source: fluid.source === true,
         falling: fluid.falling === true,
         x: x,
-        y: y
-    });
+        y: y,
+        _settled: false
+    };
+    curFluids.set(key, fluidObj);
+    setFluidGridCell(x, y, fluidObj);
+    invalidateWorldTile(x, y);
+    if (x >= 0 && x < WORLD_WIDTH && fluidsColIndex[x]) {
+        fluidsColIndex[x].add(key);
+    }
     wakeFluidsAround(x, y);
     return true;
 }
@@ -159,20 +205,31 @@ export function setFluid(x, y, fluid) {
 export function removeFluid(x, y) {
     const curFluids = (typeof fluids !== 'undefined' && fluids) ? fluids : (typeof window !== 'undefined' ? window.fluids : null);
     if (!curFluids) return false;
-    const deleted = curFluids.delete(getFluidKey(x, y));
+    ensureFluidColIndex(curFluids);
+    const key = getFluidKey(x, y);
+    const deleted = curFluids.delete(key);
+    setFluidGridCell(x, y, null);
+    if (deleted) invalidateWorldTile(x, y);
+    if (x >= 0 && x < WORLD_WIDTH && fluidsColIndex[x]) {
+        fluidsColIndex[x].delete(key);
+    }
     if (deleted) wakeFluidsAround(x, y);
     return deleted;
 }
 
 export function wakeFluidsAround(x, y) {
     const queue = (typeof fluidWakeQueue !== 'undefined' && fluidWakeQueue) ? fluidWakeQueue : (typeof window !== 'undefined' ? window.fluidWakeQueue : null);
+    const curFluids = (typeof fluids !== 'undefined' && fluids) ? fluids : (typeof window !== 'undefined' ? window.fluids : null);
     if (!queue) return;
     for (let offsetX = -2; offsetX <= 2; offsetX++) {
         for (let offsetY = -2; offsetY <= 2; offsetY++) {
             let wx = x + offsetX;
             let wy = y + offsetY;
             if (wx >= 0 && wx < WORLD_WIDTH && wy >= 0 && wy < WORLD_HEIGHT) {
-                queue.add(getFluidKey(wx, wy));
+                const key = getFluidKey(wx, wy);
+                const fl = curFluids?.get(key);
+                if (fl) fl._settled = false;
+                queue.add(key);
             }
         }
     }
@@ -182,8 +239,11 @@ export function wakeAllFluids() {
     const curFluids = (typeof fluids !== 'undefined' && fluids) ? fluids : (typeof window !== 'undefined' ? window.fluids : null);
     const queue = (typeof fluidWakeQueue !== 'undefined' && fluidWakeQueue) ? fluidWakeQueue : (typeof window !== 'undefined' ? window.fluidWakeQueue : null);
     if (!curFluids || !queue) return;
-    for (const key of curFluids.keys()) {
-        queue.add(key);
+    ensureFluidColIndex(curFluids);
+    lastSweepTileX = -9999;
+    for (const [key, fl] of curFluids) {
+        fl._settled = false;
+        if (queue.size < 4000) queue.add(key);
     }
 }
 
@@ -210,6 +270,7 @@ export function updateFluids() {
     const curPlayer = (typeof player !== 'undefined' && player) ? player : (typeof window !== 'undefined' ? window.player : null);
 
     if (!curFluids || !queue || !curWorld) return;
+    ensureFluidColIndex(curFluids);
 
     const waterTick = fluidTick % WATER_FLOW_INTERVAL === 0;
     const lavaTick = fluidTick % LAVA_FLOW_INTERVAL === 0;
@@ -221,7 +282,22 @@ export function updateFluids() {
 
     const pTileX = Math.floor((curPlayer?.x || 0) / TILE_SIZE);
 
-    // Prune off-screen wake keys so fluidWakeQueue can never retain dormant offscreen cells
+    // When player moves across the world, wake nearby active fluid columns via spatial column index
+    if (curPlayer && Math.abs(pTileX - lastSweepTileX) >= 12) {
+        lastSweepTileX = pTileX;
+        const minC = Math.max(0, pTileX - 75);
+        const maxC = Math.min(WORLD_WIDTH - 1, pTileX + 75);
+        for (let col = minC; col <= maxC; col++) {
+            const colSet = fluidsColIndex[col];
+            if (!colSet || colSet.size === 0) continue;
+            for (const cKey of colSet) {
+                const fl = curFluids.get(cKey);
+                if (fl && !fl._settled) queue.add(cKey);
+            }
+        }
+    }
+
+    // Prune off-screen wake keys so fluidWakeQueue stays bounded and near active player
     if (queue.size > 0 && curPlayer) {
         for (const wakeKey of queue) {
             const sep = wakeKey.indexOf('_');
@@ -231,41 +307,37 @@ export function updateFluids() {
             }
         }
     }
-    if (!waterTick && !lavaTick && queue.size === 0) return;
 
-    let entries;
-    const wakeSet = new Set(queue);
-    if (!waterTick && !lavaTick) {
-        // Wake-only tick: only process explicitly awake nearby cells!
-        entries = [];
-        let count = 0;
-        for (const key of queue) {
-            const fl = curFluids.get(key);
-            if (fl) {
-                entries.push([key, fl]);
-                count++;
-                if (count >= 160) break; // Rate limit wake bursts per physics step
+    // Periodic interval sweep over nearby unsettled/non-source cells in column range (avoids scanning entire world)
+    if (waterTick || lavaTick) {
+        const minC = Math.max(0, pTileX - 72);
+        const maxC = Math.min(WORLD_WIDTH - 1, pTileX + 72);
+        for (let col = minC; col <= maxC; col++) {
+            const colSet = fluidsColIndex[col];
+            if (!colSet || colSet.size === 0) continue;
+            for (const cKey of colSet) {
+                const fl = curFluids.get(cKey);
+                if (!fl || fl._settled) continue;
+                if (fl.type === IDS.WATER && waterTick) queue.add(cKey);
+                else if (fl.type === IDS.LAVA && lavaTick) queue.add(cKey);
+                if (queue.size >= MAX_FLUID_OPS_PER_TICK * 2) break;
             }
+            if (queue.size >= MAX_FLUID_OPS_PER_TICK * 2) break;
         }
-        queue.clear();
-    } else {
-        // Periodic tick: snapshot fluids within 80 tiles horizontally of player
-        entries = [];
-        for (const [key, fl] of curFluids) {
-            let fx = fl.x;
-            if (fx === undefined) {
-                const sep = key.indexOf('_');
-                fx = parseInt(key.slice(0, sep), 10);
-                fl.x = fx;
-                fl.y = parseInt(key.slice(sep + 1), 10);
-            }
-            if (curPlayer && Math.abs(fx - pTileX) > 80) {
-                queue.delete(key);
-                continue;
-            }
-            entries.push([key, fl]);
-        }
-        queue.clear();
+    }
+
+    if (queue.size === 0) return;
+
+    // Drain up to MAX_FLUID_OPS_PER_TICK entries per tick, preserving remaining frontier keys
+    const entries = [];
+    const wakeSet = new Set();
+    for (const key of queue) {
+        queue.delete(key);
+        const fl = curFluids.get(key);
+        if (!fl) continue;
+        wakeSet.add(key);
+        entries.push([key, fl]);
+        if (entries.length >= MAX_FLUID_OPS_PER_TICK) break;
     }
 
     for (let i = 0; i < entries.length; i++) {
@@ -283,6 +355,10 @@ export function updateFluids() {
 
         if (isWaterCell && !waterTick && !isAwake) continue;
         if (isLavaCell && !lavaTick && !isAwake) continue;
+
+        const prevSetLen = toSet.length;
+        const prevRemLen = toRemove.length;
+        const prevSolLen = toSolidify.length;
 
         const maxFlow = isWaterCell ? WATER_FLOW_MAX : LAVA_FLOW_MAX;
 
@@ -434,6 +510,11 @@ export function updateFluids() {
                 toSet.push([x, y, { type: IDS.WATER, source: true, level: 0, falling: false, x, y }]);
             }
         }
+
+        // If cell neither spread, drained, fell, nor converted, mark settled until neighbors change
+        if (toSet.length === prevSetLen && toRemove.length === prevRemLen && toSolidify.length === prevSolLen) {
+            fluid._settled = true;
+        }
     }
 
     // Apply removals
@@ -447,7 +528,10 @@ export function updateFluids() {
     for (let i = 0; i < toSolidify.length; i++) {
         const [sx, sy, blockId] = toSolidify[i];
         removeFluid(sx, sy);
-        if (curWorld[sx]) curWorld[sx][sy] = blockId;
+        if (curWorld[sx]) {
+            curWorld[sx][sy] = blockId;
+            invalidateWorldTile(sx, sy);
+        }
         if (syncFn) syncFn(sx, sy, blockId);
         wakeFluidsAround(sx, sy);
         triggerSteamEffect(sx, sy);

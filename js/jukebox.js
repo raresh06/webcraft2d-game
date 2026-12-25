@@ -92,11 +92,27 @@ class JukeboxManager {
         this.currentBlobUrl = null;
         this.isPlaying = false;
         this.volume = 0.85;
+        this.masterMultiplier = 0.8;
+        this.musicMultiplier = 0.75;
+        this.isMuted = false;
+
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const rawMixer = localStorage.getItem('webcraft_audio_mixer_v1');
+                if (rawMixer) {
+                    const m = JSON.parse(rawMixer);
+                    if (typeof m.master === 'number') this.masterMultiplier = Math.max(0, Math.min(1, m.master));
+                    if (typeof m.music === 'number') this.musicMultiplier = Math.max(0, Math.min(1, m.music));
+                    if (typeof m.muted === 'boolean') this.isMuted = m.muted;
+                    else if (m.muted && typeof m.muted === 'object') this.isMuted = !!(m.muted.master || m.muted.music);
+                }
+            }
+        } catch (e) {}
 
         this.listeners = new Set();
 
         if (this.audio) {
-            this.audio.volume = this.volume;
+            this._applyEffectiveVolume();
             this.audio.addEventListener('timeupdate', () => this.notify('timeupdate'));
             this.audio.addEventListener('play', () => {
                 this.isPlaying = true;
@@ -206,9 +222,35 @@ class JukeboxManager {
         this.notify('timeupdate');
     }
 
+    _applyEffectiveVolume() {
+        if (!this.audio) return;
+        const effective = this.isMuted ? 0 : Math.max(0, Math.min(1, this.volume * this.masterMultiplier * this.musicMultiplier));
+        this.audio.volume = effective;
+    }
+
     setVolume(vol) {
-        this.volume = Math.max(0, Math.min(1, vol));
-        if (this.audio) this.audio.volume = this.volume;
+        const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.85));
+        this.volume = clamped;
+        this.isMuted = clamped <= 0.0001;
+        if (this.audio) {
+            this.audio.volume = clamped;
+        }
+        this.notify('volumechange');
+    }
+
+    setMixerLevels({ master, music, muted } = {}) {
+        if (typeof master === 'number' && Number.isFinite(master)) {
+            this.masterMultiplier = Math.max(0, Math.min(1, master));
+        }
+        if (typeof music === 'number' && Number.isFinite(music)) {
+            this.musicMultiplier = Math.max(0, Math.min(1, music));
+        }
+        if (typeof muted === 'boolean') {
+            this.isMuted = muted;
+        } else if (muted && typeof muted === 'object') {
+            this.isMuted = !!(muted.master || muted.music);
+        }
+        this._applyEffectiveVolume();
         this.notify('volumechange');
     }
 

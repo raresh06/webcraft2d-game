@@ -10,18 +10,20 @@ import {
 import {
     mouse, world, backgroundWorld, surfaceHeights, player, clouds, timeOfDay, frameCount, dayCount,
     camera, WORLD_WIDTH, WORLD_HEIGHT, worldBiomes, setTimeOfDay, timeUI,
+    underwaterScreenAlpha, underwaterDeepFactor,
     setEngineUnderwaterDeepFactor, setEngineUnderwaterScreenAlpha
 } from '../core/state.js';
 
 import {
-    advancedGraphics, showClouds, graphicsQuality
+    advancedGraphics, showClouds, graphicsQuality, fabulousGraphics, fabulousConfig, performanceMode,
+    showVignette, getFabulousParticleBudget, currentAccentColor, getAccentPalette
 } from '../core/config.js';
 
 import {
     getActiveBiomeAt, } from '../world/worldgen.js';
 
 import {
-    isSolidWorldBlock, isWater, isLava, isNonSurfaceBlock
+    isSolidWorldBlock, isWater, isLava, isNonSurfaceBlock, getWorldSurfaceY
 } from '../world/blockhelper.js';
 
 import {
@@ -31,6 +33,14 @@ import {
 import {
     textures, getBlockColor
 } from './textures.js';
+
+import {
+    weatherParticles
+} from './particles.js';
+
+import {
+    Zombie, Creeper, Scorpion, Gloomstalker
+} from '../entities/mobs.js';
 
 
 export let menuBgCanvas = typeof document !== 'undefined' ? document.getElementById('menuBgCanvas') : null;
@@ -136,6 +146,7 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     export let auroraCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
     export let auroraCtx = auroraCanvas ? auroraCanvas.getContext('2d') : null;
     export let auroraImageData = null;
+    export let auroraBuf32 = null;
     export let auroraSnowOpacity = 0;
 
 
@@ -253,6 +264,10 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         return out;
     }
 
+    let _cachedSkyGrad = null;
+    let _cachedSkyH = 0;
+    let _cachedSkyKey = '';
+
     export function drawDynamicSky(targetCtx, w, h, time) {
         let duskAmount = time >= 0.58 && time < 0.68 ? smoothStep(Math.min(1, (time - 0.58) / 0.10)) : 0;
         let dawnAmount = time >= 0.90 ? smoothStep(Math.min(1, (time - 0.90) / 0.10)) : time < 0.04 ? 1 : 0;
@@ -291,10 +306,15 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
             }
         }
 
-        let grad = targetCtx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, 'rgb(' + topColor[0] + ',' + topColor[1] + ',' + topColor[2] + ')');
-        grad.addColorStop(1, 'rgb(' + bottomColor[0] + ',' + bottomColor[1] + ',' + bottomColor[2] + ')');
-        targetCtx.fillStyle = grad;
+        const skyKey = `${topColor[0]},${topColor[1]},${topColor[2]}_${bottomColor[0]},${bottomColor[1]},${bottomColor[2]}_${h}`;
+        if (!_cachedSkyGrad || _cachedSkyH !== h || _cachedSkyKey !== skyKey) {
+            _cachedSkyGrad = targetCtx.createLinearGradient(0, 0, 0, h);
+            _cachedSkyGrad.addColorStop(0, `rgb(${topColor[0]},${topColor[1]},${topColor[2]})`);
+            _cachedSkyGrad.addColorStop(1, `rgb(${bottomColor[0]},${bottomColor[1]},${bottomColor[2]})`);
+            _cachedSkyH = h;
+            _cachedSkyKey = skyKey;
+        }
+        targetCtx.fillStyle = _cachedSkyGrad;
         targetCtx.fillRect(0, 0, w, h);
 
         if (nightAmount > 0) {
@@ -311,7 +331,36 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         }
     }
 
+    let _cachedMtnCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    let _cachedMtnCtx = _cachedMtnCanvas ? _cachedMtnCanvas.getContext('2d') : null;
+    let _lastMtnW = -1, _lastMtnH = -1, _lastMtnCam = -999999, _lastMtnOffX = -999999, _lastMtnOffY = -999999, _lastMtnTimeBucket = -1;
+
     export function drawMountains(targetCtx, camX, h, time, w, offsetX = 0, offsetY = 0) {
+        const qCam = Math.round(camX * 0.5) * 2;
+        const qOffX = Math.round(offsetX * 0.5) * 2;
+        const qOffY = Math.round(offsetY * 0.5) * 2;
+        const timeBucket = Math.round(time * 240);
+
+        if (_cachedMtnCanvas && _cachedMtnCtx && w > 0 && h > 0) {
+            if (_lastMtnW !== w || _lastMtnH !== h || _lastMtnCam !== qCam || _lastMtnOffX !== qOffX || _lastMtnOffY !== qOffY || _lastMtnTimeBucket !== timeBucket) {
+                if (_cachedMtnCanvas.width !== w || _cachedMtnCanvas.height !== h) {
+                    _cachedMtnCanvas.width = w;
+                    _cachedMtnCanvas.height = h;
+                } else {
+                    _cachedMtnCtx.clearRect(0, 0, w, h);
+                }
+                _renderMountainsUncached(_cachedMtnCtx, qCam, h, timeBucket / 240, w, qOffX, qOffY);
+                _lastMtnW = w; _lastMtnH = h;
+                _lastMtnCam = qCam; _lastMtnOffX = qOffX; _lastMtnOffY = qOffY;
+                _lastMtnTimeBucket = timeBucket;
+            }
+            targetCtx.drawImage(_cachedMtnCanvas, 0, 0);
+            return;
+        }
+        _renderMountainsUncached(targetCtx, camX, h, time, w, offsetX, offsetY);
+    }
+
+    function _renderMountainsUncached(targetCtx, camX, h, time, w, offsetX = 0, offsetY = 0) {
         let darkFactor = 1;
         if (time >= 0.58 && time < 0.68) darkFactor = 1 - (time - 0.58) * 8; 
         else if (time >= 0.68 && time < 0.90) darkFactor = 0.2;
@@ -521,7 +570,6 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         const loader = document.getElementById('boot-loading-screen');
         if (!loader || loader.classList.contains('dismissed')) return;
 
-        // Smoothly complete progress bar and status text before fading
         const bar = document.getElementById('boot-loading-bar-fill');
         const percent = document.getElementById('boot-loading-percent');
         const status = document.getElementById('boot-loading-status-text');
@@ -529,14 +577,12 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         if (percent) percent.innerText = '100%';
         if (status) status.innerText = 'Ready to explore!';
 
+        loader.classList.add('dismissed');
+        loader.style.pointerEvents = 'none';
+        loader.style.opacity = '0';
         setTimeout(() => {
-            loader.classList.add('dismissed');
-            loader.style.opacity = '0';
-            loader.style.pointerEvents = 'none';
-            setTimeout(() => {
-                loader.style.display = 'none';
-                loader.classList.add('hidden');
-            }, 450);
+            loader.style.display = 'none';
+            loader.classList.add('hidden');
         }, 160);
     }
     export let menuEntities = [];
@@ -604,19 +650,25 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
                     targetCtx.fillRect(Math.floor(screenX), Math.floor(screenY), 1, 1);
                 } else if (f.type === 'magma_ember') {
                     const glowAlpha = Math.max(0.15, pulse * 0.85);
-                    targetCtx.fillStyle = `rgba(249, 115, 22, ${glowAlpha * 0.35})`;
+                    targetCtx.globalAlpha = glowAlpha * 0.35;
+                    targetCtx.fillStyle = '#f97316';
                     targetCtx.fillRect(Math.floor(screenX - 2), Math.floor(screenY - 2), f.size + 4, f.size + 4);
+                    targetCtx.globalAlpha = 1;
                     targetCtx.fillStyle = f.color;
                     targetCtx.fillRect(Math.floor(screenX), Math.floor(screenY), f.size, f.size);
                 } else if (f.type === 'gloom_wisp') {
                     const glowAlpha = Math.max(0.12, pulse * 0.75);
-                    targetCtx.fillStyle = `rgba(168, 85, 247, ${glowAlpha * 0.4})`;
+                    targetCtx.globalAlpha = glowAlpha * 0.4;
+                    targetCtx.fillStyle = '#a855f7';
                     targetCtx.fillRect(Math.floor(screenX - 3), Math.floor(screenY - 3), f.size + 6, f.size + 6);
+                    targetCtx.globalAlpha = 1;
                     targetCtx.fillStyle = f.color;
                     targetCtx.fillRect(Math.floor(screenX), Math.floor(screenY), f.size, f.size);
                 } else {
-                    targetCtx.fillStyle = 'rgba(203, 213, 225, 0.35)';
+                    targetCtx.globalAlpha = 0.35;
+                    targetCtx.fillStyle = '#cbd5e1';
                     targetCtx.fillRect(Math.floor(screenX), Math.floor(screenY), 1.5, 1.5);
+                    targetCtx.globalAlpha = 1;
                 }
             }
         }
@@ -750,8 +802,8 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         blocks[32][52] = IDS.COBBLESTONE_STAIRS;
         blocks[33][53] = IDS.COBBLESTONE_STAIRS;
 
-        // Central Altar: Astral Infuser, Void Berries, Ancient Crypt Chest
-        blocks[25][48] = IDS.ASTRAL_INFUSER;
+        // Central Altar: Tectonic Forge, Void Berries, Ancient Crypt Chest
+        blocks[25][48] = IDS.TECTONIC_FORGE ?? IDS.TECTONITE_FORGE ?? 58;
         blocks[23][48] = IDS.VOID_BERRY_BUSH;
         blocks[27][48] = IDS.CHEST;
 
@@ -918,12 +970,168 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
             width: MENU_WORLD_WIDTH
         };
         menuWorldInitialized = true;
+        _menuBlocksBakeReady = false;
         if (typeof window !== 'undefined') {
             window.menuWorld = menuWorld;
             window.menuEntities = caveMobs;
             window.menuWorldInitialized = true;
         }
     }
+
+    const MENU_BAKE_Y0 = 14;
+    const MENU_BAKE_Y1 = 80;
+    const MENU_BAKE_ROWS = MENU_BAKE_Y1 - MENU_BAKE_Y0;
+    let _cachedMenuBlocksCanvas = null;
+    let _menuBlocksBakeReady = false;
+    let _bakedMenuLights = [];
+    let _bakedMenuLavaCells = [];
+    let _cachedMenuBgGradCanvas = null;
+    let _cachedMenuBgGradW = -1, _cachedMenuBgGradH = -1;
+    let _cachedMenuVignetteCanvas = null;
+    let _cachedMenuFogCanvas = null;
+    let _cachedMenuLavaGlow = null;
+    let _menuBloomGloom = null;
+    let _menuBloomTorch = null;
+    let _menuBloomTectonic = null;
+    let _menuBloomLava = null;
+
+    function createRadialSprite(radius, stops) {
+        if (typeof document === 'undefined') return null;
+        const c = document.createElement('canvas');
+        c.width = radius * 2;
+        c.height = radius * 2;
+        const gctx = c.getContext('2d');
+        const g = gctx.createRadialGradient(radius, radius, Math.max(2, radius * 0.05), radius, radius, radius);
+        for (let i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+        gctx.fillStyle = g;
+        gctx.fillRect(0, 0, radius * 2, radius * 2);
+        return c;
+    }
+
+    function ensureMenuGlowSprites() {
+        if (_menuBloomGloom) return;
+        _menuBloomGloom = createRadialSprite(85, [[0, 'rgba(238,210,255,0.65)'], [0.25, 'rgba(168,85,247,0.42)'], [0.65, 'rgba(124,58,237,0.18)'], [1, 'rgba(0,0,0,0)']]);
+        _menuBloomTorch = createRadialSprite(72, [[0, 'rgba(255,237,160,0.65)'], [0.30, 'rgba(249,115,22,0.38)'], [0.70, 'rgba(217,119,6,0.12)'], [1, 'rgba(0,0,0,0)']]);
+        _menuBloomTectonic = createRadialSprite(95, [[0, 'rgba(207,250,254,0.72)'], [0.35, 'rgba(34,211,238,0.45)'], [0.75, 'rgba(245,158,11,0.20)'], [1, 'rgba(0,0,0,0)']]);
+        _menuBloomLava = createRadialSprite(65, [[0, 'rgba(251,146,60,0.40)'], [0.5, 'rgba(239,68,68,0.20)'], [1, 'rgba(0,0,0,0)']]);
+    }
+
+    function ensureMenuScreenCaches(width, height) {
+        if (typeof document === 'undefined' || width <= 0 || height <= 0) return;
+        ensureMenuGlowSprites();
+        if (_cachedMenuBgGradW === width && _cachedMenuBgGradH === height && _cachedMenuBgGradCanvas) return;
+        _cachedMenuBgGradW = width;
+        _cachedMenuBgGradH = height;
+
+        if (!_cachedMenuBgGradCanvas) _cachedMenuBgGradCanvas = document.createElement('canvas');
+        _cachedMenuBgGradCanvas.width = 1;
+        _cachedMenuBgGradCanvas.height = height;
+        const bctx = _cachedMenuBgGradCanvas.getContext('2d');
+        const caveGrad = bctx.createLinearGradient(0, 0, 0, height);
+        caveGrad.addColorStop(0, '#030206');
+        caveGrad.addColorStop(0.35, '#070512');
+        caveGrad.addColorStop(0.70, '#0b081a');
+        caveGrad.addColorStop(1, '#05030c');
+        bctx.fillStyle = caveGrad;
+        bctx.fillRect(0, 0, 1, height);
+
+        if (!_cachedMenuFogCanvas) _cachedMenuFogCanvas = document.createElement('canvas');
+        _cachedMenuFogCanvas.width = 1;
+        _cachedMenuFogCanvas.height = height;
+        const fctx = _cachedMenuFogCanvas.getContext('2d');
+        const fogLayers = [
+            { alpha: 0.16, yOffset: 0.48, hRatio: 0.45 },
+            { alpha: 0.12, yOffset: 0.62, hRatio: 0.38 }
+        ];
+        for (let l = 0; l < fogLayers.length; l++) {
+            const layer = fogLayers[l];
+            const fogGrad = fctx.createLinearGradient(0, height * layer.yOffset, 0, height * (layer.yOffset + layer.hRatio));
+            fogGrad.addColorStop(0, 'rgba(59, 7, 100, 0)');
+            fogGrad.addColorStop(0.35, `rgba(46, 16, 101, ${layer.alpha})`);
+            fogGrad.addColorStop(0.70, `rgba(17, 24, 39, ${(layer.alpha * 1.2).toFixed(3)})`);
+            fogGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            fctx.fillStyle = fogGrad;
+            fctx.fillRect(0, height * layer.yOffset, 1, height * layer.hRatio);
+        }
+
+        const glowR = Math.max(64, Math.round(height * 0.6));
+        if (!_cachedMenuLavaGlow) _cachedMenuLavaGlow = document.createElement('canvas');
+        _cachedMenuLavaGlow.width = glowR * 2;
+        _cachedMenuLavaGlow.height = glowR * 2;
+        const lgCtx = _cachedMenuLavaGlow.getContext('2d');
+        const lg = lgCtx.createRadialGradient(glowR, glowR, 20, glowR, glowR, glowR);
+        lg.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
+        lg.addColorStop(0.35, 'rgba(249, 115, 22, 0.16)');
+        lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        lgCtx.fillStyle = lg;
+        lgCtx.fillRect(0, 0, glowR * 2, glowR * 2);
+
+        if (!_cachedMenuVignetteCanvas) _cachedMenuVignetteCanvas = document.createElement('canvas');
+        _cachedMenuVignetteCanvas.width = width;
+        _cachedMenuVignetteCanvas.height = height;
+        const vctx = _cachedMenuVignetteCanvas.getContext('2d');
+        vctx.fillStyle = 'rgba(12, 6, 24, 0.28)';
+        vctx.fillRect(0, 0, width, height);
+        const vig = vctx.createRadialGradient(width / 2, height * 0.48, height * 0.25, width / 2, height * 0.48, height * 0.88);
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(0.65, 'rgba(3, 2, 8, 0.42)');
+        vig.addColorStop(1, 'rgba(1, 1, 4, 0.88)');
+        vctx.fillStyle = vig;
+        vctx.fillRect(0, 0, width, height);
+    }
+
+    function ensureBakedMenuBlocks() {
+        if (_menuBlocksBakeReady || !menuWorld.blocks || typeof document === 'undefined') return;
+        _menuBlocksBakeReady = true;
+        if (!_cachedMenuBlocksCanvas) _cachedMenuBlocksCanvas = document.createElement('canvas');
+        _cachedMenuBlocksCanvas.width = MENU_WORLD_WIDTH * 16;
+        _cachedMenuBlocksCanvas.height = MENU_BAKE_ROWS * 16;
+        const mctx = _cachedMenuBlocksCanvas.getContext('2d');
+        mctx.imageSmoothingEnabled = false;
+        _bakedMenuLights = [];
+        _bakedMenuLavaCells = [];
+        const forgeId = IDS.TECTONIC_FORGE ?? IDS.TECTONITE_FORGE ?? 58;
+
+        for (let gx = 0; gx < MENU_WORLD_WIDTH; gx++) {
+            const col = menuWorld.blocks[gx];
+            if (!col) continue;
+            const px = gx * 16;
+            for (let gy = MENU_BAKE_Y0; gy < MENU_BAKE_Y1; gy++) {
+                const block = col[gy];
+                if (block === undefined || block === IDS.AIR) continue;
+                const py = (gy - MENU_BAKE_Y0) * 16;
+
+                if ((block === IDS.GLOOM_LANTERN || block === IDS.TORCH) && gy > 0 && col[gy - 1] === IDS.AIR) {
+                    mctx.fillStyle = '#475569';
+                    mctx.fillRect(px + 3, py - 3, 1, 3);
+                }
+
+                if (block === IDS.LAVA) {
+                    _bakedMenuLavaCells.push({ gx, gy });
+                } else if (textures[block]) {
+                    mctx.drawImage(textures[block], px, py, 16, 16);
+                }
+
+                if (block === IDS.GLOOM_LANTERN) {
+                    _bakedMenuLights.push({ gx, gy, type: 'gloom' });
+                } else if (block === IDS.TORCH) {
+                    _bakedMenuLights.push({ gx, gy, type: 'torch' });
+                } else if (block === forgeId) {
+                    _bakedMenuLights.push({ gx, gy, type: 'tectonic' });
+                } else if (block === IDS.LAVA && gy === 54 && gx % 2 === 0) {
+                    _bakedMenuLights.push({ gx, gy, type: 'lava' });
+                }
+            }
+        }
+    }
+
+    const MENU_SHADOW_EYES = [
+        { gx: 12, gy: 35, color: '#ef4444', blinkPeriod: 4200, offset: 0 },
+        { gx: 38, gy: 32, color: '#f59e0b', blinkPeriod: 3600, offset: 1200 },
+        { gx: 71, gy: 36, color: '#22c55e', blinkPeriod: 4800, offset: 2400 },
+        { gx: 93, gy: 33, color: '#a855f7', blinkPeriod: 5100, offset: 800 },
+        { gx: 120, gy: 38, color: '#ef4444', blinkPeriod: 3900, offset: 3100 }
+    ];
 
     export function drawMenuBackground() {
         if (!menuWorldInitialized || !menuWorld.blocks || !menuWorld.blocks.length || menuWorld.blocks.length !== MENU_WORLD_WIDTH) {
@@ -934,9 +1142,11 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         const delta = Math.min(32, Math.max(0, now - menuLastFrame));
         menuLastFrame = now;
         const motion = (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : delta;
-        const mObj = (typeof mouse !== "undefined" && mouse && typeof mouse.clientX === "number") ? mouse : ((typeof window !== "undefined" && window.mouse) ? window.mouse : { clientX: (typeof window !== "undefined" ? window.innerWidth : 800) / 2, clientY: (typeof window !== "undefined" ? window.innerHeight : 600) / 2 });
-        const pointerX = Math.max(-1, Math.min(1, (mObj.clientX - window.innerWidth / 2) / Math.max(1, window.innerWidth / 2)));
-        const pointerY = Math.max(-1, Math.min(1, (mObj.clientY - window.innerHeight / 2) / Math.max(1, window.innerHeight / 2)));
+        const winW = typeof window !== 'undefined' ? window.innerWidth : 800;
+        const winH = typeof window !== 'undefined' ? window.innerHeight : 600;
+        const mObj = (typeof mouse !== "undefined" && mouse && typeof mouse.clientX === "number") ? mouse : ((typeof window !== "undefined" && window.mouse) ? window.mouse : { clientX: winW / 2, clientY: winH / 2 });
+        const pointerX = Math.max(-1, Math.min(1, (mObj.clientX - winW / 2) / Math.max(1, winW / 2)));
+        const pointerY = Math.max(-1, Math.min(1, (mObj.clientY - winH / 2) / Math.max(1, winH / 2)));
         menuParallaxX += (pointerX * 24 - menuParallaxX) * 0.08;
         menuParallaxY += (pointerY * 14 - menuParallaxY) * 0.08;
         menuCamX = (menuCamX + motion * 0.035) % (MENU_WORLD_WIDTH * TILE_SIZE);
@@ -944,26 +1154,21 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         if (menuBgCanvas && !menuCtx) menuCtx = menuBgCanvas.getContext('2d', { alpha: false });
         if (!menuBgCanvas || !menuCtx) return;
         if (!menuBgCanvas.width || !menuBgCanvas.height) {
-            menuBgCanvas.width = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 800;
-            menuBgCanvas.height = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+            menuBgCanvas.width = winW;
+            menuBgCanvas.height = winH;
         }
         const width = menuBgCanvas.width, height = menuBgCanvas.height;
 
-        // 1. Deep Subterranean Pitch-Black Abyss Canvas
-        menuCtx.fillStyle = '#04050a';
-        menuCtx.fillRect(0, 0, width, height);
+        ensureMenuScreenCaches(width, height);
+        ensureBakedMenuBlocks();
 
-        const caveGrad = menuCtx.createLinearGradient(0, 0, 0, height);
-        caveGrad.addColorStop(0, '#030206');
-        caveGrad.addColorStop(0.35, '#070512');
-        caveGrad.addColorStop(0.70, '#0b081a');
-        caveGrad.addColorStop(1, '#05030c');
-        menuCtx.fillStyle = caveGrad;
-        menuCtx.fillRect(0, 0, width, height);
+        if (_cachedMenuBgGradCanvas) {
+            menuCtx.drawImage(_cachedMenuBgGradCanvas, 0, 0, width, height);
+        } else {
+            menuCtx.fillStyle = '#04050a';
+            menuCtx.fillRect(0, 0, width, height);
+        }
 
-        // 2. Parallax Distant Cavern Wall Silhouettes (Layer 1: Far, Layer 2: Mid)
-        menuCtx.save();
-        // Far Cave Walls (Parallax 0.12)
         const farOffset = (menuCamX * 0.12 + menuParallaxX * 0.3) % width;
         menuCtx.fillStyle = '#0a0816';
         menuCtx.beginPath();
@@ -990,7 +1195,6 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         menuCtx.closePath();
         menuCtx.fill();
 
-        // Mid Cave Wall Buttresses & Pillars (Parallax 0.26)
         const midOffset = (menuCamX * 0.26 + menuParallaxX * 0.5) % width;
         menuCtx.fillStyle = '#110d22';
         menuCtx.beginPath();
@@ -1017,97 +1221,65 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         menuCtx.closePath();
         menuCtx.fill();
 
-        // Magma Underglow in the distance
-        const lavaScreenX = (83 * TILE_SIZE - menuCamX * 0.6 + width) % width;
-        const lavaGlow = menuCtx.createRadialGradient(lavaScreenX, height * 0.85, 20, lavaScreenX, height * 0.85, height * 0.6);
-        lavaGlow.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
-        lavaGlow.addColorStop(0.35, 'rgba(249, 115, 22, 0.16)');
-        lavaGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        menuCtx.fillStyle = lavaGlow;
-        menuCtx.fillRect(0, 0, width, height);
+        if (_cachedMenuLavaGlow) {
+            const lavaScreenX = (83 * TILE_SIZE - menuCamX * 0.6 + width) % width;
+            const halfLg = _cachedMenuLavaGlow.width * 0.5;
+            menuCtx.drawImage(_cachedMenuLavaGlow, lavaScreenX - halfLg, height * 0.85 - halfLg);
+        }
 
-        // 3. Creepy Blinking Glowing Eyes in Distant Shadow Niches
-        const shadowEyes = [
-            { gx: 12, gy: 35, color: '#ef4444', blinkPeriod: 4200, offset: 0 },
-            { gx: 38, gy: 32, color: '#f59e0b', blinkPeriod: 3600, offset: 1200 },
-            { gx: 71, gy: 36, color: '#22c55e', blinkPeriod: 4800, offset: 2400 },
-            { gx: 93, gy: 33, color: '#a855f7', blinkPeriod: 5100, offset: 800 },
-            { gx: 120, gy: 38, color: '#ef4444', blinkPeriod: 3900, offset: 3100 }
-        ];
-        shadowEyes.forEach(eye => {
-            const eyeWorldX = eye.gx * TILE_SIZE;
-            const eyeScreenX = ((eyeWorldX - menuCamX * 0.5) % (MENU_WORLD_WIDTH * TILE_SIZE * 0.5) + (MENU_WORLD_WIDTH * TILE_SIZE * 0.5)) % (MENU_WORLD_WIDTH * TILE_SIZE * 0.5) - 100;
+        const halfMenuWorldPx = MENU_WORLD_WIDTH * TILE_SIZE * 0.5;
+        for (let i = 0; i < MENU_SHADOW_EYES.length; i++) {
+            const eye = MENU_SHADOW_EYES[i];
+            const eyeScreenX = ((eye.gx * TILE_SIZE - menuCamX * 0.5) % halfMenuWorldPx + halfMenuWorldPx) % halfMenuWorldPx - 100;
             const eyeScreenY = eye.gy * (height / 80) + menuParallaxY * 0.4;
             const isBlinking = ((now + eye.offset) % eye.blinkPeriod) < 160;
             if (!isBlinking && eyeScreenX >= -20 && eyeScreenX <= width + 20) {
                 menuCtx.fillStyle = eye.color;
                 menuCtx.fillRect(Math.floor(eyeScreenX), Math.floor(eyeScreenY), 2.5, 2);
                 menuCtx.fillRect(Math.floor(eyeScreenX + 5), Math.floor(eyeScreenY), 2.5, 2);
-                menuCtx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                menuCtx.fillStyle = '#ffffff';
+                menuCtx.globalAlpha = 0.5;
                 menuCtx.fillRect(Math.floor(eyeScreenX + 1), Math.floor(eyeScreenY), 1, 1);
                 menuCtx.fillRect(Math.floor(eyeScreenX + 6), Math.floor(eyeScreenY), 1, 1);
-            }
-        });
-        menuCtx.restore();
-
-        // 4. Foreground Cavern Blocks (Centered on Cavern Hall)
-        const cameraX = menuCamX;
-        const cameraY = (47 * TILE_SIZE) - height * 0.50 + menuParallaxY * 0.8;
-        const startCol = Math.floor(cameraX / TILE_SIZE) - 1;
-        const endCol = startCol + Math.ceil(width / TILE_SIZE) + 2;
-        const startRow = Math.max(0, Math.floor(cameraY / TILE_SIZE) - 2);
-        const endRow = Math.min(MENU_WORLD_HEIGHT - 1, Math.ceil((cameraY + height) / TILE_SIZE) + 1);
-
-        menuCtx.imageSmoothingEnabled = false;
-
-        // Dynamic Light Bloom Sources Collection
-        const lightBlooms = [];
-
-        for (let x = startCol; x <= endCol; x++) {
-            const wrappedX = ((x % MENU_WORLD_WIDTH) + MENU_WORLD_WIDTH) % MENU_WORLD_WIDTH;
-            const drawX = Math.round(x * TILE_SIZE - cameraX);
-            const col = menuWorld.blocks?.[wrappedX];
-            if (!col) continue;
-
-            for (let y = startRow; y <= endRow; y++) {
-                const block = col[y];
-                if (block === undefined || block === IDS.AIR) continue;
-                const drawY = Math.round(y * TILE_SIZE - cameraY);
-                if (drawY + TILE_SIZE < -20 || drawY > height + 20) continue;
-
-                // Hanging Chain links above suspended lanterns/torches
-                if ((block === IDS.GLOOM_LANTERN || block === IDS.TORCH) && y > 0 && col[y - 1] === IDS.AIR) {
-                    menuCtx.fillStyle = '#475569';
-                    menuCtx.fillRect(drawX + 7, drawY - 8, 2, 8);
-                    menuCtx.fillStyle = '#1e293b';
-                    menuCtx.fillRect(drawX + 8, drawY - 8, 1, 8);
-                }
-
-                if (textures[block]) {
-                    menuCtx.drawImage(textures[block], drawX, drawY, TILE_SIZE, TILE_SIZE);
-                }
-
-                // Register Light Bloom Emitters
-                if (block === IDS.GLOOM_LANTERN) {
-                    lightBlooms.push({ x: drawX + TILE_SIZE / 2, y: drawY + TILE_SIZE / 2, type: 'gloom' });
-                } else if (block === IDS.TORCH) {
-                    lightBlooms.push({ x: drawX + TILE_SIZE / 2, y: drawY + TILE_SIZE / 2, type: 'torch' });
-                } else if (block === IDS.ASTRAL_INFUSER) {
-                    lightBlooms.push({ x: drawX + TILE_SIZE / 2, y: drawY + TILE_SIZE / 2, type: 'astral' });
-                } else if (block === IDS.LAVA && y === 54 && x % 2 === 0) {
-                    lightBlooms.push({ x: drawX + TILE_SIZE / 2, y: drawY + TILE_SIZE / 2, type: 'lava' });
-                }
+                menuCtx.globalAlpha = 1;
             }
         }
 
-        // 5. Living Animated Cave Monsters
+        const cameraX = menuCamX;
+        const cameraY = (47 * TILE_SIZE) - height * 0.50 + menuParallaxY * 0.8;
+        const worldPxW = MENU_WORLD_WIDTH * TILE_SIZE;
+        menuCtx.imageSmoothingEnabled = false;
+
+        if (_cachedMenuBlocksCanvas) {
+            const destStripY = Math.round(MENU_BAKE_Y0 * TILE_SIZE - cameraY);
+            const destStripH = MENU_BAKE_ROWS * TILE_SIZE;
+            const firstDrawX = -Math.round(cameraX);
+            menuCtx.drawImage(_cachedMenuBlocksCanvas, firstDrawX, destStripY, worldPxW, destStripH);
+            if (firstDrawX + worldPxW < width) {
+                menuCtx.drawImage(_cachedMenuBlocksCanvas, firstDrawX + worldPxW, destStripY, worldPxW, destStripH);
+            }
+        }
+
+        const lavaTex = textures[IDS.LAVA];
+        if (lavaTex) {
+            for (let i = 0; i < _bakedMenuLavaCells.length; i++) {
+                const lc = _bakedMenuLavaCells[i];
+                let sx = Math.round(lc.gx * TILE_SIZE - cameraX);
+                if (sx + TILE_SIZE < 0) sx += worldPxW;
+                if (sx < -TILE_SIZE || sx > width) continue;
+                const sy = Math.round(lc.gy * TILE_SIZE - cameraY);
+                if (sy + TILE_SIZE < 0 || sy > height) continue;
+                menuCtx.drawImage(lavaTex, sx, sy, TILE_SIZE, TILE_SIZE);
+            }
+        }
+
         if (menuEntities && menuEntities.length) {
-            menuEntities.forEach(entry => {
+            for (let ei = 0; ei < menuEntities.length; ei++) {
+                const entry = menuEntities[ei];
                 const entity = entry.entity;
                 entity.isMenuEntity = true;
 
                 if (entry.type === 'gloomstalker_ceiling') {
-                    // Upside-down Ceiling Clinger AI
                     entity.isCeilingClinging = true;
                     entity.vy = 0;
                     entity.walkAnimTime += 0.05;
@@ -1116,10 +1288,8 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
                     if (entity.x < 51 * TILE_SIZE) entity.facingRight = true;
                     else if (entity.x > 67 * TILE_SIZE) entity.facingRight = false;
                 } else {
-                    // Prowling Hostile Cave AI for Main Menu
-                    entity.onFire = false; // Suppress daytime sunlight combustion
-                    if (entity instanceof Creeper) entity.swell = 0; // Prevent fuse countdown
-                    
+                    entity.onFire = false;
+                    if (entity instanceof Creeper) entity.swell = 0;
                     if (!entity.menuPatrolDir) entity.menuPatrolDir = (Math.random() > 0.5 ? 1 : -1);
                     if (!entity.menuPatrolTimer) entity.menuPatrolTimer = 120 + Math.floor(Math.random() * 180);
                     entity.menuPatrolTimer--;
@@ -1133,7 +1303,6 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
                     entity.facingRight = entity.menuPatrolDir > 0;
                     entity.walkAnimTime += 0.08;
 
-                    // Edge & Wall Awareness (smooth turn-around before falling or hitting solid wall)
                     const nextGx = Math.floor((entity.x + entity.width / 2 + entity.menuPatrolDir * (entity.width / 2 + 8)) / TILE_SIZE);
                     const footGy = Math.floor((entity.y + entity.height + 2) / TILE_SIZE);
                     const waistGy = Math.floor((entity.y + entity.height * 0.5) / TILE_SIZE);
@@ -1150,96 +1319,49 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
                 }
 
                 entity.draw(menuCtx, cameraX, cameraY);
-            });
-        }
-
-        // 6. Radiant Lighting Blooms (Lighter Composite Operation)
-        menuCtx.save();
-        menuCtx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < lightBlooms.length; i++) {
-            const b = lightBlooms[i];
-            if (b.x < -100 || b.x > width + 100 || b.y < -100 || b.y > height + 100) continue;
-
-            if (b.type === 'gloom') {
-                // Eerie Violet Gloom Bloom
-                const gloomPulse = Math.sin(now * 0.003 + b.x) * 0.06;
-                const rad = 85 + gloomPulse * 15;
-                const gGrad = menuCtx.createRadialGradient(b.x, b.y, 4, b.x, b.y, rad);
-                gGrad.addColorStop(0, 'rgba(238, 210, 255, 0.65)');
-                gGrad.addColorStop(0.25, 'rgba(168, 85, 247, 0.42)');
-                gGrad.addColorStop(0.65, 'rgba(124, 58, 237, 0.18)');
-                gGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                menuCtx.fillStyle = gGrad;
-                menuCtx.fillRect(b.x - rad, b.y - rad, rad * 2, rad * 2);
-            } else if (b.type === 'torch') {
-                // Warm Amber Torch Bloom
-                const flicker = Math.sin(now * 0.012 + b.x * 0.5) * 4;
-                const rad = 72 + flicker;
-                const tGrad = menuCtx.createRadialGradient(b.x, b.y, 3, b.x, b.y, rad);
-                tGrad.addColorStop(0, 'rgba(255, 237, 160, 0.65)');
-                tGrad.addColorStop(0.30, 'rgba(249, 115, 22, 0.38)');
-                tGrad.addColorStop(0.70, 'rgba(217, 119, 6, 0.12)');
-                tGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                menuCtx.fillStyle = tGrad;
-                menuCtx.fillRect(b.x - rad, b.y - rad, rad * 2, rad * 2);
-            } else if (b.type === 'astral') {
-                // Astral Void Rift Bloom
-                const rad = 95 + Math.sin(now * 0.005) * 10;
-                const aGrad = menuCtx.createRadialGradient(b.x, b.y, 5, b.x, b.y, rad);
-                aGrad.addColorStop(0, 'rgba(224, 231, 255, 0.70)');
-                aGrad.addColorStop(0.35, 'rgba(192, 132, 252, 0.45)');
-                aGrad.addColorStop(0.75, 'rgba(91, 33, 182, 0.18)');
-                aGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                menuCtx.fillStyle = aGrad;
-                menuCtx.fillRect(b.x - rad, b.y - rad, rad * 2, rad * 2);
-            } else if (b.type === 'lava') {
-                // Molten Lava Glow
-                const rad = 65;
-                const lGrad = menuCtx.createRadialGradient(b.x, b.y, 4, b.x, b.y, rad);
-                lGrad.addColorStop(0, 'rgba(251, 146, 60, 0.40)');
-                lGrad.addColorStop(0.5, 'rgba(239, 68, 68, 0.20)');
-                lGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                menuCtx.fillStyle = lGrad;
-                menuCtx.fillRect(b.x - rad, b.y - rad, rad * 2, rad * 2);
             }
         }
-        menuCtx.restore();
 
-        // 7. Subterranean Volumetric Mist / Low Cavern Fog
-        menuCtx.save();
-        const fogLayers = [
-            { speed: 0.04, alpha: 0.16, yOffset: 0.48, hRatio: 0.45 },
-            { speed: 0.08, alpha: 0.12, yOffset: 0.62, hRatio: 0.38 }
-        ];
-        for (let l = 0; l < fogLayers.length; l++) {
-            const layer = fogLayers[l];
-            const a = layer.alpha;
-            const fogGrad = menuCtx.createLinearGradient(0, height * layer.yOffset, 0, height * (layer.yOffset + layer.hRatio));
-            fogGrad.addColorStop(0, 'rgba(59, 7, 100, 0)');
-            fogGrad.addColorStop(0.35, `rgba(46, 16, 101, ${a.toFixed(3)})`);
-            fogGrad.addColorStop(0.70, `rgba(17, 24, 39, ${(a * 1.2).toFixed(3)})`);
-            fogGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-            menuCtx.fillStyle = fogGrad;
-            menuCtx.fillRect(0, height * layer.yOffset, width, height * layer.hRatio);
+        if (_bakedMenuLights.length > 0) {
+            menuCtx.save();
+            menuCtx.globalCompositeOperation = 'lighter';
+            for (let i = 0; i < _bakedMenuLights.length; i++) {
+                const bl = _bakedMenuLights[i];
+                let sx = Math.round(bl.gx * TILE_SIZE - cameraX + TILE_SIZE * 0.5);
+                if (sx + 100 < 0) sx += worldPxW;
+                if (sx < -100 || sx > width + 100) continue;
+                const sy = Math.round(bl.gy * TILE_SIZE - cameraY + TILE_SIZE * 0.5);
+                if (sy < -100 || sy > height + 100) continue;
+
+                let sprite = null;
+                let rad = 72;
+                if (bl.type === 'gloom') {
+                    sprite = _menuBloomGloom;
+                    rad = 85 + Math.sin(now * 0.003 + sx) * 3;
+                } else if (bl.type === 'torch') {
+                    sprite = _menuBloomTorch;
+                    rad = 72 + Math.sin(now * 0.012 + sx * 0.5) * 4;
+                } else if (bl.type === 'tectonic') {
+                    sprite = _menuBloomTectonic;
+                    rad = 95 + Math.sin(now * 0.005) * 8;
+                } else if (bl.type === 'lava') {
+                    sprite = _menuBloomLava;
+                    rad = 65;
+                }
+                if (sprite) menuCtx.drawImage(sprite, sx - rad, sy - rad, rad * 2, rad * 2);
+            }
+            menuCtx.restore();
         }
-        menuCtx.restore();
 
-        // 8. Atmospheric Cavern Particles (Dripping water drops, magma sparks, gloom wisps)
+        if (_cachedMenuFogCanvas) {
+            menuCtx.drawImage(_cachedMenuFogCanvas, 0, 0, width, height);
+        }
+
         drawMenuFireflies(menuCtx, width, height, cameraX, cameraY);
 
-        // 9. Horror Cave Biome Color Grading
-        menuCtx.save();
-        menuCtx.fillStyle = 'rgba(12, 6, 24, 0.28)'; // Deep obsidian-void subterranean grade
-        menuCtx.fillRect(0, 0, width, height);
-        menuCtx.restore();
-
-        // 10. Heavy Cinematic Vignette
-        const vignette = menuCtx.createRadialGradient(width / 2, height * 0.48, height * 0.25, width / 2, height * 0.48, height * 0.88);
-        vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        vignette.addColorStop(0.65, 'rgba(3, 2, 8, 0.42)');
-        vignette.addColorStop(1, 'rgba(1, 1, 4, 0.88)');
-        menuCtx.fillStyle = vignette;
-        menuCtx.fillRect(0, 0, width, height);
+        if (_cachedMenuVignetteCanvas) {
+            menuCtx.drawImage(_cachedMenuVignetteCanvas, 0, 0);
+        }
         menuLastFrame = now;
 
         if (!menuBackgroundRendered) {
@@ -1335,8 +1457,10 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         return totalCols > 0 ? (snowCols / totalCols) : 0;
     }
 
+    let _lastAuroraUpdateMs = 0;
+
     export function drawPixelAurora(targetCtx, w, h, time) {
-        if (!advancedGraphics || time < 0.46 || time > 0.88 || auroraSnowOpacity <= 0.01) return;
+        if ((typeof window !== 'undefined' && window.performanceMode) || !advancedGraphics || time < 0.46 || time > 0.88 || auroraSnowOpacity <= 0.01) return;
 
         let nightPhase = Math.sin((time - 0.46) / 0.42 * Math.PI);
         let auroraAlpha = Math.pow(nightPhase, 1.1) * 0.92 * auroraSnowOpacity * (1 - caveSkyOpacity);
@@ -1346,14 +1470,27 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         const colWidth = 8;
         const totalCols = Math.ceil(w / colWidth) + 1;
         const aH = 64;
+        const sizeChanged = (!auroraImageData || auroraCanvas.width !== totalCols || auroraCanvas.height !== aH);
 
-        if (!auroraImageData || auroraCanvas.width !== totalCols || auroraCanvas.height !== aH) {
+        if (sizeChanged) {
             auroraCanvas.width = totalCols;
             auroraCanvas.height = aH;
             auroraImageData = auroraCtx.createImageData(totalCols, aH);
+            auroraBuf32 = new Uint32Array(auroraImageData.data.buffer);
         }
 
-        const buf32 = new Uint32Array(auroraImageData.data.buffer);
+        const nowMs = performance.now();
+        if (!sizeChanged && nowMs - _lastAuroraUpdateMs < 50) {
+            targetCtx.save();
+            targetCtx.imageSmoothingEnabled = false;
+            targetCtx.globalCompositeOperation = 'screen';
+            targetCtx.drawImage(auroraCanvas, 0, 0, totalCols, aH, 0, 0, totalCols * colWidth, aH * pixelSize);
+            targetCtx.restore();
+            return;
+        }
+        _lastAuroraUpdateMs = nowMs;
+
+        const buf32 = auroraBuf32;
         buf32.fill(0);
 
         // Layer 1: Ethereal Background Ribbon (Deep Aqua, Cyan & Emerald Waves)
@@ -1523,77 +1660,96 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     export let cachedBiomeGridX = -1;
     export let cachedActiveBiome = 'plains';
     export let cachedIsSnowy = false;
+    let _lastAnnouncedBiome = null;
+    let _pendingBiomeCandidate = null;
+    let _pendingBiomeFrames = 0;
+
+    export const BIOME_ATMOSPHERE_LUT = {
+        plains:    { day: [255, 245, 220, 0.02],  sunset: [255, 170, 75, 0.06],  night: [18, 30, 60, 0.05],  fog: 0 },
+        village:   { day: [255, 242, 210, 0.025], sunset: [255, 168, 72, 0.06],  night: [18, 28, 56, 0.05],  fog: 0 },
+        forest:    { day: [235, 248, 220, 0.025], sunset: [255, 165, 70, 0.06],  night: [15, 25, 55, 0.05],  fog: 0 },
+        jungle:    { day: [210, 245, 205, 0.04],  sunset: [255, 160, 60, 0.07],  night: [15, 25, 50, 0.06],  fog: 0.08 },
+        desert:    { day: [255, 175, 45, 0.15],   sunset: [255, 145, 55, 0.14],  night: [18, 32, 76, 0.14],  fog: 0 },
+        snow:      { day: [200, 235, 255, 0.09],  sunset: [195, 215, 255, 0.09], night: [14, 28, 65, 0.12],  fog: 0.55 },
+        mountains: { day: [180, 210, 255, 0.05],  sunset: [220, 170, 195, 0.07], night: [16, 28, 68, 0.08],  fog: 0.18 },
+        volcano:   { day: [255, 95, 35, 0.13],   sunset: [255, 80, 25, 0.16],  night: [42, 14, 12, 0.18],  fog: 0.30 },
+        sakura:    { day: [255, 205, 225, 0.08],  sunset: [255, 175, 185, 0.10], night: [35, 25, 68, 0.09],  fog: 0 },
+        swamp:     { day: [110, 155, 115, 0.12],  sunset: [145, 130, 90, 0.13],  night: [14, 34, 32, 0.15],  fog: 0.42 },
+        mesa:      { day: [235, 120, 65, 0.13],   sunset: [255, 105, 55, 0.15],  night: [38, 22, 42, 0.13],  fog: 0 },
+        fungal:    { day: [85, 205, 195, 0.10],   sunset: [120, 175, 210, 0.11], night: [16, 48, 68, 0.14],  fog: 0.25 }
+    };
 
     export function updateBiomeAtmosphere() {
-        if (!fabulousGraphics || !fabulousConfig.colorGrading || !player) {
+        const curPlayer = player || (typeof window !== 'undefined' ? window.player : null);
+        if (!curPlayer) {
             currentBiomeHue.a = 0;
             currentFogDensity = 0;
             return;
         }
-        const playerGridX = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(((player.x || 0) + (player.width || 24) / 2) / TILE_SIZE)));
-        const playerFeetGridY = ((player.y || 0) + (player.height || 48)) / TILE_SIZE;
+        const playerGridX = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(((curPlayer.x || 0) + (curPlayer.width || 24) / 2) / TILE_SIZE)));
+        const playerFeetGridY = ((curPlayer.y || 0) + (curPlayer.height || 48)) / TILE_SIZE;
         const surfY = getWorldSurfaceY(playerGridX);
         const isUnderground = playerFeetGridY > surfY + CAVE_SKY_START_TILES && caveSkyOpacity > 0.15;
 
         if (playerGridX !== cachedBiomeGridX || frameCount % 15 === 0) {
             cachedBiomeGridX = playerGridX;
-            cachedActiveBiome = getActiveBiomeAt(playerGridX);
+            cachedActiveBiome = (typeof window !== 'undefined' && typeof window.getActiveBiomeAt === 'function')
+                ? window.getActiveBiomeAt(playerGridX)
+                : getActiveBiomeAt(playerGridX);
             cachedIsSnowy = (cachedActiveBiome === 'snow') || (getSnowBiomeRatio(playerGridX, 10) > 0.25);
         }
-        const activeBiome = cachedActiveBiome;
+        const activeBiome = cachedActiveBiome || 'plains';
         const isSnowy = cachedIsSnowy;
+
+        // Debounced biome discovery & entry banner trigger
+        if (!isUnderground) {
+            if (activeBiome !== _lastAnnouncedBiome) {
+                if (_pendingBiomeCandidate === activeBiome) {
+                    _pendingBiomeFrames++;
+                    if (_pendingBiomeFrames >= 24) {
+                        _lastAnnouncedBiome = activeBiome;
+                        _pendingBiomeFrames = 0;
+                        if (typeof window !== 'undefined') {
+                            if (typeof window.onBiomeVisited === 'function') window.onBiomeVisited(activeBiome);
+                            if (typeof window.triggerBiomeEntryBanner === 'function') window.triggerBiomeEntryBanner(activeBiome);
+                        }
+                    }
+                } else {
+                    _pendingBiomeCandidate = activeBiome;
+                    _pendingBiomeFrames = 1;
+                }
+            } else {
+                _pendingBiomeFrames = 0;
+            }
+        }
+
+        // Update weather engine cleanly every simulation/render tick
+        weatherSystem.update(activeBiome, isUnderground, frameCount);
+
+        if (!fabulousGraphics || !fabulousConfig.colorGrading || (typeof window !== 'undefined' && window.performanceMode)) {
+            currentBiomeHue.a = 0;
+            currentFogDensity = 0;
+            return;
+        }
 
         let targetR = 0, targetG = 0, targetB = 0, targetA = 0;
         let targetFog = 0;
 
         if (isUnderground) {
-            targetR = 10; targetG = 8; targetB = 22; targetA = Math.min(0.35, caveSkyOpacity * 0.45);
-        } else if (isSnowy) {
-            targetR = 200; targetG = 235; targetB = 255; targetA = 0.08;
-            targetFog = 0.55;
-        } else if (activeBiome === 'desert') {
-            if (timeOfDay >= 0.68 && timeOfDay < 0.90) {
-                targetR = 18; targetG = 32; targetB = 76; targetA = 0.14;
-            } else {
-                targetR = 255; targetG = 175; targetB = 45; targetA = 0.16;
-            }
-        } else if (activeBiome === 'jungle') {
-            // Tropical Jungle: Rich lush canopy with warm natural sunlight
-            if (timeOfDay >= 0.58 && timeOfDay < 0.68) {
-                // Tropical Sunset: warm golden amber
-                targetR = 255; targetG = 160; targetB = 60; targetA = 0.07;
-                targetFog = 0.0;
-            } else if (timeOfDay >= 0.68 && timeOfDay < 0.90) {
-                // Rainforest Night: deep moonlit night
-                targetR = 15; targetG = 25; targetB = 50; targetA = 0.06;
-                targetFog = 0.0;
-            } else {
-                // Daytime: clear natural sunlight with subtle warm tropical canopy filter
-                targetR = 230; targetG = 240; targetB = 215; targetA = 0.03;
-                targetFog = 0.0;
-            }
-        } else if (activeBiome === 'forest') {
-            if (timeOfDay >= 0.58 && timeOfDay < 0.68) {
-                targetR = 255; targetG = 165; targetB = 70; targetA = 0.06;
-            } else if (timeOfDay >= 0.68 && timeOfDay < 0.90) {
-                targetR = 15; targetG = 25; targetB = 55; targetA = 0.05;
-            } else {
-                targetR = 240; targetG = 245; targetB = 220; targetA = 0.02;
-            }
-        } else if (activeBiome === 'mountains') {
-            if (timeOfDay >= 0.68 && timeOfDay < 0.90) {
-                targetR = 16; targetG = 28; targetB = 68; targetA = 0.08;
-            } else {
-                targetR = 180; targetG = 210; targetB = 255; targetA = 0.04;
-            }
+            targetR = 10; targetG = 12; targetB = 24; targetA = Math.min(0.35, caveSkyOpacity * 0.45);
         } else {
-            // Open Plains: Warm sun-drenched golden-meadow tint
-            if (timeOfDay >= 0.58 && timeOfDay < 0.68) {
-                targetR = 255; targetG = 170; targetB = 75; targetA = 0.06;
-            } else if (timeOfDay >= 0.68 && timeOfDay < 0.90) {
-                targetR = 18; targetG = 30; targetB = 60; targetA = 0.05;
-            } else {
-                targetR = 255; targetG = 245; targetB = 220; targetA = 0.02;
+            const profileKey = isSnowy ? 'snow' : (BIOME_ATMOSPHERE_LUT[activeBiome] ? activeBiome : 'plains');
+            const profile = BIOME_ATMOSPHERE_LUT[profileKey];
+            const isSunset = (timeOfDay >= 0.58 && timeOfDay < 0.68);
+            const isNight = (timeOfDay >= 0.68 && timeOfDay < 0.90);
+            const tuple = isNight ? profile.night : (isSunset ? profile.sunset : profile.day);
+            targetR = tuple[0];
+            targetG = tuple[1];
+            targetB = tuple[2];
+            targetA = tuple[3];
+            targetFog = profile.fog || 0;
+            if (weatherSystem.effectiveWeather === 'blizzard' || weatherSystem.effectiveWeather === 'swamp_mist') {
+                targetFog = Math.max(targetFog, 0.55 * weatherSystem.intensity);
             }
         }
 
@@ -1619,43 +1775,36 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     }
 
     export function drawSnowFog(targetCtx, w, h, camX) {
-        if (!fabulousGraphics || !fabulousConfig.volumetricFog || currentFogDensity <= 0.01 || w <= 0 || h <= 0) return;
-        if (cachedActiveBiome !== 'snow' && cachedActiveBiome !== 'mountains') return;
+        if ((typeof window !== 'undefined' && window.performanceMode) || !fabulousGraphics || !fabulousConfig.volumetricFog || currentFogDensity <= 0.01 || w <= 0 || h <= 0) return;
+        const b = cachedActiveBiome;
+        if (b !== 'snow' && b !== 'mountains' && b !== 'swamp' && b !== 'volcano' && b !== 'fungal') return;
         targetCtx.save();
-        const layers = [
-            { speed: 0.8, alpha: 0.28, yOffset: 0.15, hRatio: 0.7 },
-            { speed: 1.4, alpha: 0.22, yOffset: 0.35, hRatio: 0.65 },
-            { speed: 0.5, alpha: 0.18, yOffset: 0.0, hRatio: 1.0 }
-        ];
-
-        for (let l = 0; l < layers.length; l++) {
-            const layer = layers[l];
-            const a = layer.alpha * currentFogDensity;
-            const fogGrad = targetCtx.createLinearGradient(0, h * layer.yOffset, 0, h * (layer.yOffset + layer.hRatio));
-            fogGrad.addColorStop(0, `rgba(230, 245, 255, 0)`);
-            fogGrad.addColorStop(0.3, `rgba(225, 242, 255, ${a.toFixed(3)})`);
-            fogGrad.addColorStop(0.7, `rgba(215, 238, 255, ${(a * 1.2).toFixed(3)})`);
-            fogGrad.addColorStop(1, `rgba(230, 245, 255, 0)`);
-
-            targetCtx.fillStyle = fogGrad;
-            targetCtx.fillRect(0, h * layer.yOffset, w, h * layer.hRatio);
+        if (b === 'snow' || b === 'mountains') {
+            if (cachedSnowFogCanvas) {
+                targetCtx.globalAlpha = Math.min(0.65, currentFogDensity * 0.72);
+                targetCtx.drawImage(cachedSnowFogCanvas, 0, Math.floor(h * 0.12), w, Math.floor(h * 0.78));
+            }
+        } else if (b === 'swamp') {
+            targetCtx.fillStyle = `rgba(95, 145, 105, ${(currentFogDensity * 0.28).toFixed(3)})`;
+            targetCtx.fillRect(0, Math.floor(h * 0.52), w, Math.floor(h * 0.48));
+        } else if (b === 'volcano') {
+            targetCtx.fillStyle = `rgba(120, 48, 24, ${(currentFogDensity * 0.24).toFixed(3)})`;
+            targetCtx.fillRect(0, Math.floor(h * 0.45), w, Math.floor(h * 0.55));
+        } else if (b === 'fungal') {
+            targetCtx.fillStyle = `rgba(45, 165, 165, ${(currentFogDensity * 0.18).toFixed(3)})`;
+            targetCtx.fillRect(0, Math.floor(h * 0.55), w, Math.floor(h * 0.45));
         }
         targetCtx.restore();
     }
 
     export function drawVignette(targetCtx, w, h) {
-        if (!showVignette || (!fabulousGraphics && !advancedGraphics) || (fabulousGraphics && !fabulousConfig.vignette) || w <= 0 || h <= 0) return;
-        targetCtx.save();
-        const maxDim = Math.hypot(w / 2, h / 2);
-        const vigGrad = targetCtx.createRadialGradient(w / 2, h / 2, Math.max(1, maxDim * 0.42), w / 2, h / 2, Math.max(2, maxDim));
-        const cornerAlpha = Math.max(0.18, Math.min(0.68, 0.28 + caveSkyOpacity * 0.35));
-        vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        vigGrad.addColorStop(0.6, `rgba(0, 0, 0, ${(cornerAlpha * 0.35).toFixed(3)})`);
-        vigGrad.addColorStop(1, `rgba(0, 0, 0, ${cornerAlpha.toFixed(3)})`);
-
-        targetCtx.fillStyle = vigGrad;
-        targetCtx.fillRect(0, 0, w, h);
-        targetCtx.restore();
+        if ((typeof window !== 'undefined' && window.performanceMode) || !showVignette || (!fabulousGraphics && !advancedGraphics) || (fabulousGraphics && !fabulousConfig.vignette) || w <= 0 || h <= 0) return;
+        if (!cachedFabulousVignetteCanvas) return;
+        const cornerAlpha = Math.max(0.18, Math.min(0.62, 0.24 + caveSkyOpacity * 0.34));
+        const prevAlpha = targetCtx.globalAlpha;
+        targetCtx.globalAlpha = cornerAlpha;
+        targetCtx.drawImage(cachedFabulousVignetteCanvas, 0, 0, w, h);
+        targetCtx.globalAlpha = prevAlpha;
     }
 
     export function drawUnderwaterScreenEffect(targetCtx, w, h) {
@@ -1700,39 +1849,29 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
         targetCtx.fillStyle = `rgba(16, 92, 204, ${baseBlueAlpha})`;
         targetCtx.fillRect(0, 0, w, h);
 
-        // 2. Deep underwater darkening & vignette
         if (underwaterDeepFactor > 0.01) {
-            // Ambient darkening overlay
             const darkAlpha = (0.42 * underwaterDeepFactor * underwaterScreenAlpha).toFixed(3);
             targetCtx.fillStyle = `rgba(3, 10, 28, ${darkAlpha})`;
             targetCtx.fillRect(0, 0, w, h);
 
-            // Deep underwater oceanic vignette (dark radial corners closing in)
-            const maxR = Math.hypot(w / 2, h / 2);
-            const vig = targetCtx.createRadialGradient(
-                w / 2, h / 2, Math.max(1, maxR * (0.35 - underwaterDeepFactor * 0.12)),
-                w / 2, h / 2, Math.max(2, maxR)
-            );
-            const midVigAlpha = (0.36 * underwaterDeepFactor * underwaterScreenAlpha).toFixed(3);
-            const edgeVigAlpha = (0.82 * underwaterDeepFactor * underwaterScreenAlpha).toFixed(3);
-            vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-            vig.addColorStop(0.55, `rgba(2, 11, 30, ${midVigAlpha})`);
-            vig.addColorStop(1.0, `rgba(1, 5, 18, ${edgeVigAlpha})`);
-
-            targetCtx.fillStyle = vig;
-            targetCtx.fillRect(0, 0, w, h);
+            if (cachedFabulousVignetteCanvas) {
+                targetCtx.globalAlpha = Math.min(0.85, underwaterDeepFactor * underwaterScreenAlpha * 0.82);
+                targetCtx.drawImage(cachedFabulousVignetteCanvas, 0, 0, w, h);
+                targetCtx.globalAlpha = 1;
+            }
         }
 
         targetCtx.restore();
     }
 
     export function drawDesertHeatShimmer(targetCtx, w, h, camX) {
-        if (!fabulousGraphics || !fabulousConfig.heatShimmer || caveSkyOpacity > 0.5 || w <= 0 || h <= 0 || !player) return;
+        if ((typeof window !== 'undefined' && window.performanceMode) || !fabulousGraphics || !fabulousConfig.heatShimmer || caveSkyOpacity > 0.5 || w <= 0 || h <= 0 || !player) return;
         const playerGridX = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(((player.x || 0) + (player.width || 24) / 2) / TILE_SIZE)));
         const activeBiome = getActiveBiomeAt(playerGridX);
-        if (activeBiome !== 'desert' || timeOfDay < 0.08 || timeOfDay > 0.58) return;
+        if (activeBiome !== 'desert' && activeBiome !== 'mesa' && activeBiome !== 'volcano') return;
+        if (activeBiome !== 'volcano' && (timeOfDay < 0.08 || timeOfDay > 0.58)) return;
         targetCtx.save();
-        targetCtx.fillStyle = 'rgba(255, 210, 110, 0.06)';
+        targetCtx.fillStyle = activeBiome === 'volcano' ? 'rgba(255, 120, 60, 0.07)' : 'rgba(255, 210, 110, 0.06)';
         const numWaves = 4;
         for (let i = 0; i < numWaves; i++) {
             const waveY = h * 0.6 + i * 25 + Math.sin(frameCount * 0.05 + i * 1.5) * 6;
@@ -1742,10 +1881,10 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     }
 
     export function drawForestGodRays(targetCtx, w, h, camX, camY) {
-        if (!fabulousGraphics || !fabulousConfig.godRays || caveSkyOpacity > 0.45 || w <= 0 || h <= 0 || !player) return;
+        if ((typeof window !== 'undefined' && window.performanceMode) || !fabulousGraphics || !fabulousConfig.godRays || caveSkyOpacity > 0.45 || w <= 0 || h <= 0 || !player) return;
         const playerGridX = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(((player.x || 0) + (player.width || 24) / 2) / TILE_SIZE)));
         const activeBiome = getActiveBiomeAt(playerGridX);
-        if (activeBiome !== 'forest' && activeBiome !== 'plains' && activeBiome !== 'jungle') return;
+        if (activeBiome !== 'forest' && activeBiome !== 'plains' && activeBiome !== 'jungle' && activeBiome !== 'sakura') return;
 
         // Intermittent presence: rays will not always appear (fades in and out during sunny intervals)
         const rayCycle = Math.sin(frameCount * 0.0018 + playerGridX * 0.05);
@@ -1835,10 +1974,10 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     }
 
     export function drawPlainsWindBreeze(targetCtx, w, h, camX, camY) {
-        if (!fabulousGraphics || !fabulousConfig.windBreeze || caveSkyOpacity > 0.4 || w <= 0 || h <= 0 || !player) return;
+        if ((typeof window !== 'undefined' && window.performanceMode) || !fabulousGraphics || !fabulousConfig.windBreeze || caveSkyOpacity > 0.4 || w <= 0 || h <= 0 || !player) return;
         const playerGridX = Math.max(0, Math.min(WORLD_WIDTH - 1, Math.floor(((player.x || 0) + (player.width || 24) / 2) / TILE_SIZE)));
         const activeBiome = getActiveBiomeAt(playerGridX);
-        if (activeBiome !== 'plains' && activeBiome !== 'forest') return;
+        if (activeBiome !== 'plains' && activeBiome !== 'forest' && activeBiome !== 'sakura') return;
 
         targetCtx.save();
         const numGusts = 3;
@@ -1867,7 +2006,7 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     }
 
     export function updateAndDrawFabulousParticles(targetCtx, camX, camY, w, h) {
-        if (!fabulousGraphics || !fabulousConfig.ambientParticles || w <= 0 || h <= 0 || !player) return;
+        if ((typeof window !== 'undefined' && window.performanceMode) || !fabulousGraphics || !fabulousConfig.ambientParticles || w <= 0 || h <= 0 || !player) return;
         const budget = getFabulousParticleBudget();
         if (budget <= 0) return;
         initFabulousParticles();
@@ -1902,12 +2041,31 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
                     p.color = 'rgba(240, 248, 255, 0.85)';
                     p.vx = -1.8 - Math.random() * 1.6;
                     p.vy = 1.6 + Math.random() * 1.8;
-                } else if (activeBiome === 'desert') {
+                } else if (activeBiome === 'desert' || activeBiome === 'mesa') {
                     p.type = 'sand_dust';
                     p.size = 2.0 + Math.random() * 2.0;
-                    p.color = 'rgba(235, 195, 110, 0.65)';
+                    p.color = activeBiome === 'mesa' ? 'rgba(225, 130, 80, 0.65)' : 'rgba(235, 195, 110, 0.65)';
                     p.vx = 1.4 + Math.random() * 1.2;
                     p.vy = 0.2 + Math.random() * 0.4;
+                } else if (activeBiome === 'volcano') {
+                    p.type = 'sand_dust';
+                    p.size = 2.0 + Math.random() * 2.0;
+                    p.color = Math.random() < 0.35 ? 'rgba(251, 146, 60, 0.78)' : 'rgba(156, 163, 175, 0.65)';
+                    p.vx = (Math.random() - 0.5) * 0.7;
+                    p.vy = -0.35 - Math.random() * 0.65;
+                } else if (activeBiome === 'sakura') {
+                    p.type = 'petal';
+                    p.size = 3.0 + Math.random() * 1.4;
+                    p.petalType = 2;
+                    p.swayPhase = Math.random() * Math.PI * 2;
+                    p.vx = 0.6 + Math.random() * 0.5;
+                    p.vy = 0.4 + Math.random() * 0.35;
+                } else if (activeBiome === 'swamp' || activeBiome === 'fungal') {
+                    p.type = 'firefly';
+                    p.size = 3.0 + Math.random() * 1.5;
+                    p.color = activeBiome === 'fungal' ? 'rgba(56, 189, 248, 0.85)' : 'rgba(163, 230, 53, 0.8)';
+                    p.vx = (Math.random() - 0.5) * 0.7;
+                    p.vy = (Math.random() - 0.5) * 0.6;
                 } else if (isNight && (activeBiome === 'forest' || activeBiome === 'plains' || activeBiome === 'jungle')) {
                     p.type = 'firefly';
                     p.size = (activeBiome === 'jungle') ? (3.5 + Math.random() * 1.5) : (3.0 + Math.random() * 1.5);
@@ -2234,8 +2392,362 @@ export let menuCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false
     }
 
 
+// =============================================================================
+// DYNAMIC MULTI-WEATHER ENGINE (window.weatherSystem)
+// =============================================================================
+export const WEATHER_LABELS = {
+    clear: 'Clear',
+    rain: 'Rain',
+    thunderstorm: 'Thunderstorm',
+    blizzard: 'Blizzard',
+    sandstorm: 'Sandstorm',
+    ashfall: 'Ashfall',
+    petals: 'Cherry Petals',
+    swamp_mist: 'Swamp Mist',
+    spores: 'Glowing Spores'
+};
+
+export const weatherSystem = {
+    enabled: true,
+    preset: 'dynamic', // 'dynamic' | 'clear' | 'stormy' | 'harsh'
+    override: null,    // null = automatic biome/cycle, or explicit weather type string
+    currentWeather: 'clear',
+    effectiveWeather: 'clear',
+    intensity: 0,
+    targetIntensity: 0,
+    windX: 0.4,
+    stormDim: 0,
+    lightningFlash: 0,
+    nextLightningTick: 320,
+    cycleTick: 0,
+    cycleDurationTicks: 60 * 140, // ~2.3 minutes per cycle
+    lastBiome: 'plains',
+
+    setEnabled(val) {
+        this.enabled = !!val;
+        if (typeof window !== 'undefined') window.dynamicWeatherEnabled = this.enabled;
+        if (!this.enabled && !this.override) {
+            this.currentWeather = 'clear';
+            this.effectiveWeather = 'clear';
+            this.targetIntensity = 0;
+        }
+    },
+
+    setDynamicEnabled(val) {
+        this.setEnabled(val);
+    },
+
+    setWeather(weatherType, intensity = 1.0) {
+        if (!weatherType || weatherType === 'auto' || weatherType === 'dynamic') {
+            this.override = null;
+            this.cycleTick = this.cycleDurationTicks;
+            return;
+        }
+        const key = String(weatherType).toLowerCase();
+        if (WEATHER_LABELS[key]) {
+            this.override = key;
+            this.currentWeather = key;
+            this.effectiveWeather = key;
+            const clampI = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1.0));
+            this.targetIntensity = key === 'clear' ? 0 : clampI;
+            this.intensity = this.targetIntensity;
+            if (typeof window !== 'undefined') {
+                window.activeWeather = key;
+                window.weatherIntensity = this.intensity;
+            }
+        }
+    },
+
+    getWeather() {
+        return this.effectiveWeather || this.currentWeather || 'clear';
+    },
+
+    setPreset(presetName) {
+        if (['dynamic', 'clear', 'stormy', 'harsh'].includes(presetName)) {
+            this.preset = presetName;
+            this.cycleTick = this.cycleDurationTicks; // Re-roll immediately
+        }
+    },
+
+    setOverride(weatherType) {
+        if (!weatherType || weatherType === 'auto' || weatherType === 'dynamic') {
+            this.override = null;
+        } else if (WEATHER_LABELS[weatherType]) {
+            this.override = weatherType;
+            this.currentWeather = weatherType;
+            this.effectiveWeather = weatherType;
+        }
+    },
+
+    getWeatherLabel() {
+        return WEATHER_LABELS[this.effectiveWeather] || 'Clear';
+    },
+
+    getState() {
+        return {
+            enabled: this.enabled,
+            preset: this.preset,
+            override: this.override,
+            currentWeather: this.currentWeather,
+            cycleTick: this.cycleTick
+        };
+    },
+
+    loadState(st) {
+        if (!st || typeof st !== 'object') return;
+        if (st.enabled !== undefined) this.enabled = !!st.enabled;
+        if (st.preset) this.preset = st.preset;
+        this.override = st.override || null;
+        if (st.currentWeather && WEATHER_LABELS[st.currentWeather]) {
+            this.currentWeather = st.currentWeather;
+            this.effectiveWeather = st.currentWeather;
+        }
+        if (Number.isFinite(st.cycleTick)) this.cycleTick = st.cycleTick;
+    },
+
+    _pickBiomeWeather(biome) {
+        if (this.preset === 'clear') return 'clear';
+        const r = Math.random();
+        const stormyBias = this.preset === 'stormy' ? 0.28 : (this.preset === 'harsh' ? 0.42 : 0);
+
+        if (biome === 'snow') {
+            return r < (0.48 + stormyBias) ? 'blizzard' : 'clear';
+        }
+        if (biome === 'desert' || biome === 'mesa') {
+            return r < (0.36 + stormyBias) ? 'sandstorm' : 'clear';
+        }
+        if (biome === 'volcano') {
+            return r < (0.72 + stormyBias) ? 'ashfall' : 'clear';
+        }
+        if (biome === 'sakura') {
+            if (r < 0.58) return 'petals';
+            if (r < 0.78 + stormyBias) return 'rain';
+            return 'clear';
+        }
+        if (biome === 'swamp') {
+            if (r < 0.50) return 'swamp_mist';
+            if (r < 0.74 + stormyBias) return 'rain';
+            if (r < 0.88 + stormyBias) return 'thunderstorm';
+            return 'clear';
+        }
+        if (biome === 'fungal') {
+            return r < 0.75 ? 'spores' : 'rain';
+        }
+        // plains, forest, village, jungle, mountains
+        if (r < (0.14 + stormyBias * 0.5)) return 'thunderstorm';
+        if (r < (0.36 + stormyBias)) return 'rain';
+        return 'clear';
+    },
+
+    update(biome, isUnderground, tick) {
+        this.lastBiome = biome || 'plains';
+
+        if (this.lightningFlash > 0) {
+            this.lightningFlash = Math.max(0, this.lightningFlash - 0.065);
+        }
+
+        if (this.override) {
+            this.effectiveWeather = this.override;
+        } else if (!this.enabled || this.preset === 'clear') {
+            // Ambient signature micro-particles still appear gently in Sakura/Volcano/Fungal/Swamp unless explicitly Clear
+            this.effectiveWeather = 'clear';
+        } else {
+            this.cycleTick++;
+            if (this.cycleTick >= this.cycleDurationTicks) {
+                this.cycleTick = 0;
+                this.cycleDurationTicks = 60 * (90 + Math.floor(Math.random() * 120));
+                this.currentWeather = this._pickBiomeWeather(this.lastBiome);
+            }
+            // Adapt weather seamlessly when player crosses into a biome with incompatible weather
+            let w = this.currentWeather;
+            if (this.lastBiome === 'snow' && (w === 'rain' || w === 'thunderstorm' || w === 'sandstorm' || w === 'ashfall')) w = 'blizzard';
+            else if ((this.lastBiome === 'desert' || this.lastBiome === 'mesa') && (w === 'blizzard' || w === 'rain' || w === 'petals' || w === 'spores')) w = (w === 'rain' ? 'clear' : 'sandstorm');
+            else if (this.lastBiome === 'volcano' && (w === 'rain' || w === 'blizzard' || w === 'petals')) w = 'ashfall';
+            else if (this.lastBiome === 'sakura' && w === 'clear' && Math.random() < 0.002) w = 'petals';
+            else if (this.lastBiome === 'fungal' && w === 'clear' && Math.random() < 0.003) w = 'spores';
+            else if (this.lastBiome === 'swamp' && w === 'clear' && Math.random() < 0.003) w = 'swamp_mist';
+            this.effectiveWeather = w;
+        }
+
+        const isActive = this.effectiveWeather !== 'clear' && !isUnderground;
+        this.targetIntensity = isActive ? 1.0 : 0.0;
+        this.intensity += (this.targetIntensity - this.intensity) * 0.03;
+
+        // Wind vector & storm dimming
+        let targetWind = 0.4;
+        let targetDim = 0;
+        switch (this.effectiveWeather) {
+            case 'rain':         targetWind = 1.2;  targetDim = 0.16; break;
+            case 'thunderstorm': targetWind = 2.6;  targetDim = 0.34; break;
+            case 'blizzard':     targetWind = -3.2; targetDim = 0.14; break;
+            case 'sandstorm':    targetWind = 3.6;  targetDim = 0.18; break;
+            case 'ashfall':      targetWind = 0.8;  targetDim = 0.15; break;
+            case 'petals':       targetWind = 0.9;  targetDim = 0.0;  break;
+            case 'swamp_mist':   targetWind = 0.25; targetDim = 0.10; break;
+            case 'spores':       targetWind = 0.15; targetDim = 0.06; break;
+            default:             targetWind = 0.35; targetDim = 0.0;  break;
+        }
+        this.windX += (targetWind - this.windX) * 0.04;
+        this.stormDim += ((isUnderground ? 0 : targetDim) * this.intensity - this.stormDim) * 0.04;
+
+        // Thunderstorm lightning flash + sound
+        if (this.effectiveWeather === 'thunderstorm' && !isUnderground && this.intensity > 0.35) {
+            this.nextLightningTick--;
+            if (this.nextLightningTick <= 0) {
+                this.lightningFlash = 0.95;
+                this.nextLightningTick = 180 + Math.floor(Math.random() * 340);
+                if (typeof window !== 'undefined' && typeof window.playSound === 'function' && window.weatherAudioEnabled !== false) {
+                    window.playSound('thunder', { vol: 0.55 });
+                }
+            }
+        }
+    },
+
+    draw(targetCtx, camX, camY, viewW, viewH, caveOpacity) {
+        if (!targetCtx || caveOpacity > 0.72 || this.intensity <= 0.03) return;
+        const w = this.effectiveWeather;
+        if (w === 'clear') return;
+
+        const isPerf = (typeof window !== 'undefined' && !!window.performanceMode);
+        const budget = isPerf ? 75 : (w === 'thunderstorm' || w === 'blizzard' || w === 'sandstorm' ? 190 : 120);
+        const count = Math.min(weatherParticles.length, Math.round(budget * this.intensity));
+        if (count <= 0) return;
+
+        let kind = 0;
+        if (w === 'rain' || w === 'thunderstorm') kind = 0;
+        else if (w === 'blizzard') kind = 1;
+        else if (w === 'sandstorm') kind = 2;
+        else if (w === 'ashfall') kind = 3;
+        else if (w === 'petals') kind = 4;
+        else if (w === 'swamp_mist') kind = 5;
+        else if (w === 'spores') kind = 6;
+
+        const visibilityAlpha = Math.max(0, 1.0 - caveOpacity * 1.35) * this.intensity;
+        if (visibilityAlpha <= 0.02) return;
+
+        const prevAlpha = targetCtx.globalAlpha;
+        let lastColor = '';
+
+        for (let i = 0; i < count; i++) {
+            const p = weatherParticles[i];
+            if (!p.alive || p.kind !== kind || p.life <= 0 ||
+                p.x < camX - 80 || p.x > camX + viewW + 80 ||
+                p.y < camY - 80 || p.y > camY + viewH + 80) {
+                p.alive = true;
+                p.kind = kind;
+                p.x = camX + Math.random() * (viewW + 120) - 60;
+                p.y = (kind === 5 || kind === 6)
+                    ? (camY + Math.random() * viewH)
+                    : (camY - 20 - Math.random() * 140);
+                p.maxLife = 90 + Math.random() * 110;
+                p.life = p.maxLife;
+                p.phase = Math.random() * 6.283;
+
+                if (kind === 0) {
+                    // Rain / Thunderstorm
+                    p.vx = this.windX * (1.2 + Math.random() * 0.4);
+                    p.vy = (w === 'thunderstorm' ? 11.5 : 8.5) + Math.random() * 3.5;
+                    p.w = 2;
+                    p.h = w === 'thunderstorm' ? 12 : 9;
+                    p.color = w === 'thunderstorm' ? '#7dd3fc' : '#60a5fa';
+                    p.alpha = 0.58;
+                } else if (kind === 1) {
+                    // Blizzard
+                    p.vx = this.windX - Math.random() * 1.8;
+                    p.vy = 2.6 + Math.random() * 2.2;
+                    p.w = (i % 3 === 0) ? 4 : 3;
+                    p.h = p.w;
+                    p.color = (i % 2 === 0) ? '#f0f9ff' : '#bae6fd';
+                    p.alpha = 0.85;
+                } else if (kind === 2) {
+                    // Sandstorm
+                    p.vx = this.windX + 2.5 + Math.random() * 2.8;
+                    p.vy = 0.35 + Math.random() * 0.55;
+                    p.w = 5 + (i % 4) * 2;
+                    p.h = 2;
+                    p.color = (i % 3 === 0) ? '#d97706' : '#f59e0b';
+                    p.alpha = 0.55;
+                } else if (kind === 3) {
+                    // Ashfall (Volcano)
+                    p.vx = this.windX * 0.5 + (Math.random() - 0.5) * 0.7;
+                    p.vy = 0.85 + Math.random() * 0.9;
+                    p.w = (i % 5 === 0) ? 3 : 2;
+                    p.h = p.w;
+                    p.color = (i % 6 === 0) ? '#fb923c' : ((i % 2 === 0) ? '#9ca3af' : '#6b7280');
+                    p.alpha = 0.72;
+                } else if (kind === 4) {
+                    // Cherry Petals (Sakura)
+                    p.vx = this.windX * 0.8 + 0.3;
+                    p.vy = 0.75 + Math.random() * 0.65;
+                    p.w = 4;
+                    p.h = 3;
+                    p.color = (i % 3 === 0) ? '#fbcfe8' : ((i % 2 === 0) ? '#f472b6' : '#f9a8d4');
+                    p.alpha = 0.88;
+                } else if (kind === 5) {
+                    // Swamp Mist & Fireflies
+                    p.vx = (Math.random() - 0.5) * 0.5;
+                    p.vy = (Math.random() - 0.5) * 0.4;
+                    p.w = (i % 3 === 0) ? 3 : 2;
+                    p.h = p.w;
+                    p.color = (i % 2 === 0) ? '#a3e635' : '#4ade80';
+                    p.alpha = 0.78;
+                } else {
+                    // Fungal Glowing Spores
+                    p.vx = (Math.random() - 0.5) * 0.4;
+                    p.vy = -0.25 - Math.random() * 0.35;
+                    p.w = (i % 4 === 0) ? 4 : 3;
+                    p.h = p.w;
+                    p.color = (i % 3 === 0) ? '#22d3ee' : ((i % 2 === 0) ? '#6ee7b7' : '#fcd34d');
+                    p.alpha = 0.84;
+                }
+            }
+
+            p.life--;
+            p.phase += 0.06;
+            if (kind === 4) {
+                p.x += p.vx + Math.sin(p.phase) * 0.85;
+                p.y += p.vy;
+            } else if (kind === 5 || kind === 6) {
+                p.x += p.vx + Math.sin(p.phase) * 0.35;
+                p.y += p.vy + Math.cos(p.phase * 0.8) * 0.25;
+            } else {
+                p.x += p.vx;
+                p.y += p.vy;
+            }
+
+            const sx = (p.x - camX) | 0;
+            const sy = (p.y - camY) | 0;
+            if (sx < -16 || sx > viewW + 16 || sy < -16 || sy > viewH + 16) continue;
+
+            const pulse = (kind === 5 || kind === 6) ? (0.45 + 0.55 * (Math.sin(p.phase * 2) * 0.5 + 0.5)) : 1.0;
+            targetCtx.globalAlpha = p.alpha * visibilityAlpha * pulse;
+            if (p.color !== lastColor) {
+                targetCtx.fillStyle = p.color;
+                lastColor = p.color;
+            }
+            targetCtx.fillRect(sx, sy, p.w, p.h);
+        }
+
+        // Subtle atmospheric weather screen tint for Blizzard / Sandstorm / Thunderstorm
+        if (w === 'sandstorm') {
+            targetCtx.globalAlpha = 0.14 * visibilityAlpha;
+            targetCtx.fillStyle = '#d97706';
+            targetCtx.fillRect(0, 0, viewW, viewH);
+        } else if (w === 'blizzard') {
+            targetCtx.globalAlpha = 0.12 * visibilityAlpha;
+            targetCtx.fillStyle = '#e0f2fe';
+            targetCtx.fillRect(0, 0, viewW, viewH);
+        }
+
+        targetCtx.globalAlpha = prevAlpha;
+    }
+};
+
 // Global Window Registration for cross-module compatibility
 if (typeof window !== 'undefined') {
+    window.weatherSystem = weatherSystem;
+    window.WEATHER_LABELS = WEATHER_LABELS;
+    window.BIOME_ATMOSPHERE_LUT = BIOME_ATMOSPHERE_LUT;
     window.menuBgCanvas = menuBgCanvas;
     window.menuCtx = menuCtx;
     window.cachedFabulousVignetteCanvas = cachedFabulousVignetteCanvas;

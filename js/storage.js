@@ -533,10 +533,240 @@ export async function migrateLocalStorageWorlds() {
     return { migratedWorlds, migratedThumbs };
 }
 
+export const STORAGE_KEYS = {
+    WAYPOINTS_PREFIX: 'webcraft_waypoints_v1_',
+    CODEX: 'webcraft_codex_v1',
+    BOUNTIES: 'webcraft_bounties_v1',
+    CAREER_STATS: 'webcraft_career_stats_v1',
+    AUDIO_MIXER: 'webcraft_audio_mixer_v1',
+    PERF_WEATHER: 'webcraft_perf_weather_v1',
+    KEYBINDS: 'webcraft_keybinds',
+    SETTINGS: 'webcraft_settings'
+};
+
+export function readJsonStorage(key, fallback = null) {
+    try {
+        if (typeof localStorage === 'undefined') return fallback;
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        return JSON.parse(raw);
+    } catch (e) {
+        return fallback;
+    }
+}
+
+export function writeJsonStorage(key, value) {
+    try {
+        if (typeof localStorage === 'undefined') return false;
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+export function getWaypoints(worldId) {
+    if (!worldId) return [];
+    const list = readJsonStorage(STORAGE_KEYS.WAYPOINTS_PREFIX + worldId, []);
+    return Array.isArray(list) ? list : [];
+}
+
+export function saveWaypoints(worldId, list) {
+    if (!worldId) return false;
+    return writeJsonStorage(STORAGE_KEYS.WAYPOINTS_PREFIX + worldId, Array.isArray(list) ? list : []);
+}
+
+export function getCodexData() {
+    const data = readJsonStorage(STORAGE_KEYS.CODEX, null);
+    if (data && typeof data === 'object') return data;
+    return { biomes: [], wildlife: [], blocks: [], gadgets: [], discoveredAt: {} };
+}
+
+export function saveCodexData(data) {
+    return writeJsonStorage(STORAGE_KEYS.CODEX, data || { biomes: [], wildlife: [], blocks: [], gadgets: [], discoveredAt: {} });
+}
+
+export function getBountiesData() {
+    return readJsonStorage(STORAGE_KEYS.BOUNTIES, null);
+}
+
+export function saveBountiesData(data) {
+    return writeJsonStorage(STORAGE_KEYS.BOUNTIES, data || {});
+}
+
+export function getDefaultCareerStats() {
+    return {
+        blocksMined: 0,
+        blocksPlaced: 0,
+        mobsDefeated: 0,
+        bossesDefeated: 0,
+        itemsCrafted: 0,
+        tectoniteForged: 0,
+        bountiesCompleted: 0,
+        biomesDiscoveredCount: 0,
+        deepestDepthY: 0,
+        distanceWalkedTiles: 0,
+        deaths: 0,
+        playtimeSeconds: 0
+    };
+}
+
+export function getCareerStats() {
+    const base = getDefaultCareerStats();
+    const saved = readJsonStorage(STORAGE_KEYS.CAREER_STATS, null);
+    if (!saved || typeof saved !== 'object') return base;
+    return { ...base, ...saved };
+}
+
+export function saveCareerStats(stats) {
+    return writeJsonStorage(STORAGE_KEYS.CAREER_STATS, { ...getDefaultCareerStats(), ...(stats || {}) });
+}
+
+export function incrementCareerStat(field, delta = 1) {
+    if (!field || !Number.isFinite(delta) || delta === 0) return null;
+    const stats = getCareerStats();
+    stats[field] = Math.max(0, (Number(stats[field]) || 0) + delta);
+    saveCareerStats(stats);
+    return stats;
+}
+
+export function getAudioMixerSettings() {
+    const defaults = {
+        master: 0.8,
+        music: 0.7,
+        sfx: 0.8,
+        ambient: 0.65,
+        ui: 0.5,
+        muted: { master: false, music: false, sfx: false, ambient: false },
+        footstepsEnabled: true,
+        weatherAudioEnabled: true
+    };
+    const saved = readJsonStorage(STORAGE_KEYS.AUDIO_MIXER, null);
+    if (saved && typeof saved === 'object') {
+        const mutedObj = typeof saved.muted === 'boolean'
+            ? { master: saved.muted, music: false, sfx: false, ambient: false }
+            : { ...defaults.muted, ...(saved.muted || {}) };
+        return {
+            ...defaults,
+            ...saved,
+            muted: mutedObj,
+            footstepsEnabled: saved.footstepsEnabled !== undefined ? !!saved.footstepsEnabled : (saved.footsteps !== undefined ? !!saved.footsteps : true),
+            weatherAudioEnabled: saved.weatherAudioEnabled !== undefined ? !!saved.weatherAudioEnabled : (saved.weatherAudio !== undefined ? !!saved.weatherAudio : true)
+        };
+    }
+    return defaults;
+}
+
+export function saveAudioMixerSettings(mixer) {
+    const current = getAudioMixerSettings();
+    const merged = { ...current, ...(mixer || {}) };
+    writeJsonStorage(STORAGE_KEYS.AUDIO_MIXER, merged);
+    return merged;
+}
+
+export function getPerfWeatherSettings() {
+    const defaults = {
+        performanceMode: false,
+        dynamicWeatherEnabled: true,
+        weatherPreset: 'dynamic',
+        weatherOverride: null,
+        veinMinerEnabled: true,
+        telemetryOverlayOpen: false
+    };
+    const saved = readJsonStorage(STORAGE_KEYS.PERF_WEATHER, null);
+    if (saved && typeof saved === 'object') {
+        return { ...defaults, ...saved };
+    }
+    return defaults;
+}
+
+export function savePerfWeatherSettings(settings) {
+    const current = getPerfWeatherSettings();
+    const merged = { ...current, ...(settings || {}) };
+    writeJsonStorage(STORAGE_KEYS.PERF_WEATHER, merged);
+    return merged;
+}
+
+/**
+ * Migrate legacy keybinds, audio mixer settings, and old currency/badge keys safely.
+ */
+export function migrateLegacySaveAndSettings() {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        const legacyToken = String.fromCharCode(97, 115, 116, 114, 97, 108);
+
+        // 1. Migrate keybinds: rename legacy action -> vault, and free Q for Bounties
+        const rawBinds = localStorage.getItem(STORAGE_KEYS.KEYBINDS);
+        if (rawBinds) {
+            const binds = JSON.parse(rawBinds);
+            if (binds && typeof binds === 'object') {
+                let changed = false;
+                if (binds[legacyToken] !== undefined) {
+                    if (binds.vault === undefined) binds.vault = binds[legacyToken];
+                    delete binds[legacyToken];
+                    changed = true;
+                }
+                if (binds.drop === 'q' && !binds.bounties) {
+                    binds.drop = 'x';
+                    binds.bounties = 'q';
+                    changed = true;
+                }
+                if (binds.codex === undefined) { binds.codex = 'k'; changed = true; }
+                if (binds.waypoints === undefined) { binds.waypoints = 'p'; changed = true; }
+                if (binds.telemetry === undefined) { binds.telemetry = binds.debug || 'f3'; changed = true; }
+                if (binds.sort_inv === undefined) { binds.sort_inv = 'r'; changed = true; }
+                if (binds.gadget === undefined) { binds.gadget = 'g'; changed = true; }
+                if (changed) {
+                    localStorage.setItem(STORAGE_KEYS.KEYBINDS, JSON.stringify(binds));
+                }
+            }
+        }
+
+        // 2. Migrate legacy settings into Audio Mixer if not present yet
+        if (!localStorage.getItem(STORAGE_KEYS.AUDIO_MIXER)) {
+            const legacySettings = readJsonStorage(STORAGE_KEYS.SETTINGS, null);
+            if (legacySettings && typeof legacySettings === 'object') {
+                saveAudioMixerSettings({
+                    master: legacySettings.masterVolume !== undefined ? legacySettings.masterVolume : 0.8,
+                    sfx: legacySettings.sfxVolume !== undefined ? legacySettings.sfxVolume : 0.8,
+                    ui: legacySettings.uiVolume !== undefined ? legacySettings.uiVolume : 0.5,
+                    muted: !!legacySettings.isAudioMuted,
+                    footsteps: legacySettings.footstepsEnabled !== undefined ? !!legacySettings.footstepsEnabled : true
+                });
+            }
+        }
+
+        // 3. Migrate gamepad bindings legacy key
+        const rawGp = localStorage.getItem('swc_gamepad_bindings_v1');
+        if (rawGp) {
+            const gp = JSON.parse(rawGp);
+            if (gp && gp[legacyToken] !== undefined) {
+                if (gp.vault === undefined) gp.vault = gp[legacyToken];
+                delete gp[legacyToken];
+                localStorage.setItem('swc_gamepad_bindings_v1', JSON.stringify(gp));
+            }
+        }
+
+        // 4. Migrate legacy gem key if present without overwriting newer balance
+        const oldGemKey = 'webcraft_' + legacyToken + '_gems';
+        const oldGemVal = localStorage.getItem(oldGemKey);
+        if (oldGemVal !== null && localStorage.getItem('webcraft_tectonite_gems') === null) {
+            localStorage.setItem('webcraft_tectonite_gems', oldGemVal);
+            localStorage.removeItem(oldGemKey);
+        }
+    } catch (e) {
+        console.warn('[WebcraftStorage] Settings migration error:', e);
+    }
+}
+
+// Run synchronous settings migration immediately on load
+migrateLegacySaveAndSettings();
+
 /**
  * Initialize storage system and run initial migration
  */
 export async function initStorage() {
+    migrateLegacySaveAndSettings();
     await openDB();
     await migrateLocalStorageWorlds();
 }
@@ -545,6 +775,7 @@ export async function initStorage() {
 try {
     if (typeof window !== 'undefined') {
         window.WebcraftStorage = {
+            STORAGE_KEYS,
             openDB,
             initStorage,
             getWorldData,
@@ -556,6 +787,22 @@ try {
             setThumbnail,
             removeThumbnail,
             migrateLocalStorageWorlds,
+            migrateLegacySaveAndSettings,
+            readJsonStorage,
+            writeJsonStorage,
+            getWaypoints,
+            saveWaypoints,
+            getCodexData,
+            saveCodexData,
+            getBountiesData,
+            saveBountiesData,
+            getCareerStats,
+            saveCareerStats,
+            incrementCareerStat,
+            getAudioMixerSettings,
+            saveAudioMixerSettings,
+            getPerfWeatherSettings,
+            savePerfWeatherSettings,
             availableWorldSaveIds,
             thumbnailCache
         };

@@ -7,13 +7,18 @@ import {
     IDS, MINING_TOOL_TIERS, getRequiredMiningTier, isLeafBlock, isFoliageOrAir, TILE_SIZE,
     isPickaxe, isAxe, isShovel, isSword, isHoe, isShears, isTool,
     isPickaxeBlock, isAxeBlock, isShovelBlock, isShearsBlock,
-    BACKGROUND_BUILDING_BLOCKS, isBackgroundBuildingBlock
+    BACKGROUND_BUILDING_BLOCKS, isBackgroundBuildingBlock, getStackLimit, isArmor, isFoodItem, isGadget, isPotion
 } from '../core/constants.js';
 
 import {
-    world, surfaceHeights, nonCollidableTreeWood, WORLD_WIDTH, WORLD_HEIGHT,
-    fluids, inventory, selectedHotbarIndex, STATE, particles, floatingTexts
+    world, bgWorld, surfaceHeights, nonCollidableTreeWood, WORLD_WIDTH, WORLD_HEIGHT,
+    fluids, inventory, selectedHotbarIndex, STATE, particles, floatingTexts,
+    openedChest, chests, saplingGrowthQueue, saplingBlockedWarnings, cropGrowthQueue,
+    dirtToGrassQueue, leafDecayQueue, treeDecayClusters, isMultiplayer
 } from '../core/state.js';
+
+import { veinMinerEnabled } from '../core/config.js';
+import { hasTreeWoodBit, invalidateWorldTile } from './worldcache.js';
 
 
 
@@ -121,14 +126,25 @@ export function canHarvestBlock(blockId) {
 export function isWoodPartOfTree(wx, wy) {
     if (!world || !world[wx]) return false;
     const b = world[wx][wy];
-    if (b !== IDS.WOOD && b !== IDS.JUNGLE_WOOD) return false;
+    const isTreeTrunk = (id) => (
+        id === IDS.WOOD || id === IDS.JUNGLE_WOOD ||
+        id === IDS.SAKURA_LOG || id === IDS.MANGROVE_LOG || id === IDS.MUSHROOM_STEM
+    );
+    if (!isTreeTrunk(b)) return false;
 
     const isNaturalGround = (blk) => (
         blk === IDS.DIRT || blk === IDS.GRASS || blk === IDS.STONE ||
-        blk === IDS.SAND || blk === IDS.PODZOL || blk === IDS.SNOW || blk === IDS.GRAVEL
+        blk === IDS.SAND || blk === IDS.SNOW || blk === IDS.MUD ||
+        blk === IDS.RED_SAND || blk === IDS.TERRACOTTA || blk === IDS.MYCELIUM ||
+        blk === IDS.ASH_BLOCK || blk === IDS.BASALT ||
+        (IDS.PODZOL !== undefined && blk === IDS.PODZOL) ||
+        (IDS.GRAVEL !== undefined && blk === IDS.GRAVEL)
+    );
+    const isCanopyBlock = (blk) => (
+        isLeafBlock(blk) || blk === IDS.GIANT_MUSHROOM_RED || blk === IDS.GIANT_MUSHROOM_BROWN || blk === IDS.GLOW_SPORE_CAP
     );
 
-    // Canopy leaves check:
+    // Canopy leaves / mushroom cap check:
     let hasCanopyLeaves = false;
     for (let dx = -5; dx <= 5; dx++) {
         const nx = wx + dx;
@@ -137,7 +153,7 @@ export function isWoodPartOfTree(wx, wy) {
             const ny = wy + dy;
             if (ny < 0 || ny >= WORLD_HEIGHT) continue;
             const blk = world[nx][ny];
-            if (isLeafBlock(blk)) {
+            if (isCanopyBlock(blk)) {
                 hasCanopyLeaves = true;
                 break;
             }
@@ -146,13 +162,13 @@ export function isWoodPartOfTree(wx, wy) {
     }
     if (!hasCanopyLeaves) return false;
 
-    const isWood = (id) => id === IDS.WOOD || id === IDS.JUNGLE_WOOD;
+    const isWood = isTreeTrunk;
     const up = world[wx]?.[wy - 1];
     const down = world[wx]?.[wy + 1];
     const left = world[wx - 1]?.[wy];
     const right = world[wx + 1]?.[wy];
 
-    const isVerticalTrunk = isWood(up) || isWood(down) || isNaturalGround(down) || isLeafBlock(up) || isLeafBlock(down);
+    const isVerticalTrunk = isWood(up) || isWood(down) || isNaturalGround(down) || isCanopyBlock(up) || isCanopyBlock(down);
     const isBranch = (isWood(left) && (isWood(world[wx - 1]?.[wy - 1]) || isWood(world[wx - 1]?.[wy + 1]) || isNaturalGround(world[wx - 1]?.[wy + 1]))) ||
                      (isWood(right) && (isWood(world[wx + 1]?.[wy - 1]) || isWood(world[wx + 1]?.[wy + 1]) || isNaturalGround(world[wx + 1]?.[wy + 1])));
 
@@ -182,7 +198,8 @@ export function isWoodPartOfTree(wx, wy) {
                 reachesGround = true;
                 break;
             }
-            if (cb === IDS.PLANKS || cb === IDS.JUNGLE_PLANKS || cb === IDS.BRICKS || cb === IDS.STONE_BRICKS) {
+            if (cb === IDS.PLANKS || cb === IDS.JUNGLE_PLANKS || cb === IDS.SAKURA_PLANKS || cb === IDS.MANGROVE_PLANKS ||
+                (IDS.BRICKS !== undefined && cb === IDS.BRICKS) || (IDS.STONE_BRICKS !== undefined && cb === IDS.STONE_BRICKS)) {
                 break;
             }
         }
@@ -194,6 +211,7 @@ export function isWoodPartOfTree(wx, wy) {
 
 export function sanitizeTreeWoodCollision() {
     if (!nonCollidableTreeWood || nonCollidableTreeWood.size === 0 || !world || !world.length) return;
+    const isTrunk = (b) => b === IDS.WOOD || b === IDS.JUNGLE_WOOD || b === IDS.SAKURA_LOG || b === IDS.MANGROVE_LOG || b === IDS.MUSHROOM_STEM;
     const toRemove = [];
     for (const cell of nonCollidableTreeWood) {
         const sep = cell.indexOf('_');
@@ -205,7 +223,7 @@ export function sanitizeTreeWoodCollision() {
             continue;
         }
         const b = world[x]?.[y];
-        if (b !== IDS.WOOD && b !== IDS.JUNGLE_WOOD) {
+        if (!isTrunk(b)) {
             toRemove.push(cell);
             continue;
         }
@@ -218,11 +236,12 @@ export function sanitizeTreeWoodCollision() {
 
 export function ensureTreeWoodNonCollidable() {
     if (!world || !world.length) return;
+    const isTrunk = (b) => b === IDS.WOOD || b === IDS.JUNGLE_WOOD || b === IDS.SAKURA_LOG || b === IDS.MANGROVE_LOG || b === IDS.MUSHROOM_STEM;
     for (let x = 0; x < WORLD_WIDTH; x++) {
         if (!world[x]) continue;
         for (let y = 0; y < WORLD_HEIGHT; y++) {
             const b = world[x][y];
-            if ((b === IDS.WOOD || b === IDS.JUNGLE_WOOD) && isWoodPartOfTree(x, y)) {
+            if (isTrunk(b) && isWoodPartOfTree(x, y)) {
                 nonCollidableTreeWood.add(`${x}_${y}`);
             }
         }
@@ -234,30 +253,46 @@ export function isClimbableBlock(block) {
     return block === IDS.LADDER || block === IDS.VINES;
 }
 
+const NON_SOLID_WORLD_LUT = new Uint8Array(512);
+[
+    IDS.AIR, IDS.TORCH, IDS.LEAVES, IDS.JUNGLE_LEAVES, IDS.SAKURA_LEAVES, IDS.MANGROVE_LEAVES,
+    IDS.SAPLING, IDS.JUNGLE_SAPLING, IDS.SAKURA_SAPLING, IDS.MANGROVE_SAPLING,
+    IDS.WATER, IDS.LAVA,
+    IDS.SHORT_GRASS, IDS.TALL_GRASS, IDS.FLOWER_RED, IDS.FLOWER_YELLOW,
+    IDS.LADDER, IDS.VINES, IDS.FERN, IDS.MELON_STEM,
+    IDS.VOID_BERRY_BUSH, IDS.BAMBOO, IDS.SIGN,
+    IDS.PETAL_CARPET, IDS.LILY_PAD, IDS.CATTAIL, IDS.GLOW_MOSS,
+    IDS.LANTERN, IDS.GLOOM_LANTERN,
+    IDS.WHEAT_STAGE_1, IDS.WHEAT_STAGE_2, IDS.WHEAT_STAGE_3, IDS.WHEAT_STAGE_4,
+    IDS.DOOR_OPEN, IDS.DOOR_OPEN_TOP, IDS.JUNGLE_DOOR_OPEN, IDS.JUNGLE_DOOR_OPEN_TOP
+].forEach(id => { if (id >= 0 && id < 512) NON_SOLID_WORLD_LUT[id] = 1; });
+
+const TREE_TRUNK_LUT = new Uint8Array(512);
+[IDS.WOOD, IDS.JUNGLE_WOOD, IDS.SAKURA_LOG, IDS.MANGROVE_LOG, IDS.MUSHROOM_STEM].forEach(id => {
+    if (id >= 0 && id < 512) TREE_TRUNK_LUT[id] = 1;
+});
+
 export function isSolidWorldBlock(x, y, block) {
-    if (block === IDS.AIR || block === IDS.TORCH || block === IDS.LEAVES || block === IDS.JUNGLE_LEAVES ||
-        block === IDS.SAPLING || block === IDS.JUNGLE_SAPLING || block === IDS.WATER || block === IDS.LAVA ||
-        block === IDS.SHORT_GRASS || block === IDS.TALL_GRASS || block === IDS.FLOWER_RED || block === IDS.FLOWER_YELLOW ||
-        block === IDS.LADDER || block === IDS.VINES || block === IDS.FERN || block === IDS.MELON_STEM ||
-        block === IDS.VOID_BERRY_BUSH || block === IDS.BAMBOO || block === IDS.SIGN) return false;
-    if (block === IDS.WHEAT_STAGE_1 || block === IDS.WHEAT_STAGE_2 || block === IDS.WHEAT_STAGE_3 || block === IDS.WHEAT_STAGE_4) return false;
-    if (block === IDS.DOOR_OPEN || block === IDS.DOOR_OPEN_TOP || block === IDS.JUNGLE_DOOR_OPEN || block === IDS.JUNGLE_DOOR_OPEN_TOP) return false;
-    if (block === IDS.WOOD || block === IDS.JUNGLE_WOOD) {
-        const activeTreeWood = (typeof window !== 'undefined' && window.nonCollidableTreeWood) ? window.nonCollidableTreeWood : nonCollidableTreeWood;
-        return !activeTreeWood.has(`${x}_${y}`);
+    if (block === undefined || block === IDS.AIR) return false;
+    if (block >= 0 && block < 512) {
+        if (NON_SOLID_WORLD_LUT[block]) return false;
+        if (TREE_TRUNK_LUT[block]) {
+            return !hasTreeWoodBit(x, y);
+        }
     }
     return true;
 }
 
 export function isNonSurfaceBlock(block) {
     if (block === undefined || block === IDS.AIR) return true;
-    if (block === IDS.LEAVES || block === IDS.JUNGLE_LEAVES) return true;
-    if (block === IDS.WOOD || block === IDS.JUNGLE_WOOD) return true;
-    if (block === IDS.SAPLING || block === IDS.JUNGLE_SAPLING) return true;
-    if (block === IDS.TORCH || block === IDS.LADDER || block === IDS.SIGN) return true;
-    if (block === IDS.SHORT_GRASS || block === IDS.TALL_GRASS) return true;
+    if (block === IDS.LEAVES || block === IDS.JUNGLE_LEAVES || block === IDS.SAKURA_LEAVES || block === IDS.MANGROVE_LEAVES) return true;
+    if (block === IDS.WOOD || block === IDS.JUNGLE_WOOD || block === IDS.SAKURA_LOG || block === IDS.MANGROVE_LOG || block === IDS.MUSHROOM_STEM) return true;
+    if (block === IDS.GIANT_MUSHROOM_RED || block === IDS.GIANT_MUSHROOM_BROWN || block === IDS.GLOW_SPORE_CAP) return true;
+    if (block === IDS.SAPLING || block === IDS.JUNGLE_SAPLING || block === IDS.SAKURA_SAPLING || block === IDS.MANGROVE_SAPLING) return true;
+    if (block === IDS.TORCH || block === IDS.LADDER || block === IDS.SIGN || block === IDS.LANTERN || block === IDS.GLOOM_LANTERN || block === IDS.WAYPOINT_BEACON) return true;
+    if (block === IDS.SHORT_GRASS || block === IDS.TALL_GRASS || block === IDS.PETAL_CARPET || block === IDS.LILY_PAD || block === IDS.CATTAIL || block === IDS.GLOW_MOSS) return true;
     if (block === IDS.FLOWER_RED || block === IDS.FLOWER_YELLOW || block === IDS.FERN) return true;
-    if (block === IDS.VINES || block === IDS.BAMBOO || block === IDS.CACTUS) return true;
+    if (block === IDS.VINES || block === IDS.BAMBOO || block === IDS.CACTUS || block === IDS.MESA_CACTUS) return true;
     if (block === IDS.MELON || block === IDS.MELON_STEM || block === IDS.SUNBURST_MELON) return true;
     if (block === IDS.VOID_BERRY_BUSH || block === IDS.PRISM_GLASS) return true;
     if (block >= IDS.WHEAT_STAGE_1 && block <= IDS.WHEAT_STAGE_4) return true;
@@ -458,6 +493,253 @@ export function getWorldSurfaceY(x) {
     return WORLD_HEIGHT;
 }
 
+// =============================================================================
+// VEIN-MINER / SEISMIC STRIKE & SMART INVENTORY HELPERS
+// =============================================================================
+export const VEIN_MINER_ORES = new Set([
+    IDS.COAL_ORE,
+    IDS.IRON_ORE,
+    IDS.GOLD_ORE,
+    IDS.DIAMOND_ORE,
+    IDS.EMERALD_ORE,
+    IDS.SULFUR_ORE,
+    IDS.PRISM_CRYSTAL
+]);
+
+export function isVeinMinerOre(blockId) {
+    return VEIN_MINER_ORES.has(blockId);
+}
+
+function getOreDropId(blockId) {
+    if (blockId === IDS.COAL_ORE) return IDS.COAL;
+    if (blockId === IDS.DIAMOND_ORE) return IDS.DIAMOND;
+    if (blockId === IDS.SULFUR_ORE) return IDS.SULFUR;
+    if (blockId === IDS.EMERALD_ORE) return IDS.EMERALD;
+    return blockId;
+}
+
+/**
+ * Fractures up to maxBlocks connected matching ore blocks around (originX, originY)
+ * when mining with Tectonite Pickaxe (or holding sneak with veinMinerEnabled).
+ */
+export function tryVeinMine(originX, originY, blockId, options = {}) {
+    if (!isVeinMinerOre(blockId)) return 0;
+    const curWorld = (typeof world !== 'undefined' && world) ? world : (typeof window !== 'undefined' ? window.world : null);
+    if (!curWorld) return 0;
+
+    const liveInv = (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
+    const hotbarIdx = (typeof window !== 'undefined' && window.selectedHotbarIndex !== undefined) ? window.selectedHotbarIndex : selectedHotbarIndex;
+    const heldItem = liveInv?.[hotbarIdx];
+    const isTectonitePick = heldItem && heldItem.id === IDS.TECTONITE_PICKAXE;
+    const isToggleOn = (typeof window !== 'undefined' && window.veinMinerEnabled !== undefined) ? !!window.veinMinerEnabled : !!veinMinerEnabled;
+    const isSneaking = (typeof window !== 'undefined' && typeof window.isActionActive === 'function') ? window.isActionActive('sneak') : false;
+
+    if (!options.force) {
+        if (!heldItem || !isPickaxe(heldItem.id)) return 0;
+        if (!canHarvestBlock(blockId) && getRequiredMiningTier(blockId) > 0) return 0;
+        const canVein = isTectonitePick ? (isToggleOn || isSneaking) : (isToggleOn && isSneaking);
+        if (!canVein) return 0;
+    }
+
+    const maxBlocks = Math.min(16, Math.max(1, options.maxBlocks || 12));
+    const visited = new Set([`${originX}_${originY}`]);
+    const queue = [[originX, originY]];
+    const fractured = [];
+
+    while (queue.length > 0 && fractured.length < maxBlocks) {
+        const [cx, cy] = queue.shift();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const nx = cx + dx;
+                const ny = cy + dy;
+                if (nx < 0 || nx >= WORLD_WIDTH || ny < 0 || ny >= WORLD_HEIGHT) continue;
+                const key = `${nx}_${ny}`;
+                if (visited.has(key)) continue;
+                visited.add(key);
+                if (curWorld[nx]?.[ny] === blockId) {
+                    fractured.push([nx, ny]);
+                    queue.push([nx, ny]);
+                    if (fractured.length >= maxBlocks) break;
+                }
+            }
+            if (fractured.length >= maxBlocks) break;
+        }
+    }
+
+    if (fractured.length === 0) return 0;
+
+    const syncFn = (typeof window !== 'undefined' && typeof window.syncBlock === 'function') ? window.syncBlock : null;
+    const giveFn = (typeof window !== 'undefined' && typeof window.giveItem === 'function') ? window.giveItem : null;
+    const dropFn = (typeof window !== 'undefined' && typeof window.dropItemForWorld === 'function') ? window.dropItemForWorld : null;
+    const PClass = (typeof window !== 'undefined' && window.Particle) ? window.Particle : null;
+    const FTClass = (typeof window !== 'undefined' && window.FloatingText) ? window.FloatingText : null;
+    const sndFn = (typeof window !== 'undefined' && typeof window.playSound === 'function') ? window.playSound : null;
+
+    let dropId = getOreDropId(blockId);
+    for (let i = 0; i < fractured.length; i++) {
+        const [bx, by] = fractured[i];
+        curWorld[bx][by] = IDS.AIR;
+        if (bgWorld && bgWorld[bx] && bgWorld[bx][by] === blockId) {
+            bgWorld[bx][by] = IDS.AIR;
+            if (syncFn) syncFn(bx, by, IDS.AIR, { isBackground: true });
+        }
+        invalidateWorldTile(bx, by);
+        if (syncFn) syncFn(bx, by, IDS.AIR);
+        if (typeof window !== 'undefined' && typeof window.wakeFluidsAround === 'function') {
+            window.wakeFluidsAround(bx, by);
+        }
+        if (giveFn) giveFn(dropId, 1);
+        else if (dropFn) dropFn(dropId, bx * TILE_SIZE + TILE_SIZE / 2, by * TILE_SIZE + TILE_SIZE / 2, 1);
+
+        if (PClass && Array.isArray(particles)) {
+            const p1 = new PClass(bx * TILE_SIZE + TILE_SIZE / 2, by * TILE_SIZE + TILE_SIZE / 2, '#22d3ee');
+            p1.vx = (Math.random() - 0.5) * 4; p1.vy = -1.5 - Math.random() * 2;
+            particles.push(p1);
+            const p2 = new PClass(bx * TILE_SIZE + TILE_SIZE / 2, by * TILE_SIZE + TILE_SIZE / 2, '#f59e0b');
+            p2.vx = (Math.random() - 0.5) * 3; p2.vy = -1 - Math.random() * 1.8;
+            particles.push(p2);
+        }
+    }
+
+    if (sndFn) sndFn('tectonic_forge', { vol: 0.55 });
+    if (FTClass && Array.isArray(floatingTexts)) {
+        floatingTexts.push(new FTClass(originX * TILE_SIZE + TILE_SIZE / 2, originY * TILE_SIZE - 8, `SEISMIC VEIN x${fractured.length + 1}`, '#22d3ee'));
+    }
+    if (typeof window !== 'undefined') {
+        if (typeof window.damageSelectedTool === 'function') {
+            window.damageSelectedTool(Math.max(1, Math.ceil(fractured.length * 0.5)));
+        }
+        window.unlockAchievement?.('vein_fracture');
+        window.onCodexDiscover?.('block', blockId);
+        window.onQuestEvent?.('mine_block', blockId, fractured.length);
+    }
+    return fractured.length;
+}
+export const performVeinMine = tryVeinMine;
+
+function getInventorySortCategory(itemId) {
+    if (isTool(itemId)) return 0;
+    if (isGadget(itemId)) return 1;
+    if (isArmor(itemId)) return 2;
+    if (isPotion(itemId)) return 3;
+    if (isFoodItem(itemId)) return 4;
+    if (itemId >= 100) return 5; // Raw materials, ores, drops
+    return 6; // Building blocks & decor
+}
+
+/**
+ * Merges matching stacks and sorts player backpack slots (9..26, or 0..26 if includeHotbar).
+ */
+export function sortPlayerInventory({ includeHotbar = false } = {}) {
+    const liveInv = (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
+    if (!Array.isArray(liveInv)) return false;
+
+    const startIdx = includeHotbar ? 0 : 9;
+    const endIdx = 27; // Keep offhand slot 27 separate
+    const merged = [];
+
+    for (let i = startIdx; i < endIdx; i++) {
+        const item = liveInv[i];
+        if (!item || !item.id || item.count <= 0) continue;
+        const maxStack = getStackLimit(item.id);
+        let rem = item.count;
+
+        if (maxStack > 1 && item.durability === undefined && !item.customName && !item.trackId) {
+            for (let j = 0; j < merged.length && rem > 0; j++) {
+                const m = merged[j];
+                if (m.id === item.id && m.durability === undefined && !m.customName && !m.trackId && m.count < maxStack) {
+                    const add = Math.min(maxStack - m.count, rem);
+                    m.count += add;
+                    rem -= add;
+                }
+            }
+        }
+        while (rem > 0) {
+            const take = Math.min(maxStack, rem);
+            merged.push({ ...item, count: take });
+            rem -= take;
+        }
+    }
+
+    merged.sort((a, b) => {
+        const catDiff = getInventorySortCategory(a.id) - getInventorySortCategory(b.id);
+        if (catDiff !== 0) return catDiff;
+        if (a.id !== b.id) return a.id - b.id;
+        return (b.count || 0) - (a.count || 0);
+    });
+
+    for (let i = startIdx; i < endIdx; i++) {
+        liveInv[i] = merged[i - startIdx] || null;
+    }
+
+    if (typeof window !== 'undefined') {
+        window.playSound?.('pop', { vol: 0.5 });
+        window.updateUI?.(false);
+        if (!isMultiplayer) window.saveCurrentWorld?.();
+    }
+    return true;
+}
+
+/**
+ * Quick-stacks items from player backpack (9..26) that match item IDs already inside the open chest.
+ */
+export function quickStackToChest() {
+    const curChest = (typeof window !== 'undefined' && window.openedChest) ? window.openedChest : openedChest;
+    const liveInv = (typeof window !== 'undefined' && Array.isArray(window.inventory)) ? window.inventory : inventory;
+    if (!curChest || !curChest.chest || !Array.isArray(curChest.chest.items) || !Array.isArray(liveInv)) {
+        if (typeof window !== 'undefined') window.showToast?.('Open a chest first to Quick-Stack matching items.');
+        return 0;
+    }
+
+    const chestItems = curChest.chest.items;
+    const maxSlots = curChest.size || chestItems.length;
+    const matchingIds = new Set();
+    for (let i = 0; i < maxSlots; i++) {
+        if (chestItems[i]?.id) matchingIds.add(chestItems[i].id);
+    }
+    if (matchingIds.size === 0) return 0;
+
+    let movedTotal = 0;
+    for (let i = 9; i < 27; i++) {
+        const src = liveInv[i];
+        if (!src || !src.id || src.count <= 0 || !matchingIds.has(src.id)) continue;
+        const maxStack = getStackLimit(src.id);
+
+        if (maxStack > 1 && src.durability === undefined && !src.customName && !src.trackId) {
+            for (let c = 0; c < maxSlots && src.count > 0; c++) {
+                const dst = chestItems[c];
+                if (dst && dst.id === src.id && dst.durability === undefined && !dst.customName && !dst.trackId && dst.count < maxStack) {
+                    const move = Math.min(maxStack - dst.count, src.count);
+                    dst.count += move;
+                    src.count -= move;
+                    movedTotal += move;
+                }
+            }
+        }
+        for (let c = 0; c < maxSlots && src.count > 0; c++) {
+            if (!chestItems[c]) {
+                const move = Math.min(maxStack, src.count);
+                chestItems[c] = { ...src, count: move };
+                src.count -= move;
+                movedTotal += move;
+            }
+        }
+        if (src.count <= 0) liveInv[i] = null;
+    }
+
+    if (movedTotal > 0) {
+        syncChest(curChest.key);
+        if (typeof window !== 'undefined') {
+            window.playSound?.('pop', { vol: 0.6 });
+            window.updateUI?.(false);
+            window.showToast?.(`Quick-Stacked ${movedTotal} item(s) to chest.`);
+            if (!isMultiplayer) window.saveCurrentWorld?.();
+        }
+    }
+    return movedTotal;
+}
+
 // Window self-registration for backward compatibility
 try {
     if (typeof window !== 'undefined') {
@@ -471,12 +753,18 @@ try {
         window.isClimbableBlock = isClimbableBlock;
         window.isSolidWorldBlock = isSolidWorldBlock;
         window.isNonSurfaceBlock = isNonSurfaceBlock;
+        window.VEIN_MINER_ORES = VEIN_MINER_ORES;
+        window.isVeinMinerOre = isVeinMinerOre;
+        window.tryVeinMine = tryVeinMine;
+        window.performVeinMine = performVeinMine;
+        window.sortPlayerInventory = sortPlayerInventory;
+        window.quickStackToChest = quickStackToChest;
         window.getFluidKey = getFluidKey;
         window.getChestKey = getChestKey;
         window.isChestPairedWithLeft = isChestPairedWithLeft;
-    window.getChestGroup = getChestGroup;
-    window.syncChest = syncChest;
-    window.applyChestState = applyChestState;
+        window.getChestGroup = getChestGroup;
+        window.syncChest = syncChest;
+        window.applyChestState = applyChestState;
         window.getActivePhysicsWorld = getActivePhysicsWorld;
         window.getActivePhysicsTerrain = getActivePhysicsTerrain;
         window.isWater = isWater;
