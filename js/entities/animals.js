@@ -2497,11 +2497,10 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
 
         update() {
             if (isMultiplayer && !isMultiplayerAuthority()) {
-                this.updateDamageCooldown();
+                if (this.damageCooldown > 0) this.damageCooldown--;
                 return;
             }
 
-            const activeWorld = this.getActiveWorld();
             const curPlayer = (typeof player !== 'undefined' && player) ? player : (typeof window !== 'undefined' ? window.player : null);
 
             // Ambient ear twitches
@@ -2526,10 +2525,11 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
 
             // Tamed sitting behavior
             if (this.isTamed && this.isSitting) {
+                if (this.damageCooldown > 0) this.damageCooldown--;
                 this.vx = 0;
-                this.updatePhysics(activeWorld);
-                this.updateDamageCooldown();
-                if (curPlayer) {
+                this.walkAnimTime = 0;
+                this.applyPhysics();
+                if (curPlayer && !curPlayer.isDead) {
                     const pCX = curPlayer.x + curPlayer.width / 2;
                     const catCX = this.x + this.width / 2;
                     if (Math.abs(pCX - catCX) > 16) {
@@ -2540,7 +2540,8 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
             }
 
             // Tamed following owner behavior
-            if (this.isTamed && curPlayer) {
+            if (this.isTamed && curPlayer && !curPlayer.isDead) {
+                if (this.damageCooldown > 0) this.damageCooldown--;
                 const distTiles = Math.hypot((this.x + this.width / 2) - (curPlayer.x + curPlayer.width / 2), (this.y + this.height / 2) - (curPlayer.y + curPlayer.height / 2)) / TILE_SIZE;
 
                 // Safe catch-up teleport if far away
@@ -2551,6 +2552,7 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                     let targetY = pTileY * TILE_SIZE;
                     this.x = targetX;
                     this.y = targetY;
+                    this.fallStartY = targetY;
                     this.vx = 0;
                     this.vy = 0;
                     this.teleportCooldown = 180;
@@ -2567,29 +2569,16 @@ if (typeof window !== 'undefined' && !window.cachedShadowCanvas && cachedShadowC
                     const targetDir = pCX > catCX ? 1 : -1;
                     this.dir = targetDir;
                     const speedMultiplier = distTiles > 8 ? 0.55 : 0.38;
-                    this.vx = targetDir * MOVE_SPEED * speedMultiplier;
-                    this.walkAnimTime = (this.walkAnimTime || 0) + 0.25;
-
-                    // Jump over 1-block obstacles if grounded
-                    const frontGridX = Math.floor((this.x + this.width / 2 + targetDir * (this.width / 2 + 6)) / TILE_SIZE);
-                    const footGridY = Math.floor((this.y + this.height - 2) / TILE_SIZE);
-                    const waistGridY = Math.floor((this.y + this.height / 2) / TILE_SIZE);
-                    const curW = activeWorld;
-                    if (this.isGrounded && curW && curW[frontGridX]) {
-                        const obstacleBelow = isSolidWorldBlock(frontGridX, footGridY, curW[frontGridX][footGridY]);
-                        const obstacleAbove = isSolidWorldBlock(frontGridX, waistGridY - 1, curW[frontGridX][waistGridY - 1]);
-                        if (obstacleBelow && !obstacleAbove) {
-                            this.vy = -JUMP_FORCE * 0.9;
-                            this.isGrounded = false;
-                        }
-                    }
-                    this.updatePhysics(activeWorld);
-                    this.updateDamageCooldown();
+                    this.vx = this.hasHazardAhead(targetDir) ? 0 : (targetDir * MOVE_SPEED * speedMultiplier);
+                    this.checkObstacleJump(targetDir);
+                    const prevX = this.x;
+                    this.applyPhysics();
+                    this.walkAnimTime = Math.abs(this.x - prevX) > 0.05 ? ((this.walkAnimTime || 0) + 0.25) : 0;
                     return;
                 } else if (distTiles <= 2.8) {
                     this.vx = 0;
-                    this.updatePhysics(activeWorld);
-                    this.updateDamageCooldown();
+                    this.walkAnimTime = 0;
+                    this.applyPhysics();
                     return;
                 }
             }

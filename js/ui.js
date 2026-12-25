@@ -2880,6 +2880,10 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         const input = document.getElementById('cat-name-input');
         if (!modal || !input) return;
 
+        if (typeof window !== 'undefined' && typeof window.resetMouseInputState === 'function') {
+            window.resetMouseInputState();
+        }
+
         const defaultSuggested = DEFAULT_CAT_NAMES[Math.floor(Math.random() * DEFAULT_CAT_NAMES.length)];
         input.value = cat.name || defaultSuggested;
 
@@ -2887,14 +2891,19 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
         modal.style.display = 'flex';
 
         setTimeout(() => {
-            input.focus();
-            input.select();
+            if (!modal.classList.contains('hidden') && modal.style.display !== 'none') {
+                input.focus();
+                input.select();
+            }
         }, 50);
     }
 
     export function closeCatNameDialog(save = true) {
         const modal = document.getElementById('cat-name-modal');
         const input = document.getElementById('cat-name-input');
+        if (input && typeof input.blur === 'function') {
+            input.blur();
+        }
         if (modal) {
             modal.classList.add('hidden');
             modal.style.display = 'none';
@@ -2914,7 +2923,11 @@ export function dropItemForWorld(itemId, x, y, count = 1) {
             }
         }
         activeCatForNaming = null;
-        if (typeof window !== 'undefined') window.activeCatForNaming = null;
+        if (typeof window !== 'undefined') {
+            window.activeCatForNaming = null;
+            if (typeof window.resetMouseInputState === 'function') window.resetMouseInputState();
+        }
+        releaseMenuFocusToGame();
     }
 
     function renderTectonicForgeDynamicWidgets() {
